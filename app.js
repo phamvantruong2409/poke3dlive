@@ -275,6 +275,7 @@ function renderProfile(tiktokId, row) {
     ? new Date(row.updated_at).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })
     : 'chưa có dữ liệu';
   $('emptyMsg').hidden = Boolean(d);
+  $('viewProfile').classList.toggle('no-data', !d);
   if (!d) {
     for (const id of ['pKpis', 'pBikip', 'bikipCount', 'pRank', 'pTeam', 'pBox', 'pRankNow']) $(id).innerHTML = '';
     return;
@@ -334,7 +335,7 @@ function currentRank(d) {
 }
 function renderRankHead(row, d) {
   const r = currentRank(d);
-  const name = row?.display_name || '';
+  const name = row?.display_name || myId || '';
   $('pFrame').innerHTML = RANK
     ? RANK.avatarFrameHtml({ points: r.points }, { variant: 'portal', name, avatarUrl: row?.avatar_url || '' })
     : '';

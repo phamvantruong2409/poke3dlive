@@ -268,3 +268,10 @@ button.bk.open:hover { border-color: var(--accent); }
   .btier .mini-medal { width: 18px; height: 18px; }
   .bpts b { font-size: 14px; }
 }
+
+/* Người mới: chưa có hồ sơ trong game */
+.no-data #tabMe > :not(#emptyMsg), .no-data #pRankNow { display: none; }
+.welcome { margin-top: 16px; padding: 18px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+.welcome b { font-size: 15px; }
+.welcome p { margin: 8px 0 0; font-size: 13px; line-height: 1.55; }
+.welcome .muted b { font-size: inherit; color: var(--text); }
