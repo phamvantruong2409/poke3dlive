@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Poke3D Live — Hồ sơ người chơi</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">Poke3D <b>Live</b></div>
+    <div id="who" class="who" hidden>
+      <span id="whoName"></span>
+      <button id="btnLogout" class="ghost">Đăng xuất</button>
+    </div>
+  </header>
+
+  <main id="app">
+    <!-- Đăng nhập / đăng ký -->
+    <section id="viewAuth" class="card auth" hidden>
+      <div class="tabs">
+        <button data-tab="login" class="tab active">Đăng nhập</button>
+        <button data-tab="register" class="tab">Tạo tài khoản</button>
+      </div>
+      <form id="formLogin" class="form">
+        <label>ID TikTok<input name="tiktok" autocomplete="username" placeholder="vd: ten_tiktok" required></label>
+        <label>Mật khẩu<input name="password" type="password" autocomplete="current-password" required></label>
+        <button type="submit" class="primary">Đăng nhập</button>
+        <p class="hint">Quên mật khẩu? Vào "Tạo tài khoản" với cùng ID TikTok rồi chọn "Lấy lại ID".</p>
+      </form>
+      <form id="formRegister" class="form" hidden>
+        <label>ID TikTok của bạn<input name="tiktok" autocomplete="username" placeholder="vd: ten_tiktok (không cần @)" required></label>
+        <label>Mật khẩu (tối thiểu 6 ký tự)<input name="password" type="password" autocomplete="new-password" minlength="6" required></label>
+        <label>Nhập lại mật khẩu<input name="password2" type="password" autocomplete="new-password" minlength="6" required></label>
+        <button type="submit" class="primary">Tạo tài khoản</button>
+        <p class="hint">Tạo xong là vào xem ngay đội hình, chỉ số, chiêu của bạn.</p>
+      </form>
+      <div id="takenBox" class="taken" hidden>
+        <p>ID <b id="takenId"></b> đã có người đăng ký. Nếu đây là ID của bạn (hoặc bạn quên mật khẩu), hãy lấy lại bằng cách gõ một mã vào bình luận lúc live.</p>
+        <button id="btnReclaim" class="primary">Lấy lại ID</button>
+      </div>
+      <p id="authMsg" class="msg" role="alert"></p>
+    </section>
+
+    <!-- Chờ xác minh -->
+    <section id="viewVerify" class="card verify" hidden>
+      <h2>Lấy lại ID TikTok</h2>
+      <p>Trong buổi live, hãy dùng tài khoản <b id="verifyId"></b> gõ vào bình luận:</p>
+      <div class="code" id="verifyCode">—</div>
+      <p class="hint" id="verifyExpire"></p>
+      <p class="status"><span class="dot"></span> Đang chờ bình luận… trang sẽ tự chuyển khi xong.</p>
+      <div class="row">
+        <button id="btnNewCode" class="ghost">Lấy mã mới</button>
+        <button id="btnCancelReclaim" class="ghost">Huỷ</button>
+      </div>
+      <p id="verifyMsg" class="msg" role="alert"></p>
+    </section>
+
+    <!-- Hồ sơ -->
+    <section id="viewProfile" hidden>
+      <div class="profile-head">
+        <div id="pFrame" class="pframe"></div>
+        <div class="ph-main">
+          <h1 id="pName"></h1>
+          <div class="handle" id="pHandle"></div>
+          <div class="summary" id="pKpis"></div>
+          <div class="live"><span class="dot"></span>Trực tiếp · <span id="pUpdated"></span></div>
+        </div>
+        <div id="pRankNow" class="rank-now"></div>
+      </div>
+      <nav class="ptabs" role="tablist">
+        <button type="button" class="ptab on" data-ptab="me" role="tab" aria-selected="true">Hồ sơ</button>
+        <button type="button" class="ptab" data-ptab="board" role="tab" aria-selected="false">Bảng xếp hạng</button>
+      </nav>
+      <div id="tabMe">
+      <h2 class="sec">Đội hình <span id="teamCount" class="muted"></span></h2>
+      <div id="pTeam" class="mons"></div>
+      <h2 class="sec">Hộp chứa <span id="boxCount" class="muted"></span></h2>
+      <div id="pBox" class="mons"></div>
+      <h2 class="sec">Bí kíp <span id="bikipCount" class="muted"></span></h2>
+      <div id="pBikip" class="bikips"></div>
+      <h2 class="sec">Lịch sử rank</h2>
+      <div id="pRank" class="rank-wrap"></div>
+      <p id="emptyMsg" class="hint" hidden>Chưa có dữ liệu — hãy tham gia một buổi live, hồ sơ sẽ tự xuất hiện ở đây.</p>
+      </div>
+      <div id="tabBoard" hidden>
+        <h2 class="sec">Phần thưởng tuần này <span id="bWeek" class="muted"></span></h2>
+        <div id="bPrizes" class="prizes"></div>
+        <p id="bReset" class="hint"></p>
+        <h2 class="sec">Xếp hạng tuần <span id="bCount" class="muted"></span></h2>
+        <div id="bTop" class="board"></div>
+        <div id="bLast"></div>
+      </div>
+    </section>
+
+    <dialog id="monDialog" class="detail"><div id="monDetail"></div></dialog>
+    <dialog id="bkDialog" class="detail"><div id="bkDetail"></div></dialog>
+
+    <section id="viewLoading" class="card center"><p>Đang tải…</p></section>
+  </main>
+
+  <script src="config.js"></script>
+  <script src="form-art.js"></script>
+  <script src="rank-medals.js"></script>
+  <script src="bikip-catalog.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
