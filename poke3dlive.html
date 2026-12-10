@@ -3,25 +3,31 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0b0c10">
+  <meta name="theme-color" content="#090a0e">
   <meta name="color-scheme" content="dark">
   <title>Poke3D Live — Hồ sơ người chơi</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2312141a'/%3E%3Ccircle cx='16' cy='16' r='10' fill='none' stroke='%23eab64d' stroke-width='2.2'/%3E%3Cpath d='M6 16h6.2M19.8 16H26' stroke='%23eab64d' stroke-width='2.2'/%3E%3Ccircle cx='16' cy='16' r='3.2' fill='%23eab64d'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
+  <div class="bg-grid" aria-hidden="true"></div>
+
   <header class="topbar">
     <div class="top">
       <div class="brand">
-        <svg class="brand-mark" viewBox="0 0 28 28" width="22" height="22" aria-hidden="true">
-          <circle cx="14" cy="14" r="10.5" fill="none" stroke="currentColor" stroke-width="2"/>
-          <path d="M3.8 14h6.4M17.8 14h6.4" stroke="currentColor" stroke-width="2"/>
-          <circle cx="14" cy="14" r="3.4" fill="var(--accent)"/>
-        </svg>
+        <span class="brand-badge" aria-hidden="true">
+          <svg viewBox="0 0 28 28" width="18" height="18">
+            <circle cx="14" cy="14" r="10.5" fill="none" stroke="currentColor" stroke-width="2.1"/>
+            <path d="M3.8 14h6.4M17.8 14h6.4" stroke="currentColor" stroke-width="2.1"/>
+            <circle cx="14" cy="14" r="3.4" fill="var(--accent)"/>
+          </svg>
+        </span>
         <span class="brand-name">Poke3D <b>Live</b></span>
+        <span class="brand-sep" aria-hidden="true">/</span>
+        <span class="brand-tag">Cổng hồ sơ</span>
       </div>
       <div id="who" class="who" hidden>
         <span id="whoName" class="who-id"></span>
@@ -32,87 +38,123 @@
 
   <main id="app">
     <!-- Đăng nhập / đăng ký -->
-    <section id="viewAuth" class="auth-shell" hidden>
-      <div class="auth-intro">
-        <div class="auth-emblem" aria-hidden="true">
-          <svg viewBox="0 0 36 36" width="26" height="26">
-            <circle cx="18" cy="18" r="13.5" fill="none" stroke="currentColor" stroke-width="2.1"/>
-            <path d="M4.8 18h8.4M22.8 18h8.4" stroke="currentColor" stroke-width="2.1"/>
-            <circle cx="18" cy="18" r="4.3" fill="var(--accent)"/>
-          </svg>
+    <section id="viewAuth" class="auth-layout" hidden>
+      <div class="auth-showcase">
+        <div class="eyebrow"><span class="dot"></span>Đồng bộ trực tiếp cùng buổi live TikTok</div>
+        <h1 class="auth-headline">Hồ sơ huấn luyện viên <span>Poke3D Live</span></h1>
+        <p class="auth-lead">Theo dõi toàn bộ đội hình, bảng chỉ số, tuyệt kỹ Bí kíp và thứ hạng PvP của bạn theo thời gian thực ngay trên trình duyệt.</p>
+
+        <div class="feature-list">
+          <div class="feature-item">
+            <span class="feature-ico" aria-hidden="true">
+              <svg viewBox="0 0 20 20" width="17" height="17"><path d="M3.5 10a6.5 6.5 0 1 1 1.7 4.4M3.5 14.5v-4.5H8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </span>
+            <div>
+              <b>Cập nhật tức thì</b>
+              <p>Mọi trận thắng, Pokémon mới bắt hay mảnh Bí kíp đều tự đồng bộ không cần tải lại trang.</p>
+            </div>
+          </div>
+          <div class="feature-item">
+            <span class="feature-ico" aria-hidden="true">
+              <svg viewBox="0 0 20 20" width="17" height="17"><path d="M4 14.5h12M6 14.5V9.5m4 5V5.5m4 9V8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+            </span>
+            <div>
+              <b>Tra cứu chỉ số &amp; bộ chiêu</b>
+              <p>Xem đủ 6 chỉ số, bậc Trùng sinh, hiệu ứng 4 chiêu chiến đấu và chiêu thứ 5 Bí kíp.</p>
+            </div>
+          </div>
+          <div class="feature-item">
+            <span class="feature-ico" aria-hidden="true">
+              <svg viewBox="0 0 20 20" width="17" height="17"><path d="M6 3.5h8v4a4 4 0 0 1-8 0v-4ZM6 5H3.8A1.3 1.3 0 0 0 2.5 6.3v.5a2.7 2.7 0 0 0 2.7 2.7H6M14 5h2.2a1.3 1.3 0 0 1 1.3 1.3v.5a2.7 2.7 0 0 1-2.7 2.7H14M10 11.5v4.8M7 16.5h6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </span>
+            <div>
+              <b>Đua Top &amp; phần thưởng tuần</b>
+              <p>Theo dõi bậc huy chương, lịch sử điểm qua từng tuần và Bí kíp thưởng cho Top 1–3.</p>
+            </div>
+          </div>
         </div>
-        <h1 class="auth-title">Cổng huấn luyện viên</h1>
-        <p class="auth-sub">Xem đội hình, chỉ số, bí kíp và thứ hạng PvP của bạn theo thời gian thực.</p>
+
+        <div class="tier-showcase">
+          <div class="tier-showcase-label">Hệ thống 6 bậc xếp hạng</div>
+          <div id="authTiers" class="tier-strip"></div>
+        </div>
       </div>
 
-      <div class="card auth">
-        <div class="tabs" role="tablist">
-          <button type="button" data-tab="login" class="tab active" role="tab" aria-selected="true">Đăng nhập</button>
-          <button type="button" data-tab="register" class="tab" role="tab" aria-selected="false">Tạo tài khoản</button>
+      <div class="auth-panel">
+        <div class="card auth">
+          <div class="auth-card-head">
+            <h2>Truy cập hồ sơ</h2>
+            <p>Dùng đúng ID TikTok bạn tham gia chơi trên live.</p>
+          </div>
+          <div class="tabs" role="tablist">
+            <button type="button" data-tab="login" class="tab active" role="tab" aria-selected="true">Đăng nhập</button>
+            <button type="button" data-tab="register" class="tab" role="tab" aria-selected="false">Tạo tài khoản</button>
+          </div>
+
+          <form id="formLogin" class="form">
+            <label class="field">
+              <span>ID TikTok</span>
+              <span class="input-wrap has-prefix">
+                <span class="input-prefix" aria-hidden="true">@</span>
+                <input name="tiktok" autocomplete="username" placeholder="ten_tiktok" required>
+              </span>
+            </label>
+            <label class="field">
+              <span>Mật khẩu</span>
+              <span class="input-wrap">
+                <input name="password" type="password" autocomplete="current-password" placeholder="Nhập mật khẩu" required>
+                <button type="button" class="pw-toggle" aria-label="Hiện mật khẩu" data-pw-toggle>Hiện</button>
+              </span>
+            </label>
+            <button type="submit" class="primary btn-block">Đăng nhập</button>
+            <p class="hint">Quên mật khẩu? Chuyển sang <b>Tạo tài khoản</b> với cùng ID TikTok rồi chọn <b>Lấy lại ID</b>.</p>
+          </form>
+
+          <form id="formRegister" class="form" hidden>
+            <label class="field">
+              <span>ID TikTok của bạn</span>
+              <span class="input-wrap has-prefix">
+                <span class="input-prefix" aria-hidden="true">@</span>
+                <input name="tiktok" autocomplete="username" placeholder="ten_tiktok (không cần @)" required>
+              </span>
+            </label>
+            <label class="field">
+              <span>Mật khẩu <small>(tối thiểu 6 ký tự)</small></span>
+              <span class="input-wrap">
+                <input name="password" type="password" autocomplete="new-password" minlength="6" placeholder="Tạo mật khẩu" required>
+                <button type="button" class="pw-toggle" aria-label="Hiện mật khẩu" data-pw-toggle>Hiện</button>
+              </span>
+            </label>
+            <label class="field">
+              <span>Nhập lại mật khẩu</span>
+              <span class="input-wrap">
+                <input name="password2" type="password" autocomplete="new-password" minlength="6" placeholder="Nhập lại mật khẩu" required>
+              </span>
+            </label>
+            <button type="submit" class="primary btn-block">Tạo tài khoản</button>
+            <p class="hint">Tạo xong là vào xem ngay đội hình, chỉ số và bí kíp của bạn.</p>
+          </form>
+
+          <div id="takenBox" class="taken" hidden>
+            <p>ID <b id="takenId"></b> đã có người đăng ký. Nếu đây là ID của bạn (hoặc bạn quên mật khẩu), hãy xác minh bằng một mã bình luận lúc live.</p>
+            <button id="btnReclaim" class="primary btn-block" type="button">Lấy lại ID</button>
+          </div>
+
+          <p id="authMsg" class="msg" role="alert"></p>
         </div>
-
-        <form id="formLogin" class="form">
-          <label class="field">
-            <span>ID TikTok</span>
-            <span class="input-wrap has-prefix">
-              <span class="input-prefix" aria-hidden="true">@</span>
-              <input name="tiktok" autocomplete="username" placeholder="ten_tiktok" required>
-            </span>
-          </label>
-          <label class="field">
-            <span>Mật khẩu</span>
-            <span class="input-wrap">
-              <input name="password" type="password" autocomplete="current-password" placeholder="Nhập mật khẩu" required>
-              <button type="button" class="pw-toggle" aria-label="Hiện mật khẩu" data-pw-toggle>Hiện</button>
-            </span>
-          </label>
-          <button type="submit" class="primary btn-block">Đăng nhập</button>
-          <p class="hint">Quên mật khẩu? Chuyển sang <b>Tạo tài khoản</b> với cùng ID TikTok rồi chọn <b>Lấy lại ID</b>.</p>
-        </form>
-
-        <form id="formRegister" class="form" hidden>
-          <label class="field">
-            <span>ID TikTok của bạn</span>
-            <span class="input-wrap has-prefix">
-              <span class="input-prefix" aria-hidden="true">@</span>
-              <input name="tiktok" autocomplete="username" placeholder="ten_tiktok (không cần @)" required>
-            </span>
-          </label>
-          <label class="field">
-            <span>Mật khẩu <small>(tối thiểu 6 ký tự)</small></span>
-            <span class="input-wrap">
-              <input name="password" type="password" autocomplete="new-password" minlength="6" placeholder="Tạo mật khẩu" required>
-              <button type="button" class="pw-toggle" aria-label="Hiện mật khẩu" data-pw-toggle>Hiện</button>
-            </span>
-          </label>
-          <label class="field">
-            <span>Nhập lại mật khẩu</span>
-            <span class="input-wrap">
-              <input name="password2" type="password" autocomplete="new-password" minlength="6" placeholder="Nhập lại mật khẩu" required>
-            </span>
-          </label>
-          <button type="submit" class="primary btn-block">Tạo tài khoản</button>
-          <p class="hint">Tạo xong là vào xem ngay đội hình, chỉ số và bí kíp của bạn.</p>
-        </form>
-
-        <div id="takenBox" class="taken" hidden>
-          <p>ID <b id="takenId"></b> đã có người đăng ký. Nếu đây là ID của bạn (hoặc bạn quên mật khẩu), hãy xác minh bằng một mã bình luận lúc live.</p>
-          <button id="btnReclaim" class="primary btn-block" type="button">Lấy lại ID</button>
-        </div>
-
-        <p id="authMsg" class="msg" role="alert"></p>
       </div>
     </section>
 
     <!-- Chờ xác minh -->
     <section id="viewVerify" class="card verify" hidden>
       <div class="verify-head">
+        <span class="eyebrow">Xác minh chủ sở hữu</span>
         <h2>Lấy lại ID TikTok</h2>
         <p class="verify-desc">Trong buổi live, hãy dùng tài khoản <b id="verifyId"></b> gõ chính xác mã bên dưới vào phần bình luận:</p>
       </div>
       <div class="code-box">
         <div class="code" id="verifyCode">—</div>
-        <button id="btnCopyCode" type="button" class="ghost btn-sm code-copy">Sao chép</button>
+        <button id="btnCopyCode" type="button" class="ghost btn-sm code-copy">Sao chép mã</button>
       </div>
       <p class="hint" id="verifyExpire"></p>
       <div class="status-pill">
@@ -128,68 +170,106 @@
 
     <!-- Hồ sơ -->
     <section id="viewProfile" hidden>
-      <div class="profile-head" id="profileHero">
-        <div id="pFrame" class="pframe"></div>
-        <div class="ph-main">
-          <div class="ph-title-row">
-            <h1 id="pName"></h1>
-            <span class="live-pill" title="Cập nhật tự động theo trận live">
-              <span class="dot"></span>
-              <span>Trực tiếp · <span id="pUpdated"></span></span>
-            </span>
+      <div class="profile-hero" id="profileHero">
+        <div class="hero-top">
+          <div class="hero-id">
+            <div id="pFrame" class="pframe"></div>
+            <div class="ph-main">
+              <div class="ph-title-row">
+                <h1 id="pName"></h1>
+                <span class="live-pill" title="Cập nhật tự động theo trận live">
+                  <span class="dot"></span>
+                  <span>Trực tiếp · <span id="pUpdated"></span></span>
+                </span>
+              </div>
+              <div class="handle" id="pHandle"></div>
+              <div class="hero-balls" id="pBalls"></div>
+            </div>
           </div>
-          <div class="handle" id="pHandle"></div>
-          <div class="summary" id="pKpis"></div>
+          <div id="pRankNow" class="rank-now"></div>
         </div>
-        <div id="pRankNow" class="rank-now"></div>
+        <div class="kpi-grid" id="pKpis"></div>
       </div>
 
-      <nav class="ptabs" role="tablist" aria-label="Chuyển mục">
-        <button type="button" class="ptab on" data-ptab="me" role="tab" aria-selected="true">
-          <svg viewBox="0 0 18 18" width="15" height="15" aria-hidden="true"><path d="M9 9.2a3.3 3.3 0 1 0 0-6.6 3.3 3.3 0 0 0 0 6.6Zm-5.5 6a5.5 5.5 0 0 1 11 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
-          <span>Hồ sơ</span>
-        </button>
-        <button type="button" class="ptab" data-ptab="board" role="tab" aria-selected="false">
-          <svg viewBox="0 0 18 18" width="15" height="15" aria-hidden="true"><path d="M5.2 3.2h7.6v3.6a3.8 3.8 0 0 1-7.6 0V3.2ZM5.2 4.6H3a1.4 1.4 0 0 0-1.4 1.4v.4a2.4 2.4 0 0 0 2.4 2.4h1.2M12.8 4.6H15a1.4 1.4 0 0 1 1.4 1.4v.4a2.4 2.4 0 0 1-2.4 2.4h-1.2M9 10.6V14.5M6.2 14.8h5.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          <span>Bảng xếp hạng</span>
-        </button>
-      </nav>
+      <div class="nav-row">
+        <nav class="ptabs" role="tablist" aria-label="Chuyển mục">
+          <button type="button" class="ptab on" data-ptab="me" role="tab" aria-selected="true">
+            <svg viewBox="0 0 18 18" width="15" height="15" aria-hidden="true"><path d="M9 9.2a3.3 3.3 0 1 0 0-6.6 3.3 3.3 0 0 0 0 6.6Zm-5.5 6a5.5 5.5 0 0 1 11 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+            <span>Hồ sơ</span>
+          </button>
+          <button type="button" class="ptab" data-ptab="board" role="tab" aria-selected="false">
+            <svg viewBox="0 0 18 18" width="15" height="15" aria-hidden="true"><path d="M5.2 3.2h7.6v3.6a3.8 3.8 0 0 1-7.6 0V3.2ZM5.2 4.6H3a1.4 1.4 0 0 0-1.4 1.4v.4a2.4 2.4 0 0 0 2.4 2.4h1.2M12.8 4.6H15a1.4 1.4 0 0 1 1.4 1.4v.4a2.4 2.4 0 0 1-2.4 2.4h-1.2M9 10.6V14.5M6.2 14.8h5.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span>Bảng xếp hạng</span>
+          </button>
+        </nav>
+      </div>
 
       <div id="tabMe">
-        <div class="sec-bar">
-          <h2 class="sec">Đội hình <span id="teamCount" class="count-pill"></span></h2>
-        </div>
-        <div id="pTeam" class="mons mons-team"></div>
-
-        <div class="sec-bar">
-          <h2 class="sec">Hộp chứa <span id="boxCount" class="count-pill"></span></h2>
-          <div id="boxTools" class="sec-tools" hidden>
-            <input id="boxSearch" class="tool-search" type="search" placeholder="Tìm Pokémon…" aria-label="Tìm Pokémon trong hộp chứa">
-            <div class="chip-group" role="group" aria-label="Lọc hộp chứa">
-              <button type="button" class="fchip on" data-box-filter="all">Tất cả</button>
-              <button type="button" class="fchip" data-box-filter="shiny">Shiny</button>
-              <button type="button" class="fchip" data-box-filter="reborn">Trùng sinh</button>
+        <section class="panel-sec">
+          <div class="sec-bar">
+            <div class="sec-title-wrap">
+              <h2 class="sec">Đội hình chính <span id="teamCount" class="count-pill"></span></h2>
+              <span id="teamSummary" class="sec-sub"></span>
             </div>
           </div>
-        </div>
-        <div id="pBox" class="mons"></div>
+          <div id="pTeam" class="squad-grid"></div>
+        </section>
 
-        <div class="sec-bar">
-          <h2 class="sec">Bí kíp <span id="bikipCount" class="count-pill"></span></h2>
-          <div id="bkTools" class="sec-tools" hidden>
-            <div class="chip-group" role="group" aria-label="Lọc bí kíp">
-              <button type="button" class="fchip on" data-bk-filter="all">Tất cả</button>
-              <button type="button" class="fchip" data-bk-filter="open">Đã mở</button>
-              <button type="button" class="fchip" data-bk-filter="locked">Đang ghép</button>
+        <section class="panel-sec">
+          <div class="sec-bar">
+            <div class="sec-title-wrap">
+              <h2 class="sec">Hộp chứa <span id="boxCount" class="count-pill"></span></h2>
+              <span id="boxSummary" class="sec-sub"></span>
+            </div>
+            <div id="boxTools" class="sec-tools" hidden>
+              <div class="search-wrap">
+                <svg class="search-ico" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><circle cx="7" cy="7" r="4.8" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="m10.8 10.8 3 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                <input id="boxSearch" class="tool-search" type="search" placeholder="Tìm tên hoặc #dex…" aria-label="Tìm Pokémon trong hộp chứa">
+              </div>
+              <select id="boxType" class="tool-select" aria-label="Lọc theo hệ">
+                <option value="all">Tất cả hệ</option>
+              </select>
+              <select id="boxSort" class="tool-select" aria-label="Sắp xếp hộp chứa">
+                <option value="default">Mặc định</option>
+                <option value="level">Cấp cao nhất</option>
+                <option value="stats">Tổng chỉ số</option>
+                <option value="name">Tên A → Z</option>
+              </select>
+              <div class="chip-group" role="group" aria-label="Lọc hộp chứa">
+                <button type="button" class="fchip on" data-box-filter="all">Tất cả</button>
+                <button type="button" class="fchip" data-box-filter="shiny">Shiny</button>
+                <button type="button" class="fchip" data-box-filter="reborn">Trùng sinh</button>
+              </div>
             </div>
           </div>
-        </div>
-        <div id="pBikip" class="bikips"></div>
+          <div id="pBox" class="mons"></div>
+        </section>
 
-        <div class="sec-bar">
-          <h2 class="sec">Lịch sử rank</h2>
-        </div>
-        <div id="pRank" class="rank-wrap"></div>
+        <section class="panel-sec">
+          <div class="sec-bar">
+            <div class="sec-title-wrap">
+              <h2 class="sec">Bí kíp <span id="bikipCount" class="count-pill"></span></h2>
+            </div>
+            <div id="bkTools" class="sec-tools" hidden>
+              <div class="chip-group" role="group" aria-label="Lọc bí kíp">
+                <button type="button" class="fchip on" data-bk-filter="all">Tất cả</button>
+                <button type="button" class="fchip" data-bk-filter="open">Đã mở</button>
+                <button type="button" class="fchip" data-bk-filter="locked">Đang ghép</button>
+                <button type="button" class="fchip" data-bk-filter="legend">Huyền thoại</button>
+              </div>
+            </div>
+          </div>
+          <div id="pBikip" class="bikips"></div>
+        </section>
+
+        <section class="panel-sec">
+          <div class="sec-bar">
+            <div class="sec-title-wrap">
+              <h2 class="sec">Lịch sử xếp hạng</h2>
+            </div>
+          </div>
+          <div id="pRank" class="rank-section"></div>
+        </section>
 
         <div id="emptyMsg" class="welcome" hidden>
           <div class="welcome-icon" aria-hidden="true">
@@ -210,16 +290,25 @@
       </div>
 
       <div id="tabBoard" hidden>
-        <div class="sec-bar">
-          <h2 class="sec">Phần thưởng tuần này <span id="bWeek" class="muted"></span></h2>
-        </div>
-        <div id="bPrizes" class="prizes"></div>
-        <p id="bReset" class="board-note"></p>
+        <section class="panel-sec">
+          <div class="sec-bar">
+            <div class="sec-title-wrap">
+              <h2 class="sec">Phần thưởng tuần này <span id="bWeek" class="muted"></span></h2>
+            </div>
+          </div>
+          <div id="bPrizes" class="prizes"></div>
+          <div id="bReset" class="board-note" hidden></div>
+        </section>
 
-        <div class="sec-bar">
-          <h2 class="sec">Xếp hạng tuần <span id="bCount" class="muted"></span></h2>
-        </div>
-        <div id="bTop" class="board"></div>
+        <section class="panel-sec">
+          <div class="sec-bar">
+            <div class="sec-title-wrap">
+              <h2 class="sec">Xếp hạng tuần <span id="bCount" class="muted"></span></h2>
+            </div>
+          </div>
+          <div id="bTop" class="board-card"></div>
+        </section>
+
         <div id="bLast"></div>
       </div>
     </section>
@@ -237,6 +326,6 @@
   <script src="form-art.js"></script>
   <script src="rank-medals.js"></script>
   <script src="bikip-catalog.js"></script>
-  <script type="module" src="app.js"></script>
+  <script type="module" src="app.js?v=2"></script>
 </body>
 </html>
