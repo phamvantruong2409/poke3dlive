@@ -431,7 +431,7 @@ function renderRankHistory(d) {
   const tableHtml = `
     <div class="table-card">
       <table class="rank">
-        <thead><tr><th>Tuần</th><th>Bậc</th><th class="num">Điểm</th><th class="num">T / H / B</th><th class="num">Tỉ lệ thắng</th></tr></thead>
+        <thead><tr><th>Tuần</th><th>Bậc</th><th class="num">Điểm</th><th class="num">T / H / B</th><th class="num">Tỉ lệ</th></tr></thead>
         <tbody>${rowsHtml}</tbody>
       </table>
     </div>`;
@@ -710,7 +710,7 @@ function squadCard(m, idx, active, prev) {
     <div class="sq-head">
       ${active ? '<span class="sq-active-badge">★ Ra sân</span>' : `<span class="sq-slot">#${slotNum}</span>`}
       <span class="sq-badges">
-        ${m.isShiny ? '<span class="shiny-tag">✦ Shiny</span>' : ''}
+        ${m.isShiny ? '<span class="shiny-tag" title="Shiny">✦<span class="tag-txt"> Shiny</span></span>' : ''}
         ${m.stars ? `<span class="star-tag" title="Trùng sinh ${m.stars} lần">★${m.stars}</span>` : ''}
       </span>
     </div>
@@ -737,7 +737,7 @@ function boxCard(m, prev) {
   const bst = statTotal(m);
   return `
   <button type="button" class="mon${changed ? ' flash' : ''}" data-uid="${esc(m.uid)}" data-group="box">
-    ${m.isShiny ? '<span class="shiny-tag">✦ Shiny</span>' : ''}${m.stars ? `<span class="star-tag" title="Trùng sinh ${m.stars} lần">★${m.stars}</span>` : ''}
+    ${m.isShiny ? '<span class="shiny-tag" title="Shiny">✦<span class="tag-txt"> Shiny</span></span>' : ''}${m.stars ? `<span class="star-tag" title="Trùng sinh ${m.stars} lần">★${m.stars}</span>` : ''}
     <div class="mon-stage"><img class="mon-img" loading="lazy" alt="" ${monArt(m)}></div>
     <span class="mon-name">${esc(m.name)}</span>
     <span class="mon-meta"><span class="mon-sub">Lv.${m.level}</span>${typesHtml}</span>
