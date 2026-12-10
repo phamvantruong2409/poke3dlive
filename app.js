@@ -21,10 +21,12 @@ const typeIcon = (t) => (TYPE_VI[t]
   : `<i style="background:${TYPE_COLOR[t] || '#777'}"></i>`);
 const STAT_ROWS = [['hp', 'Máu'], ['atk', 'Tấn công'], ['def', 'Phòng thủ'], ['spa', 'Công đặc biệt'], ['spd', 'Thủ đặc biệt'], ['spe', 'Tốc độ']];
 const n0 = (v) => Number(v) || 0;
+const fmtNum = (v) => n0(v).toLocaleString('vi-VN');
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const cleanId = (s) => String(s || '').trim().replace(/^@+/, '').toLowerCase();
 const validId = (s) => /^[a-z0-9._]{2,24}$/.test(s);
+const normSearch = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 const titleMove = (id) => String(id || '').split('-').filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(' ');
 const SPRITE_BASE = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other';
 const FORM_ART = window.PKM_FORM_ART || {};
@@ -60,6 +62,9 @@ let myId = '';
 let boardChannel = null;
 let boardTimer = null;
 let lastBoard = null;
+let boxFilter = 'all';
+let boxQuery = '';
+let bkFilter = 'all';
 
 // ----------------------------------------------------------------------------- điều hướng chính
 const ERR_VI = {
@@ -128,18 +133,42 @@ function stopLive() {
   clearInterval(boardTimer); boardTimer = null;
 }
 
+function resetFilters() {
+  boxFilter = 'all';
+  boxQuery = '';
+  bkFilter = 'all';
+  if ($('boxSearch')) $('boxSearch').value = '';
+  document.querySelectorAll('[data-box-filter]').forEach((b) => b.classList.toggle('on', b.dataset.boxFilter === 'all'));
+  document.querySelectorAll('[data-bk-filter]').forEach((b) => b.classList.toggle('on', b.dataset.bkFilter === 'all'));
+}
+
 // ----------------------------------------------------------------------------- đăng nhập / đăng ký
 document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => {
-  document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('active', x === t));
+  document.querySelectorAll('.tab').forEach((x) => {
+    const active = x === t;
+    x.classList.toggle('active', active);
+    x.setAttribute('aria-selected', active ? 'true' : 'false');
+  });
   $('formLogin').hidden = t.dataset.tab !== 'login';
   $('formRegister').hidden = t.dataset.tab !== 'register';
   $('takenBox').hidden = true;
   setMsg($('authMsg'), '');
 }));
 
+document.querySelectorAll('[data-pw-toggle]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const input = btn.previousElementSibling;
+    if (!input) return;
+    const nextShow = input.type === 'password';
+    input.type = nextShow ? 'text' : 'password';
+    btn.textContent = nextShow ? 'Ẩn' : 'Hiện';
+    btn.setAttribute('aria-label', nextShow ? 'Ẩn mật khẩu' : 'Hiện mật khẩu');
+  });
+});
+
 $('formLogin').addEventListener('submit', async (e) => {
   e.preventDefault();
-  const f = e.target; const btn = f.querySelector('button');
+  const f = e.target; const btn = f.querySelector('button[type="submit"]');
   const id = cleanId(f.tiktok.value);
   if (!validId(id)) return setMsg($('authMsg'), 'ID TikTok không hợp lệ.');
   btn.disabled = true; setMsg($('authMsg'), '');
@@ -160,7 +189,7 @@ $('formLogin').addEventListener('submit', async (e) => {
 
 $('formRegister').addEventListener('submit', async (e) => {
   e.preventDefault();
-  const f = e.target; const btn = f.querySelector('button');
+  const f = e.target; const btn = f.querySelector('button[type="submit"]');
   const id = cleanId(f.tiktok.value);
   if (!validId(id)) return setMsg($('authMsg'), 'ID TikTok chỉ gồm chữ, số, dấu chấm, gạch dưới (2–24 ký tự).');
   if (f.password.value.length < 6) return setMsg($('authMsg'), 'Mật khẩu tối thiểu 6 ký tự.');
@@ -211,19 +240,37 @@ $('btnReclaim').addEventListener('click', async () => {
 $('btnLogout').addEventListener('click', async () => {
   stopLive();
   pendingTakenId = '';
+  resetFilters();
   await sb.auth.signOut();
   lastProfile = null;
   route();
 });
 
 // ----------------------------------------------------------------------------- lấy lại ID (tuỳ chọn)
+let activeVerifyCode = '';
 function renderReclaim(rc) {
   show('viewVerify');
   $('verifyId').textContent = '@' + rc.tiktok_id;
   const expired = new Date(rc.expires_at) < new Date();
+  activeVerifyCode = expired ? '' : String(rc.code || '');
   $('verifyCode').textContent = expired ? 'Mã đã hết hạn' : rc.code;
   $('verifyExpire').textContent = expired ? 'Bấm "Lấy mã mới".' : 'Mã hết hạn lúc ' + new Date(rc.expires_at).toLocaleString('vi-VN');
+  if ($('btnCopyCode')) {
+    $('btnCopyCode').disabled = expired || !activeVerifyCode;
+    $('btnCopyCode').textContent = 'Sao chép';
+  }
 }
+
+$('btnCopyCode')?.addEventListener('click', async () => {
+  if (!activeVerifyCode) return;
+  try {
+    await navigator.clipboard.writeText(activeVerifyCode);
+    $('btnCopyCode').textContent = 'Đã chép';
+    setTimeout(() => { if ($('btnCopyCode')) $('btnCopyCode').textContent = 'Sao chép'; }, 1800);
+  } catch {
+    setMsg($('verifyMsg'), 'Không thể tự sao chép — hãy bôi đen mã ở trên.');
+  }
+});
 
 $('btnNewCode').addEventListener('click', async () => {
   const id = $('verifyId').textContent.replace(/^@/, '');
@@ -266,6 +313,46 @@ function startProfileWatch(tiktokId, userId) {
   pollTimer = setInterval(() => loadProfile(tiktokId), 30000);
 }
 
+function renderBoxList(box, prev = new Map()) {
+  const showTools = box.length >= 6;
+  if ($('boxTools')) $('boxTools').hidden = !showTools;
+  if (!box.length) {
+    $('pBox').innerHTML = '<p class="hint">Hộp trống.</p>';
+    return;
+  }
+  const q = normSearch(boxQuery);
+  const filtered = box.filter((m) => {
+    if (boxFilter === 'shiny' && !m.isShiny) return false;
+    if (boxFilter === 'reborn' && !m.stars) return false;
+    if (q && !normSearch(m.name).includes(q) && !String(m.dexId || '').includes(q)) return false;
+    return true;
+  });
+  $('pBox').innerHTML = filtered.length
+    ? filtered.map((m) => monCard(m, false, prev)).join('')
+    : '<div class="empty-filter">Không có Pokémon nào khớp bộ lọc hiện tại.</div>';
+}
+
+function renderBikipList(bikips) {
+  const showTools = bikips.length >= 6;
+  if ($('bkTools')) $('bkTools').hidden = !showTools;
+  if (!bikips.length) {
+    $('pBikip').innerHTML = '<p class="muted">Chưa có bí kíp hay mảnh bí kíp nào</p>';
+    return;
+  }
+  const filtered = bikips.filter((x) => {
+    if (bkFilter === 'open') return x.unlocked;
+    if (bkFilter === 'locked') return !x.unlocked;
+    return true;
+  });
+  $('pBikip').innerHTML = filtered.length ? filtered.map((x) => `
+    <button type="button" class="bk${x.unlocked ? ' open' : ''}" data-bk="${esc(x.move)}" title="${esc(x.name)}">
+      <img src="${bikipIcon(x.move)}" alt="" loading="lazy">
+      <div class="bk-name">${esc(x.name)}</div>
+      <div class="bk-sub">${x.unlocked ? 'Đã mở' : `${x.shards}/${x.required} mảnh`}</div>
+      ${x.unlocked ? '' : `<div class="sbar"><i style="width:${Math.round((x.shards / Math.max(1, x.required)) * 100)}%"></i></div>`}
+    </button>`).join('') : '<div class="empty-filter">Không có bí kíp nào trong mục này.</div>';
+}
+
 function renderProfile(tiktokId, row) {
   const d = row?.data || null;
   $('pName').textContent = row?.display_name || tiktokId;
@@ -277,46 +364,67 @@ function renderProfile(tiktokId, row) {
   $('emptyMsg').hidden = Boolean(d);
   $('viewProfile').classList.toggle('no-data', !d);
   if (!d) {
-    for (const id of ['pKpis', 'pBikip', 'bikipCount', 'pRank', 'pTeam', 'pBox', 'pRankNow']) $(id).innerHTML = '';
+    for (const id of ['pKpis', 'pBikip', 'bikipCount', 'teamCount', 'boxCount', 'pRank', 'pTeam', 'pBox', 'pRankNow']) $(id).innerHTML = '';
+    if ($('boxTools')) $('boxTools').hidden = true;
+    if ($('bkTools')) $('bkTools').hidden = true;
     return;
   }
   const n = (v) => Number(v) || 0;
-  const parts = [`<b>${n(d.wins)}</b> thắng`, `<b>${n(d.losses)}</b> thua`, `<b>${n(d.captures)}</b> đã bắt`];
+  const kpis = [
+    `<span class="kpi-chip"><b>${fmtNum(n(d.wins))}</b> thắng</span>`,
+    `<span class="kpi-chip"><b>${fmtNum(n(d.losses))}</b> thua</span>`,
+    `<span class="kpi-chip"><b>${fmtNum(n(d.captures))}</b> đã bắt</span>`,
+  ];
   for (const [k, label] of [['premier', 'Premier'], ['ultra', 'Ultra'], ['master', 'Master']]) {
-    if (n(d.balls?.[k]) > 0) parts.push(`<b>${n(d.balls[k])}</b> ${label}`);
+    if (n(d.balls?.[k]) > 0) kpis.push(`<span class="kpi-chip ball-${k}"><b>${fmtNum(n(d.balls[k]))}</b> ${label}</span>`);
   }
-  $('pKpis').innerHTML = parts.join(' · ');
+  $('pKpis').innerHTML = kpis.join('');
 
   const bikips = bikipItems(d.bikip);
-  $('bikipCount').textContent = bikips.length ? `${bikips.filter((x) => x.unlocked).length} đã mở` : '';
-  $('pBikip').innerHTML = bikips.length ? bikips.map((x) => `
-    <button type="button" class="bk${x.unlocked ? ' open' : ''}" data-bk="${esc(x.move)}" title="${esc(x.name)}">
-      <img src="${bikipIcon(x.move)}" alt="" loading="lazy">
-      <div class="bk-name">${esc(x.name)}</div>
-      <div class="bk-sub">${x.unlocked ? 'Đã mở' : `${x.shards}/${x.required} mảnh`}</div>
-      ${x.unlocked ? '' : `<div class="sbar"><i style="width:${Math.round((x.shards / x.required) * 100)}%"></i></div>`}
-    </button>`).join('') : '<p class="muted">Chưa có bí kíp hay mảnh bí kíp nào</p>';
+  const unlockedCount = bikips.filter((x) => x.unlocked).length;
+  $('bikipCount').textContent = bikips.length ? `${unlockedCount}/${bikips.length} đã mở` : '';
+  renderBikipList(bikips);
 
   const weeks = (d.rankWeeks || []).slice().reverse();
   $('pRank').innerHTML = weeks.length
-    ? '<table class="rank"><tr><th>Tuần</th><th>Bậc</th><th>Điểm</th><th>T</th><th>H</th><th>B</th></tr>'
+    ? '<div class="table-card"><table class="rank"><thead><tr><th>Tuần</th><th>Bậc</th><th>Điểm</th><th>T</th><th>H</th><th>B</th></tr></thead><tbody>'
       + weeks.map((w) => {
         const t = tierOf(w.points);
         return `<tr><td>${esc(fmtWeek(w.week))}</td><td class="tier-cell">${RANK ? RANK.medalSvg(t.id, 'mini-medal') : ''}<span style="color:${t.c2}">${esc(t.name)}</span></td><td><b>${n(w.points)}</b></td><td>${n(w.wins)}</td><td>${n(w.draws)}</td><td>${n(w.losses)}</td></tr>`;
       }).join('')
-      + '</table>'
+      + '</tbody></table></div>'
     : '<p class="muted">Chưa đấu PvP</p>';
 
   const prev = new Map();
   for (const m of [...(lastProfile?.team || []), ...(lastProfile?.box || [])]) prev.set(m.uid, JSON.stringify(m));
   const team = d.team || []; const box = d.box || [];
-  $('teamCount').textContent = team.length;
-  $('boxCount').textContent = box.length;
+  $('teamCount').textContent = team.length ? String(team.length) : '';
+  $('boxCount').textContent = box.length ? String(box.length) : '';
   $('pTeam').innerHTML = team.map((m) => monCard(m, m.slot - 1 === d.activeSlot, prev)).join('');
-  $('pBox').innerHTML = box.length ? box.map((m) => monCard(m, false, prev)).join('') : '<p class="hint">Hộp trống.</p>';
+  renderBoxList(box, prev);
   lastProfile = d;
   if (openUid) renderDetail();
 }
+
+// Bộ lọc hộp chứa & bí kíp
+$('boxSearch')?.addEventListener('input', (e) => {
+  boxQuery = e.target.value || '';
+  if (lastProfile) renderBoxList(lastProfile.box || []);
+});
+document.querySelectorAll('[data-box-filter]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    boxFilter = btn.dataset.boxFilter;
+    document.querySelectorAll('[data-box-filter]').forEach((b) => b.classList.toggle('on', b === btn));
+    if (lastProfile) renderBoxList(lastProfile.box || []);
+  });
+});
+document.querySelectorAll('[data-bk-filter]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    bkFilter = btn.dataset.bkFilter;
+    document.querySelectorAll('[data-bk-filter]').forEach((b) => b.classList.toggle('on', b === btn));
+    if (lastProfile) renderBikipList(bikipItems(lastProfile.bikip));
+  });
+});
 
 // ---- Rank: khung avatar theo bậc (giống game) + khối rank tuần
 const RANK = window.PkmRankMedal || null;
@@ -333,14 +441,21 @@ function currentRank(d) {
   if (!r || (r.resetAt && Date.now() >= r.resetAt)) return { points: 0, wins: 0, draws: 0, losses: 0, place: 0, resetAt: 0 };
   return r;
 }
+function hexTint(hex, alpha = 0.085) {
+  const m = /^#([0-9a-f]{6})$/i.exec(String(hex || ''));
+  if (!m) return `rgba(234, 182, 77, ${alpha})`;
+  const n = parseInt(m[1], 16);
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
+}
 function renderRankHead(row, d) {
   const r = currentRank(d);
   const name = row?.display_name || myId || '';
+  const t = tierOf(r.points);
+  $('profileHero')?.style.setProperty('--hero-tint', hexTint(t.c2, d ? 0.09 : 0.05));
   $('pFrame').innerHTML = RANK
     ? RANK.avatarFrameHtml({ points: r.points }, { variant: 'portal', name, avatarUrl: row?.avatar_url || '' })
     : '';
   if (!d) { $('pRankNow').innerHTML = ''; return; }
-  const t = tierOf(r.points);
   const next = RANK ? RANK.TIERS[RANK.TIERS.indexOf(t) + 1] : null;
   const pct = next ? Math.max(3, Math.min(100, ((r.points - t.minPoints) / (next.minPoints - t.minPoints)) * 100)) : 100;
   const left = r.resetAt ? fmtLeft(r.resetAt - Date.now()) : '';
@@ -352,7 +467,7 @@ function renderRankHead(row, d) {
         <div class="rn-pts"><b>${r.points}</b> điểm${r.place ? ` · hạng <b>#${r.place}</b>` : ''}</div>
       </div>
     </div>
-    <div class="rn-wld">${r.wins} thắng · ${r.draws} hoà · ${r.losses} thua</div>
+    <div class="rn-wld"><span class="w-ok">${r.wins} thắng</span> · <span>${r.draws} hoà</span> · <span class="w-bad">${r.losses} thua</span></div>
     <div class="sbar"><i style="width:${pct.toFixed(1)}%;background:${t.c2}"></i></div>
     <div class="rn-next">${next ? `Còn ${next.minPoints - r.points} điểm lên ${esc(next.name)}` : 'Bậc cao nhất'}${left ? ` · reset sau ${left}` : ''}</div>`;
 }
@@ -368,12 +483,16 @@ function bikipItems(bk) {
 
 function monCard(m, active, prev) {
   const changed = prev.size && prev.get(m.uid) !== JSON.stringify(m);
+  const typesHtml = (m.types || []).length
+    ? `<span class="mon-types">${m.types.map((t) => typeIcon(t)).join('')}</span>`
+    : '';
   return `
   <button type="button" class="mon${active ? ' active' : ''}${changed ? ' flash' : ''}" data-uid="${esc(m.uid)}">
     ${m.isShiny ? '<span class="shiny-tag">✦ Shiny</span>' : ''}${m.stars ? `<span class="star-tag" title="Trùng sinh ${m.stars} lần">★${m.stars}</span>` : ''}
-    <img class="mon-img" loading="lazy" alt="" ${monArt(m)}>
+    <div class="mon-stage"><img class="mon-img" loading="lazy" alt="" ${monArt(m)}></div>
     <span class="mon-name">${esc(m.name)}</span>
-    <span class="mon-sub">Lv.${m.level}</span>
+    <span class="mon-meta"><span class="mon-sub">Lv.${m.level}</span>${typesHtml}</span>
+    ${active ? '<span class="active-pill">Ra sân</span>' : ''}
   </button>`;
 }
 
@@ -390,6 +509,7 @@ function renderDetail() {
   const xpPct = Math.max(0, Math.min(100, (m.xp / Math.max(1, m.xpNeeded)) * 100));
   const st = m.stats;
   const maxStat = st ? Math.max(st.atk, st.def, st.spa, st.spd, st.spe, st.hp / 4, 1) : 1;
+  const statSum = st ? STAT_ROWS.reduce((acc, [k]) => acc + n0(st[k]), 0) : 0;
   const stats = st ? STAT_ROWS.map(([k, label]) => {
     const w = Math.min(100, ((k === 'hp' ? st[k] / 4 : st[k]) / maxStat) * 100);
     return `<div class="srow"><span>${label}</span><b>${n0(st[k])}</b><div class="sbar"><i style="width:${w.toFixed(1)}%"></i></div></div>`;
@@ -413,19 +533,19 @@ function renderDetail() {
   $('monDetail').innerHTML = `
     <button type="button" class="close" aria-label="Đóng" data-close>×</button>
     <div class="d-head">
-      <img class="d-img" alt="" ${monArt(m)}>
+      <div class="d-art-wrap"><img class="d-img" alt="" ${monArt(m)}></div>
       <div>
         <h2>${esc(m.name)}${m.isShiny ? ' <span class="shiny-tag inline">✦ Shiny</span>' : ''}</h2>
-        <div class="mon-sub">#${m.dexId} · Lv.${m.level}${active ? ' · <span class="stars">đang ra sân</span>' : ''}</div>
+        <div class="mon-sub">#${m.dexId} · Lv.${m.level}${active ? ' · <span class="stars">Đang ra sân</span>' : ''}</div>
         <div class="types">${types}</div>
       </div>
     </div>
     ${m.stars ? `<div class="reborn"><span class="rb-stars">${'★'.repeat(m.stars)}<i>${'★'.repeat(Math.max(0, 5 - m.stars))}</i></span><span>Trùng sinh ${m.stars}/5 · +${m.stars * 5}% toàn bộ chỉ số · EXP ×1.5</span></div>` : ''}
-    <div class="d-xp"><span>EXP</span><span>${n0(m.xp)} / ${n0(m.xpNeeded)}</span></div>
+    <div class="d-xp"><span>EXP</span><span>${fmtNum(m.xp)} / ${fmtNum(m.xpNeeded)}</span></div>
     <div class="sbar"><i style="width:${xpPct.toFixed(1)}%"></i></div>
-    <h3>Chỉ số</h3>
+    <div class="detail-sec-head"><h3>Chỉ số</h3>${statSum ? `<span class="detail-sec-meta">Tổng ${fmtNum(statSum)}</span>` : ''}</div>
     <div class="slist">${stats}</div>
-    ${moves.length ? `<h3>4 chiêu</h3><ul class="mlist">${moves.join('')}</ul><p class="mdesc" hidden></p>` : ''}${fifth}`;
+    ${moves.length ? `<h3>4 chiêu <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:400">· bấm để xem hiệu ứng</span></h3><ul class="mlist">${moves.join('')}</ul><p class="mdesc" hidden></p>` : ''}${fifth}`;
   showMoveDesc(openMove);
 }
 // Chiêu đang mở mô tả (giữ nguyên khi hồ sơ cập nhật trực tiếp và bảng vẽ lại).
@@ -468,15 +588,19 @@ $('monDialog').addEventListener('click', (e) => {
 $('monDialog').addEventListener('close', () => { openUid = null; });
 
 // ---- Bảng xếp hạng tuần + phần thưởng (1 bản chung do game đẩy lên bảng portal_board) ----
-document.querySelectorAll('.ptab').forEach((t) => t.addEventListener('click', () => {
+function switchProfileTab(name) {
   document.querySelectorAll('.ptab').forEach((x) => {
-    x.classList.toggle('on', x === t);
-    x.setAttribute('aria-selected', x === t ? 'true' : 'false');
+    const on = x.dataset.ptab === name;
+    x.classList.toggle('on', on);
+    x.setAttribute('aria-selected', on ? 'true' : 'false');
   });
-  $('tabMe').hidden = t.dataset.ptab !== 'me';
-  $('tabBoard').hidden = t.dataset.ptab !== 'board';
-  if (t.dataset.ptab === 'board') renderBoard(lastBoard);
-}));
+  $('tabMe').hidden = name !== 'me';
+  $('tabBoard').hidden = name !== 'board';
+  if (name === 'board') renderBoard(lastBoard);
+}
+
+document.querySelectorAll('.ptab').forEach((t) => t.addEventListener('click', () => switchProfileTab(t.dataset.ptab)));
+$('btnGoBoard')?.addEventListener('click', () => switchProfileTab('board'));
 
 async function loadBoard() {
   const { data, error } = await sb.from('portal_board').select('data,updated_at').eq('id', 'rank').maybeSingle();
@@ -501,8 +625,8 @@ function boardRow(r, me) {
   return `<div class="brow${me ? ' me' : ''}${r.place <= 3 ? ` p${r.place}` : ''}">
     <span class="bplace">${r.place || '—'}</span>
     ${avatarHtml(r.name, r.avatar)}
-    <span class="bname"><b>${esc(r.name)}${me ? ' <small class="you">bạn</small>' : ''}</b>${r.tiktokId ? `<small>@${esc(r.tiktokId)}</small>` : ''}</span>
-    <span class="btier" title="${esc(t.name)}">${RANK ? RANK.medalSvg(t.id, 'mini-medal') : ''}</span>
+    <span class="bname"><b>${esc(r.name)}${me ? '<small class="you">Bạn</small>' : ''}</b>${r.tiktokId ? `<small>@${esc(r.tiktokId)}</small>` : ''}</span>
+    <span class="btier" title="${esc(t.name)}">${RANK ? RANK.medalSvg(t.id, 'mini-medal') : ''}<span class="btier-label" style="color:${t.c2}">${esc(t.name)}</span></span>
     <span class="bpts"><b>${n0(r.points)}</b><small>${n0(r.wins)}T · ${n0(r.draws)}H · ${n0(r.losses)}B</small></span>
   </div>`;
 }
@@ -530,19 +654,19 @@ function renderBoard(b) {
   }).join('');
   $('bReset').textContent = stale
     ? 'Tuần mới đã bắt đầu — bảng sẽ cập nhật khi game chạy.'
-    : `Trao thưởng & reset lúc 0h Chủ nhật${b.resetAt ? ` · còn ${fmtLeft(b.resetAt - Date.now())}` : ''}. Bấm vào bí kíp để xem Pokémon học được.`;
+    : `Trao thưởng & reset lúc 0h Chủ nhật${b.resetAt ? ` · còn ${fmtLeft(b.resetAt - Date.now())}` : ''}. Bấm vào ô bí kíp để xem Pokémon học được.`;
   $('bCount').textContent = top.length ? `· ${n0(b.players) || top.length} người chơi` : '';
   let rows = top.map((r) => boardRow(r, r.tiktokId && r.tiktokId === myId)).join('');
   // Ngoài top hiển thị: vẫn thấy hạng của mình ở cuối.
   const mine = currentRank(lastProfile);
   if (!stale && myId && !top.some((r) => r.tiktokId === myId) && mine.points > 0) {
-    rows += `<div class="bgap">…</div>${boardRow({ place: mine.place, name: $('pName').textContent || myId, tiktokId: myId, avatar: '', ...mine }, true)}`;
+    rows += `<div class="bgap">•••</div>${boardRow({ place: mine.place, name: $('pName').textContent || myId, tiktokId: myId, avatar: '', ...mine }, true)}`;
   }
   $('bTop').innerHTML = rows || '<p class="hint">Tuần này chưa ai có điểm rank — đấu PvP trong live để lên bảng!</p>';
   const last = b.last;
   const winners = (last?.winners || []).filter((w) => w.status !== 'no_profile');
   $('bLast').innerHTML = winners.length ? `
-    <h2 class="sec">Tuần trước <span class="muted">· ${esc(fmtWeek(last.week))}</span></h2>
+    <div class="sec-bar"><h2 class="sec">Tuần trước <span class="muted">· ${esc(fmtWeek(last.week))}</span></h2></div>
     <div class="board">${winners.map((w) => `<div class="brow p${w.place}">
       <span class="bplace">${w.place}</span>
       ${avatarHtml(w.name, w.avatar)}
@@ -564,7 +688,12 @@ function renderBikipDetail(move, pickDex = null) {
   const owned = new Set([...(lastProfile?.team || []), ...(lastProfile?.box || [])].map((m) => Number(m.dexId)));
   const species = (c?.s || []).slice().sort((a, b) => owned.has(b[0]) - owned.has(a[0]));
   const status = item ? (item.unlocked ? '<span class="stars">Đã mở</span>' : `${item.shards}/${item.required} mảnh`) : '';
-  const sub = [c ? (c.c === 'physical' ? 'Vật lý' : 'Đặc biệt') : '', c?.l ? 'Huyền thoại' : '', status].filter(Boolean).join(' · ');
+  const sub = [
+    c ? (c.c === 'physical' ? 'Vật lý' : 'Đặc biệt') : '',
+    c?.p ? `Sức mạnh ${c.p}` : '',
+    c?.l ? 'Huyền thoại' : '',
+    status,
+  ].filter(Boolean).join(' · ');
   const pick = species.find((s) => s[0] === pickDex) || null;
   $('bkDetail').innerHTML = `
     <button type="button" class="close" aria-label="Đóng" data-close>×</button>
