@@ -211,6 +211,17 @@
               <h2 class="sec">Đội hình chính <span id="teamCount" class="count-pill"></span></h2>
               <span id="teamSummary" class="sec-sub"></span>
             </div>
+            <button type="button" id="btnSwapMode" class="swap-btn" hidden>⇄ Đổi vị trí</button>
+          </div>
+          <div id="swapBar" class="swap-bar" hidden>
+            <div class="swap-bar-main">
+              <span id="swapBarText">Chọn ô thứ 1 ở Đội hình chính hoặc Box 1–6.</span>
+              <span id="swapMsg" class="swap-msg"></span>
+            </div>
+            <div class="swap-bar-actions">
+              <button type="button" id="btnSwapClear" class="fchip" hidden>Bỏ chọn</button>
+              <button type="button" id="btnSwapDone" class="fchip on">Xong</button>
+            </div>
           </div>
           <div id="pTeam" class="squad-grid"></div>
         </section>
@@ -242,6 +253,7 @@
               </div>
             </div>
           </div>
+          <div id="boxTabs" class="box-tabs" role="tablist" aria-label="Chọn Box" hidden></div>
           <div id="pBox" class="mons"></div>
         </section>
 
