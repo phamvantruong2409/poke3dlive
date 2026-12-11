@@ -211,26 +211,18 @@
               <h2 class="sec">Đội hình chính <span id="teamCount" class="count-pill"></span></h2>
               <span id="teamSummary" class="sec-sub"></span>
             </div>
-            <button type="button" id="btnSwapMode" class="swap-btn" hidden>⇄ Đổi vị trí</button>
-          </div>
-          <div id="swapBar" class="swap-bar" hidden>
-            <div class="swap-bar-main">
-              <span id="swapBarText">Chọn ô thứ 1 ở Đội hình chính hoặc Box 1–6.</span>
-              <span id="swapMsg" class="swap-msg"></span>
-            </div>
-            <div class="swap-bar-actions">
-              <button type="button" id="btnSwapClear" class="fchip" hidden>Bỏ chọn</button>
-              <button type="button" id="btnSwapDone" class="fchip on">Xong</button>
-            </div>
           </div>
           <div id="pTeam" class="squad-grid"></div>
         </section>
 
         <section class="panel-sec">
-          <div class="sec-bar">
-            <div class="sec-title-wrap">
-              <h2 class="sec">Hộp chứa <span id="boxCount" class="count-pill"></span></h2>
-              <span id="boxSummary" class="sec-sub"></span>
+          <div class="sec-bar box-sec-bar">
+            <div class="box-head-row">
+              <div class="sec-title-wrap">
+                <h2 class="sec">Hộp chứa <span id="boxCount" class="count-pill"></span></h2>
+                <span id="boxSummary" class="sec-sub"></span>
+              </div>
+              <button type="button" id="btnSwapMode" class="swap-btn" hidden>⇄ Đổi vị trí Box</button>
             </div>
             <div id="boxTools" class="sec-tools" hidden>
               <div class="search-wrap">
@@ -251,6 +243,16 @@
                 <button type="button" class="fchip" data-box-filter="shiny">Shiny</button>
                 <button type="button" class="fchip" data-box-filter="reborn">Trùng sinh</button>
               </div>
+            </div>
+          </div>
+          <div id="swapBar" class="swap-bar" hidden>
+            <div class="swap-bar-main">
+              <span id="swapBarText">Chỉ đổi giữa các Box (Box 1–6). Bấm chọn Pokémon ở Box hiện tại rồi chuyển tab sang Box đích.</span>
+              <span id="swapMsg" class="swap-msg"></span>
+            </div>
+            <div class="swap-bar-actions">
+              <button type="button" id="btnSwapClear" class="fchip" hidden>Bỏ chọn</button>
+              <button type="button" id="btnSwapDone" class="fchip on">Xong</button>
             </div>
           </div>
           <div id="boxTabs" class="box-tabs" role="tablist" aria-label="Chọn Box" hidden></div>

@@ -100,7 +100,9 @@ const ERR_VI = {
   not_authenticated: 'Phiên đăng nhập đã hết, hãy thử lại.',
   not_linked: 'Tài khoản chưa liên kết với ID TikTok.',
   invalid_slot: 'Vị trí ô không hợp lệ.',
-  too_many_pending: 'Bạn đang có nhiều lệnh đổi chờ live xử lý, vui lòng đợi vài giây.',
+  box_only_swap: 'Trên web chỉ được đổi vị trí giữa các Box (Box 1–6). Muốn đổi với Túi, hãy dùng lệnh "xep" trên live.',
+  invalid_mega_key: 'Dạng Mega không hợp lệ.',
+  too_many_pending: 'Bạn đang có nhiều lệnh chờ live xử lý, vui lòng đợi vài giây.',
 };
 const errText = (err) => {
   const m = String(err?.message || err || '');
@@ -384,17 +386,17 @@ function updateSwapUi(msgText = '', msgTone = '') {
   const clearBtn = $('btnSwapClear');
   if (btn) {
     btn.classList.toggle('on', swapMode);
-    btn.textContent = swapMode ? '✕ Đang đổi vị trí' : '⇄ Đổi vị trí';
+    btn.textContent = swapMode ? '✕ Đang đổi Box' : '⇄ Đổi vị trí Box';
   }
   if (bar) bar.hidden = !swapMode;
   document.body.classList.toggle('is-swap-mode', swapMode);
   if (textEl) {
     if (swapBusy) {
-      textEl.textContent = '⏳ Đang gửi lệnh đổi vị trí về live...';
+      textEl.textContent = '⏳ Đang gửi lệnh đổi vị trí giữa các Box về live...';
     } else if (swapSource) {
       textEl.innerHTML = `Đã chọn <b>${esc(swapSource.label)}</b> — bấm vào ô đích (có thể chuyển qua Box khác) để đổi.`;
     } else {
-      textEl.textContent = 'Bấm chọn Pokémon hoặc ô thứ 1 ở Đội hình chính / Box 1–6.';
+      textEl.textContent = 'Chỉ đổi giữa các Box (Box 1–6). Bấm chọn Pokémon ở ô nguồn rồi chọn ô đích.';
     }
   }
   if (clearBtn) clearBtn.hidden = !swapSource || swapBusy;
@@ -820,9 +822,8 @@ function squadCard(m, idx, active, prev) {
   const reward = m.reward || (m.rewardMove ? { name: titleMove(m.rewardMove) } : null);
   const rawSlot = Number(m.slot) || idx + 1;
   const slotNum = String(rawSlot).padStart(2, '0');
-  const isSrc = swapMode && swapSource?.slot === rawSlot;
   return `
-  <button type="button" class="squad-card${active ? ' active' : ''}${changed ? ' flash' : ''}${isSrc ? ' is-swap-src' : ''}" data-uid="${esc(m.uid)}" data-slot="${rawSlot}" data-name="${esc(m.name)}" data-group="team">
+  <button type="button" class="squad-card${active ? ' active' : ''}${changed ? ' flash' : ''}" data-uid="${esc(m.uid)}" data-group="team">
     <div class="sq-head">
       ${active ? '<span class="sq-active-badge">★ Ra sân</span>' : `<span class="sq-slot">#${slotNum}</span>`}
       <span class="sq-badges">
@@ -942,6 +943,47 @@ function renderDetail() {
       </div>`
     : '<span></span>';
 
+  const megaForms = Array.isArray(m.megaForms) ? m.megaForms : [];
+  const prefKey = String(m.preferredMegaKey || '').toLowerCase();
+  const megaArtAttr = (f) => {
+    const fDex = Number(String(f.formKey || '').split(':')[0]) || m.dexId;
+    return monArt({ dexId: fDex, formKey: f.formKey, isShiny: m.isShiny });
+  };
+  let megaHtml = '';
+  if (!megaForms.length) {
+    megaHtml = `<div class="mega-sec"><h3>Tiến hóa Mega</h3><div class="mega-none">Pokémon này không có Tiến hóa Mega.</div></div>`;
+  } else if (megaForms.length === 1) {
+    const f = megaForms[0];
+    const hint = m.megaViaEvo
+      ? `Tiến hóa lên ${m.megaViaEvo}, tặng quà trên live để kích hoạt Tiến hóa Mega.`
+      : 'Tặng quà trên live để kích hoạt Tiến hóa Mega.';
+    megaHtml = `<div class="mega-sec">
+      <h3>Tiến hóa Mega</h3>
+      <div class="mega-single">
+        <img class="mega-opt-img" alt="" ${megaArtAttr(f)}>
+        <div><b>${esc(f.name)}</b><small>${esc(hint)}</small></div>
+      </div>
+    </div>`;
+  } else {
+    const hint = m.megaViaEvo
+      ? `Có ${megaForms.length} dạng (khi tiến hóa lên ${m.megaViaEvo}) · chọn 1 dạng để tặng quà live tiến hóa theo ý muốn:`
+      : `Có ${megaForms.length} dạng Mega · chọn 1 dạng để tặng quà live tiến hóa theo ý muốn:`;
+    megaHtml = `<div class="mega-sec">
+      <h3>Tiến hóa Mega <span class="mega-badge-multi">${megaForms.length} dạng</span></h3>
+      <p class="mega-hint">${esc(hint)}</p>
+      <div class="mega-grid">${megaForms.map((f) => {
+        const key = String(f.formKey || '').toLowerCase();
+        const isSel = prefKey === key;
+        return `<button type="button" class="mega-opt${isSel ? ' on' : ''}" data-mega-key="${esc(key)}"${megaBusy ? ' disabled' : ''}>
+          <img class="mega-opt-img" alt="" ${megaArtAttr(f)}>
+          <span class="mega-opt-name">${esc(f.name)}</span>
+          ${isSel ? '<span class="mega-check">✓ Đang chọn</span>' : '<span class="mega-pick-hint">Bấm để chọn</span>'}
+        </button>`;
+      }).join('')}</div>
+      <div id="megaPrefMsg" class="mega-msg"></div>
+    </div>`;
+  }
+
   $('monDetail').innerHTML = `
     <div class="d-toolbar">
       ${navHtml}
@@ -960,6 +1002,7 @@ function renderDetail() {
     <div class="sbar"><i style="width:${xpPct.toFixed(1)}%"></i></div>
     <div class="detail-sec-head"><h3>Chỉ số</h3>${statSum ? `<span class="detail-sec-meta">Tổng ${fmtNum(statSum)}</span>` : ''}</div>
     <div class="slist">${stats}</div>
+    ${megaHtml}
     ${moves.length ? `<h3>4 chiêu <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:400">· bấm để xem hiệu ứng</span></h3><ul class="mlist">${moves.join('')}</ul><p class="mdesc" hidden></p>` : ''}${fifth}`;
   showMoveDesc(openMove);
 }
@@ -992,8 +1035,61 @@ function closeDetail() {
   if ($('monDialog').open) $('monDialog').close();
 }
 
+let megaBusy = false;
+
+async function pollPortalAction(table, actionId, timeoutMs = 15000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    await new Promise((r) => setTimeout(r, 650));
+    const { data: row, error } = await sb
+      .from(table)
+      .select('status,message')
+      .eq('id', actionId)
+      .maybeSingle();
+    if (error) break;
+    if (row && row.status !== 'pending') return row;
+  }
+  return null;
+}
+
+async function submitMegaPref(monUid, megaKey) {
+  if (megaBusy || !monUid || !megaKey) return;
+  megaBusy = true;
+  const setMegaMsg = (txt, tone = '') => {
+    const el = $('megaPrefMsg');
+    if (el) {
+      el.textContent = txt;
+      el.className = 'mega-msg' + (tone ? ` is-${tone}` : '');
+    }
+  };
+  setMegaMsg('Đang lưu lựa chọn dạng Mega lên live…', 'wait');
+  try {
+    const { data: actionId, error } = await sb.rpc('request_mega_pref', { p_mon_uid: monUid, p_mega_key: megaKey });
+    if (error) {
+      setMegaMsg(errText(error), 'err');
+      return;
+    }
+    const finalRow = await pollPortalAction('player_mega_actions', actionId);
+    if (!finalRow) {
+      setMegaMsg('Đã gửi lựa chọn! Máy live sẽ lưu trong vài giây.', 'ok');
+      await loadProfile(myId);
+    } else if (finalRow.status === 'done') {
+      await loadProfile(myId);
+      setMegaMsg(finalRow.message || 'Đã lưu dạng Tiến hóa Mega!', 'ok');
+    } else {
+      setMegaMsg(finalRow.message || 'Không lưu được dạng Mega.', 'err');
+    }
+  } finally {
+    megaBusy = false;
+  }
+}
+
 async function submitBoxSwap(fromSlot, toSlot) {
   if (swapBusy || !fromSlot || !toSlot || fromSlot === toSlot) return;
+  if (fromSlot < BOX_START || toSlot < BOX_START) {
+    updateSwapUi(ERR_VI.box_only_swap, 'err');
+    return;
+  }
   swapBusy = true;
   clearTimeout(swapStatusTimer);
   updateSwapUi('Đang gửi yêu cầu tới live…', 'wait');
@@ -1003,21 +1099,7 @@ async function submitBoxSwap(fromSlot, toSlot) {
       updateSwapUi(errText(error), 'err');
       return;
     }
-    const deadline = Date.now() + 15000;
-    let finalRow = null;
-    while (Date.now() < deadline) {
-      await new Promise((r) => setTimeout(r, 650));
-      const { data: row, error: pollErr } = await sb
-        .from('player_box_actions')
-        .select('status,message')
-        .eq('id', actionId)
-        .maybeSingle();
-      if (pollErr) break;
-      if (row && row.status !== 'pending') {
-        finalRow = row;
-        break;
-      }
-    }
+    const finalRow = await pollPortalAction('player_box_actions', actionId);
     swapSource = null;
     if (!finalRow) {
       updateSwapUi('Đã gửi lệnh! Máy live sẽ cập nhật trong vài giây (hãy kiểm tra live đang bật).', 'ok');
@@ -1032,19 +1114,17 @@ async function submitBoxSwap(fromSlot, toSlot) {
   } finally {
     swapBusy = false;
     updateSwapUi(undefined, undefined);
-    if (lastProfile) {
-      $('pTeam').innerHTML = (lastProfile.team || []).length
-        ? lastProfile.team.map((m, idx) => squadCard(m, idx, m.slot - 1 === lastProfile.activeSlot, new Map())).join('')
-        : '<p class="hint">Chưa có Pokémon trong đội hình.</p>';
-      renderBoxList(lastProfile.box || []);
-    }
+    if (lastProfile) renderBoxList(lastProfile.box || []);
   }
 }
 
 function handleSwapSlotClick(btn) {
   if (swapBusy) return;
   const slot = Number(btn?.dataset?.slot);
-  if (!slot) return;
+  if (!slot || slot < BOX_START) {
+    updateSwapUi(ERR_VI.box_only_swap, 'err');
+    return;
+  }
   const isEmpty = btn.dataset.empty === '1';
   const name = btn.dataset.name || '';
   const place = slotPlaceLabel(slot);
@@ -1057,19 +1137,13 @@ function handleSwapSlotClick(btn) {
     }
     swapSource = { slot, label };
     updateSwapUi('', '');
-    if (lastProfile) {
-      $('pTeam').innerHTML = (lastProfile.team || []).map((m, idx) => squadCard(m, idx, m.slot - 1 === lastProfile.activeSlot, new Map())).join('');
-      renderBoxList(lastProfile.box || []);
-    }
+    if (lastProfile) renderBoxList(lastProfile.box || []);
     return;
   }
   if (swapSource.slot === slot) {
     swapSource = null;
     updateSwapUi('', '');
-    if (lastProfile) {
-      $('pTeam').innerHTML = (lastProfile.team || []).map((m, idx) => squadCard(m, idx, m.slot - 1 === lastProfile.activeSlot, new Map())).join('');
-      renderBoxList(lastProfile.box || []);
-    }
+    if (lastProfile) renderBoxList(lastProfile.box || []);
     return;
   }
   submitBoxSwap(swapSource.slot, slot);
@@ -1078,48 +1152,44 @@ function handleSwapSlotClick(btn) {
 $('btnSwapMode')?.addEventListener('click', () => {
   swapMode = !swapMode;
   if (!swapMode) swapSource = null;
+  if (swapMode && activeBoxTab === 'all') activeBoxTab = 1;
   updateSwapUi('', '');
-  if (lastProfile) {
-    $('pTeam').innerHTML = (lastProfile.team || []).map((m, idx) => squadCard(m, idx, m.slot - 1 === lastProfile.activeSlot, new Map())).join('');
-    renderBoxList(lastProfile.box || []);
-  }
+  if (lastProfile) renderBoxList(lastProfile.box || []);
 });
 $('btnSwapClear')?.addEventListener('click', () => {
   if (swapBusy) return;
   swapSource = null;
   updateSwapUi('', '');
-  if (lastProfile) {
-    $('pTeam').innerHTML = (lastProfile.team || []).map((m, idx) => squadCard(m, idx, m.slot - 1 === lastProfile.activeSlot, new Map())).join('');
-    renderBoxList(lastProfile.box || []);
-  }
+  if (lastProfile) renderBoxList(lastProfile.box || []);
 });
 $('btnSwapDone')?.addEventListener('click', () => {
   if (swapBusy) return;
   swapMode = false;
   swapSource = null;
   updateSwapUi('', '');
-  if (lastProfile) {
-    $('pTeam').innerHTML = (lastProfile.team || []).map((m, idx) => squadCard(m, idx, m.slot - 1 === lastProfile.activeSlot, new Map())).join('');
-    renderBoxList(lastProfile.box || []);
-  }
+  if (lastProfile) renderBoxList(lastProfile.box || []);
 });
 
-for (const id of ['pTeam', 'pBox']) {
-  $(id).addEventListener('click', (e) => {
-    if (swapMode) {
-      const slotBtn = e.target.closest('[data-slot]');
-      if (slotBtn) handleSwapSlotClick(slotBtn);
-      return;
-    }
-    const b = e.target.closest('[data-uid]');
-    if (b) openDetail(b.dataset.uid, b.dataset.group || (id === 'pTeam' ? 'team' : 'box'));
-  });
-}
+$('pTeam').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-uid]');
+  if (b) openDetail(b.dataset.uid, 'team');
+});
+$('pBox').addEventListener('click', (e) => {
+  if (swapMode) {
+    const slotBtn = e.target.closest('[data-slot]');
+    if (slotBtn) handleSwapSlotClick(slotBtn);
+    return;
+  }
+  const b = e.target.closest('[data-uid]');
+  if (b) openDetail(b.dataset.uid, 'box');
+});
 
 $('monDialog').addEventListener('click', (e) => {
   if (e.target === $('monDialog') || e.target.closest('[data-close]')) return closeDetail();
   const stBtn = e.target.closest('[data-step]');
   if (stBtn) return stepMon(Number(stBtn.dataset.step));
+  const megaBtn = e.target.closest('.mega-opt[data-mega-key]');
+  if (megaBtn && openUid) return submitMegaPref(openUid, megaBtn.dataset.megaKey);
   const mv = e.target.closest('.mv[data-mv]');
   if (mv) showMoveDesc(mv.dataset.mv === openMove ? null : mv.dataset.mv);
 });
