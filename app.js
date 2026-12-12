@@ -1,5 +1,6 @@
 // Cổng người chơi Poke3D Live — đăng ký bằng ID TikTok + mật khẩu, xác minh bằng mã bình luận, xem hồ sơ realtime.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261213geomancy';
 
 const CFG = window.PKM_PORTAL_CONFIG || {};
 const $ = (id) => document.getElementById(id);
@@ -1244,6 +1245,7 @@ function boardRow(r, me) {
 }
 
 function renderBoard(b) {
+  b = applyWeeklyRewardOverrides(b, BIKIP);
   lastBoard = b;
   if ($('tabBoard').hidden && b) return;
   const stale = b && b.resetAt && Date.now() >= b.resetAt;
