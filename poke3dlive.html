@@ -10,33 +10,40 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=3">
+  <link rel="stylesheet" href="style.css?v=20261213compact1">
 </head>
 <body>
   <div class="bg-grid" aria-hidden="true"></div>
 
-  <header class="topbar">
-    <div class="top">
-      <div class="brand">
-        <span class="brand-badge" aria-hidden="true">
-          <svg viewBox="0 0 28 28" width="18" height="18">
-            <circle cx="14" cy="14" r="10.5" fill="none" stroke="currentColor" stroke-width="2.1"/>
-            <path d="M3.8 14h6.4M17.8 14h6.4" stroke="currentColor" stroke-width="2.1"/>
-            <circle cx="14" cy="14" r="3.4" fill="var(--accent)"/>
-          </svg>
-        </span>
-        <span class="brand-name">Poke3D <b>Live</b></span>
-        <span class="brand-sep" aria-hidden="true">/</span>
-        <span class="brand-tag">Cổng hồ sơ</span>
+  <div class="portal-shell">
+    <header class="topbar">
+      <div class="top">
+        <div class="brand">
+          <span class="brand-badge" aria-hidden="true">
+            <svg viewBox="0 0 28 28" width="17" height="17">
+              <circle cx="14" cy="14" r="10.5" fill="none" stroke="currentColor" stroke-width="2.1"/>
+              <path d="M3.8 14h6.4M17.8 14h6.4" stroke="currentColor" stroke-width="2.1"/>
+              <circle cx="14" cy="14" r="3.4" fill="var(--accent)"/>
+            </svg>
+          </span>
+          <span class="brand-name">Poke3D <b>Live</b></span>
+          <span class="brand-sep" aria-hidden="true">/</span>
+          <span class="brand-tag">Cổng hồ sơ</span>
+        </div>
+        <div class="top-right">
+          <button id="btnTopCodex" class="ghost btn-sm top-codex-btn" type="button" title="Tra cứu Đặc tính, Chiêu thức &amp; Bí kíp" aria-label="Tra cứu Đặc tính, Chiêu thức &amp; Bí kíp">
+            <svg viewBox="0 0 18 18" width="14" height="14" aria-hidden="true"><path d="M3.5 4.2A1.7 1.7 0 0 1 5.2 2.5h3.3v12.5H5.2a1.7 1.7 0 0 0-1.7 1.5V4.2Zm11 0a1.7 1.7 0 0 0-1.7-1.7H9.5v12.5h3.3a1.7 1.7 0 0 1 1.7 1.5V4.2Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+            <span>Tra cứu</span>
+          </button>
+          <div id="who" class="who" hidden>
+            <span id="whoName" class="who-id"></span>
+            <button id="btnLogout" class="ghost btn-sm" type="button">Đăng xuất</button>
+          </div>
+        </div>
       </div>
-      <div id="who" class="who" hidden>
-        <span id="whoName" class="who-id"></span>
-        <button id="btnLogout" class="ghost btn-sm" type="button">Đăng xuất</button>
-      </div>
-    </div>
-  </header>
+    </header>
 
-  <main id="app">
+    <main id="app">
     <!-- Đăng nhập / đăng ký -->
     <section id="viewAuth" class="auth-layout" hidden>
       <div class="auth-showcase">
@@ -199,13 +206,24 @@
           </button>
           <button type="button" class="ptab" data-ptab="board" role="tab" aria-selected="false">
             <svg viewBox="0 0 18 18" width="15" height="15" aria-hidden="true"><path d="M5.2 3.2h7.6v3.6a3.8 3.8 0 0 1-7.6 0V3.2ZM5.2 4.6H3a1.4 1.4 0 0 0-1.4 1.4v.4a2.4 2.4 0 0 0 2.4 2.4h1.2M12.8 4.6H15a1.4 1.4 0 0 1 1.4 1.4v.4a2.4 2.4 0 0 1-2.4 2.4h-1.2M9 10.6V14.5M6.2 14.8h5.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            <span>Bảng xếp hạng</span>
+            <span>Xếp hạng</span>
+          </button>
+          <button type="button" class="ptab" data-ptab="codex" role="tab" aria-selected="false">
+            <svg viewBox="0 0 18 18" width="15" height="15" aria-hidden="true"><path d="M3.5 4.2A1.7 1.7 0 0 1 5.2 2.5h3.3v12.5H5.2a1.7 1.7 0 0 0-1.7 1.5V4.2Zm11 0a1.7 1.7 0 0 0-1.7-1.7H9.5v12.5h3.3a1.7 1.7 0 0 1 1.7 1.5V4.2Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+            <span>Tra cứu</span>
           </button>
         </nav>
       </div>
 
       <div id="tabMe">
-        <section class="panel-sec">
+        <div class="me-subtabs" role="tablist" aria-label="Mục hồ sơ">
+          <button type="button" class="me-subtab on" data-me-tab="team" role="tab" aria-selected="true"><span>Đội hình</span><b id="meBadgeTeam"></b></button>
+          <button type="button" class="me-subtab" data-me-tab="box" role="tab" aria-selected="false"><span>Hộp chứa</span><b id="meBadgeBox"></b></button>
+          <button type="button" class="me-subtab" data-me-tab="bikip" role="tab" aria-selected="false"><span>Bí kíp</span><b id="meBadgeBikip"></b></button>
+          <button type="button" class="me-subtab" data-me-tab="rank" role="tab" aria-selected="false"><span>Lịch sử</span><b id="meBadgeRank"></b></button>
+        </div>
+
+        <section class="panel-sec" data-me-panel="team">
           <div class="sec-bar">
             <div class="sec-title-wrap">
               <h2 class="sec">Đội hình chính <span id="teamCount" class="count-pill"></span></h2>
@@ -215,7 +233,7 @@
           <div id="pTeam" class="squad-grid"></div>
         </section>
 
-        <section class="panel-sec">
+        <section class="panel-sec" data-me-panel="box" hidden>
           <div class="sec-bar box-sec-bar">
             <div class="box-head-row">
               <div class="sec-title-wrap">
@@ -259,7 +277,7 @@
           <div id="pBox" class="mons"></div>
         </section>
 
-        <section class="panel-sec">
+        <section class="panel-sec" data-me-panel="bikip" hidden>
           <div class="sec-bar">
             <div class="sec-title-wrap">
               <h2 class="sec">Bí kíp <span id="bikipCount" class="count-pill"></span></h2>
@@ -276,7 +294,7 @@
           <div id="pBikip" class="bikips"></div>
         </section>
 
-        <section class="panel-sec">
+        <section class="panel-sec" data-me-panel="rank" hidden>
           <div class="sec-bar">
             <div class="sec-title-wrap">
               <h2 class="sec">Lịch sử xếp hạng</h2>
@@ -325,6 +343,63 @@
 
         <div id="bLast"></div>
       </div>
+
+      <div id="tabCodex" hidden>
+        <section class="panel-sec">
+          <div class="sec-bar codex-sec-bar">
+            <div class="sec-title-wrap">
+              <h2 class="sec">Từ điển Đặc tính, Chiêu thức &amp; Bí kíp <span id="codexTotalPill" class="count-pill"></span></h2>
+              <span class="sec-sub">Đồng bộ trực tiếp từ dữ liệu chiến đấu trong game</span>
+            </div>
+            <div class="codex-subtabs" role="tablist" aria-label="Chọn mục tra cứu">
+              <button type="button" class="fchip on" data-cx-tab="abilities">Đặc tính <span id="cxCntAb"></span></button>
+              <button type="button" class="fchip" data-cx-tab="moves">Chiêu thức <span id="cxCntMv"></span></button>
+              <button type="button" class="fchip" data-cx-tab="bikip">Bí kíp <span id="cxCntBk"></span></button>
+            </div>
+          </div>
+          <div id="codexTools" class="sec-tools codex-tools">
+            <div class="search-wrap">
+              <svg class="search-ico" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><circle cx="7" cy="7" r="4.8" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="m10.8 10.8 3 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+              <input id="cxSearch" class="tool-search" type="search" placeholder="Tìm tên đặc tính, chiêu thức hoặc hiệu ứng…">
+            </div>
+            <select id="cxAbCat" class="tool-select" aria-label="Nhóm đặc tính">
+              <option value="all">Tất cả nhóm đặc tính</option>
+            </select>
+            <select id="cxMvType" class="tool-select" aria-label="Hệ chiêu" hidden>
+              <option value="all">Tất cả hệ</option>
+            </select>
+            <select id="cxMvRole" class="tool-select" aria-label="Loại tác động" hidden>
+              <option value="all">Tất cả tác động</option>
+              <option value="physical">Vật lý</option>
+              <option value="special">Đặc biệt</option>
+              <option value="status">Hỗ trợ</option>
+              <option value="bikip">Có bản Bí kíp</option>
+              <option value="drain">Hút máu</option>
+              <option value="shield_break">Phá khiên / Tường</option>
+              <option value="anti_air">Đánh bay / Rụng bay</option>
+              <option value="switch">Ép đổi / Tự đổi</option>
+            </select>
+            <select id="cxBkFilter" class="tool-select" aria-label="Lọc bí kíp" hidden>
+              <option value="all">Tất cả Bí kíp</option>
+              <option value="legend">Bí kíp Huyền thoại</option>
+              <option value="normal">Bí kíp Thường</option>
+            </select>
+          </div>
+          <div id="codexSummary" class="codex-summary"></div>
+          <div id="codexList" class="codex-grid"></div>
+          <div id="codexMoreWrap" class="codex-more-wrap" hidden>
+            <button type="button" id="btnCodexMore" class="ghost btn-sm">Xem thêm</button>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <section id="viewCodexGuest" hidden>
+      <div class="codex-guest-bar">
+        <button type="button" id="btnCodexBack" class="ghost btn-sm">← Quay lại đăng nhập</button>
+        <span class="sec-sub">Từ điển Đặc tính, Chiêu thức &amp; Bí kíp Poke3D Live</span>
+      </div>
+      <div id="codexGuestHost"></div>
     </section>
 
     <dialog id="monDialog" class="detail"><div id="monDetail"></div></dialog>
@@ -335,11 +410,14 @@
       <p>Đang tải dữ liệu…</p>
     </section>
   </main>
+  </div>
 
   <script src="config.js"></script>
   <script src="form-art.js"></script>
   <script src="rank-medals.js"></script>
-  <script src="bikip-catalog.js"></script>
-  <script type="module" src="app.js?v=4weeklygeomancy"></script>
+  <script src="pvp-abilities.js?v=20261213sync1"></script>
+  <script src="move-effects-catalog.js?v=20261213sync1"></script>
+  <script src="bikip-catalog.js?v=20261213sync1"></script>
+  <script type="module" src="app.js?v=20261213compact1"></script>
 </body>
 </html>

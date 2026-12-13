@@ -4,7 +4,16 @@ import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261
 
 const CFG = window.PKM_PORTAL_CONFIG || {};
 const $ = (id) => document.getElementById(id);
-const VIEWS = ['viewAuth', 'viewVerify', 'viewProfile', 'viewLoading'];
+const VIEWS = ['viewAuth', 'viewVerify', 'viewProfile', 'viewLoading', 'viewCodexGuest'];
+let codexPanelEl = null;
+function mountCodexPanel(toGuest = false) {
+  if (!codexPanelEl) codexPanelEl = $('tabCodex')?.firstElementChild || null;
+  if (!codexPanelEl) return;
+  const target = toGuest ? $('codexGuestHost') : $('tabCodex');
+  if (target && codexPanelEl.parentElement !== target) {
+    target.appendChild(codexPanelEl);
+  }
+}
 
 const TYPE_VI = {
   normal: 'Thường', fire: 'Lửa', water: 'Nước', electric: 'Điện', grass: 'Cỏ', ice: 'Băng', fighting: 'Giác Đấu',
@@ -20,6 +29,7 @@ const typeIcon = (t) => (TYPE_VI[t]
   ? `<img class="ticon" src="assets/types/POKEMON_TYPE_${t.toUpperCase()}_BORDERED.png" alt="" title="${TYPE_VI[t]}" draggable="false">`
   : `<i style="background:${TYPE_COLOR[t] || '#777'}"></i>`);
 const STAT_ROWS = [['hp', 'Máu'], ['atk', 'Tấn công'], ['def', 'Phòng thủ'], ['spa', 'Công đặc biệt'], ['spd', 'Thủ đặc biệt'], ['spe', 'Tốc độ']];
+const STAT_SHORT = { hp: 'Máu', atk: 'Tấn công', def: 'Phòng thủ', spa: 'Công ĐB', spd: 'Thủ ĐB', spe: 'Tốc độ' };
 const n0 = (v) => Number(v) || 0;
 const fmtNum = (v) => n0(v).toLocaleString('vi-VN');
 const statTotal = (m) => (m?.stats ? STAT_ROWS.reduce((acc, [k]) => acc + n0(m.stats[k]), 0) : 0);
@@ -34,6 +44,93 @@ const FORM_ART = window.PKM_FORM_ART || {};
 const NO_SHINY = new Set(window.PKM_FORM_ART_NO_SHINY || []);
 const RANK = window.PkmRankMedal || null;
 const BIKIP = window.PKM_BIKIP || {};
+const ABILITIES_API = window.PvpAbilities || null;
+const MOVE_FX = window.PKM_MOVE_EFFECTS || {};
+
+const ABILITY_CAT_VI = {
+  offense: 'Công kích',
+  defense: 'Phòng thủ',
+  immunity: 'Miễn nhiễm',
+  speed: 'Tốc độ',
+  status: 'Trạng thái',
+  sustain: 'Hồi phục',
+  contact: 'Phản đòn / Chạm',
+  entry: 'Ra sân',
+  weather: 'Thời tiết',
+  terrain: 'Địa hình',
+  clutch: 'Máu thấp',
+  ko: 'Hạ gục (K.O)',
+  signature: 'Độc quyền',
+  other: 'Đặc biệt',
+};
+
+function resolveMonAbility(dexId, formKey = null, fallback = null) {
+  const id = Number(dexId) || 0;
+  const ab = id && ABILITIES_API?.resolve ? ABILITIES_API.resolve(id, formKey || null, null) : null;
+  const src = ab || fallback;
+  if (!src) return null;
+  return {
+    id: String(src.id || ''),
+    nameVi: String(src.nameVi || src.label || src.nameEn || ''),
+    nameEn: String(src.nameEn || ''),
+    icon: String(src.icon || '✨'),
+    cat: String(src.cat || 'other'),
+    desc: String(src.desc || ''),
+  };
+}
+
+function resolveMoveInfo(mv, { isReward = false, isTactical = false } = {}) {
+  const rawId = String(mv?.id || mv?.name || '').trim().toLowerCase();
+  const fx = MOVE_FX[rawId] || null;
+  const bk = isReward ? BIKIP[rawId] : null;
+  const tags = [];
+  const pushTag = (tg) => {
+    const s = String(tg || '').trim();
+    if (s && !tags.includes(s)) tags.push(s);
+  };
+  if (isReward) pushTag('Bí kíp · Chiêu thứ 5');
+  else if (isTactical) pushTag('Hỗ trợ');
+
+  const baseTags = isReward
+    ? (bk?.tags?.length ? bk.tags : fx?.tags || [])
+    : (mv?.tags?.length ? mv.tags : fx?.tags || []);
+  for (const tg of baseTags) pushTag(tg);
+
+  const cd = Number(mv?.cd || (isReward ? (bk?.cd || fx?.cd) : fx?.cd)) || 0;
+  if (cd > 0 && !tags.some((t) => t.startsWith('Hồi'))) pushTag(`Hồi ~${cd}s`);
+
+  let mainText = '';
+  let altText = '';
+  let flavorText = '';
+  if (isTactical) {
+    mainText = fx?.te || mv?.desc || '';
+    if (fx?.e && mainText !== fx.e) altText = fx.e;
+  } else if (isReward) {
+    mainText = bk?.e || fx?.be || mv?.desc || fx?.e || '';
+    if (bk?.te || fx?.te) altText = bk?.te || fx?.te;
+    flavorText = bk?.d || fx?.d || '';
+  } else {
+    mainText = fx?.e || mv?.desc || '';
+    if (fx?.te) altText = fx.te;
+    flavorText = fx?.d || '';
+  }
+  // Tránh lặp lại phần hình ảnh nếu mainText đã chứa nó
+  if (flavorText && mainText.includes(flavorText.slice(0, 24))) flavorText = '';
+
+  const fallbackPower = Number(mv?.power || (isReward ? bk?.p : fx?.p)) || 0;
+  const fallbackType = String(mv?.type || (isReward ? bk?.t : fx?.t) || '');
+  return {
+    id: rawId,
+    name: mv?.name || (isReward ? bk?.n : fx?.n) || titleMove(rawId),
+    type: fallbackType,
+    power: fallbackPower,
+    cd,
+    tags: tags.slice(0, 6),
+    mainText: mainText || 'Chưa có mô tả chi tiết cho chiêu này.',
+    altText,
+    flavorText,
+  };
+}
 
 function monArt(m) {
   const file = (m.formKey && FORM_ART[m.formKey]) || String(Number(m.dexId) || 0);
@@ -45,7 +142,13 @@ function monArt(m) {
 const bikipIcon = (move) => `bikip/${encodeURIComponent(move)}.webp`;
 
 function show(view) {
-  for (const v of VIEWS) $(v).hidden = v !== view;
+  if (view !== 'viewCodexGuest' && typeof mountCodexPanel === 'function') {
+    mountCodexPanel(false);
+  }
+  for (const v of VIEWS) {
+    const el = $(v);
+    if (el) el.hidden = v !== view;
+  }
 }
 function setMsg(el, text, ok = false) {
   el.textContent = text || '';
@@ -83,6 +186,7 @@ let boxQuery = '';
 let boxType = 'all';
 let boxSort = 'default';
 let bkFilter = 'all';
+let activeMeTab = 'team';
 let renderedBoxUids = [];
 const BOX_COUNT = 6;
 const BOX_SIZE = 16;
@@ -163,6 +267,18 @@ function stopLive() {
   clearInterval(boardTimer); boardTimer = null;
 }
 
+function switchMeTab(name) {
+  activeMeTab = name || 'team';
+  document.querySelectorAll('[data-me-tab]').forEach((btn) => {
+    const on = btn.dataset.meTab === activeMeTab;
+    btn.classList.toggle('on', on);
+    btn.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  document.querySelectorAll('#tabMe [data-me-panel]').forEach((panel) => {
+    panel.hidden = panel.dataset.mePanel !== activeMeTab;
+  });
+}
+
 function resetFilters() {
   boxFilter = 'all';
   boxQuery = '';
@@ -179,6 +295,7 @@ function resetFilters() {
   if ($('boxSort')) $('boxSort').value = 'default';
   document.querySelectorAll('[data-box-filter]').forEach((b) => b.classList.toggle('on', b.dataset.boxFilter === 'all'));
   document.querySelectorAll('[data-bk-filter]').forEach((b) => b.classList.toggle('on', b.dataset.bkFilter === 'all'));
+  switchMeTab('team');
   updateSwapUi();
 }
 
@@ -621,7 +738,7 @@ function renderProfile(tiktokId, row) {
   $('emptyMsg').hidden = Boolean(d);
   $('viewProfile').classList.toggle('no-data', !d);
   if (!d) {
-    for (const id of ['pKpis', 'pBalls', 'pBikip', 'bikipCount', 'teamCount', 'teamSummary', 'boxCount', 'boxSummary', 'pRank', 'pTeam', 'pBox', 'pRankNow', 'boxTabs']) {
+    for (const id of ['pKpis', 'pBalls', 'pBikip', 'bikipCount', 'teamCount', 'teamSummary', 'boxCount', 'boxSummary', 'pRank', 'pTeam', 'pBox', 'pRankNow', 'boxTabs', 'meBadgeTeam', 'meBadgeBox', 'meBadgeBikip', 'meBadgeRank']) {
       if ($(id)) $(id).innerHTML = '';
     }
     if ($('boxTabs')) $('boxTabs').hidden = true;
@@ -683,6 +800,12 @@ function renderProfile(tiktokId, row) {
 
   // Lịch sử rank
   renderRankHistory(d);
+
+  // Badges trên thanh sub-tab Hồ sơ
+  if ($('meBadgeTeam')) $('meBadgeTeam').textContent = `${team.length}/6`;
+  if ($('meBadgeBox')) $('meBadgeBox').textContent = `${box.length}`;
+  if ($('meBadgeBikip')) $('meBadgeBikip').textContent = bikips.length ? `${unlockedCount}/${bikips.length}` : '';
+  if ($('meBadgeRank')) $('meBadgeRank').textContent = (d.rankWeeks || []).length ? String(d.rankWeeks.length) : '';
 
   // Đội hình & Hộp chứa
   const prev = new Map();
@@ -820,7 +943,8 @@ function squadCard(m, idx, active, prev) {
     : '';
   const xpPct = Math.max(0, Math.min(100, (n0(m.xp) / Math.max(1, n0(m.xpNeeded))) * 100));
   const bst = statTotal(m);
-  const reward = m.reward || (m.rewardMove ? { name: titleMove(m.rewardMove) } : null);
+  const reward = m.reward || (m.rewardMove ? { id: m.rewardMove, name: BIKIP[m.rewardMove]?.n || titleMove(m.rewardMove) } : null);
+  const ab = resolveMonAbility(m.dexId, m.formKey, m.ability);
   const rawSlot = Number(m.slot) || idx + 1;
   const slotNum = String(rawSlot).padStart(2, '0');
   return `
@@ -838,6 +962,7 @@ function squadCard(m, idx, active, prev) {
         <div class="sq-name">${esc(m.name)}</div>
         <div class="sq-meta"><span class="sq-lv">Lv.${m.level}</span>${typesHtml}</div>
         <div class="sq-xp"><div class="sbar"><i style="width:${xpPct.toFixed(1)}%"></i></div></div>
+        ${ab ? `<div class="sq-ab" title="${esc(ab.nameVi)}: ${esc(ab.desc)}">${esc(ab.icon)} ${esc(ab.nameVi)}</div>` : ''}
       </div>
     </div>
     <div class="sq-foot">
@@ -887,6 +1012,7 @@ function findMon(uid) {
 let openUid = null;
 let openGroup = 'team';
 let openMove = null;
+let detailMoveInfoMap = new Map();
 
 function currentGroupUids() {
   if (openGroup === 'team') return (lastProfile?.team || []).map((m) => m.uid);
@@ -906,8 +1032,22 @@ function stepMon(delta) {
 function renderDetail() {
   const m = openUid && findMon(openUid);
   if (!m) { closeDetail(); return; }
+  detailMoveInfoMap = new Map();
   const active = (lastProfile.team || []).includes(m) && m.slot - 1 === lastProfile.activeSlot;
   const types = (m.types || []).map((t) => `<span>${typeIcon(t)}${esc(TYPE_VI[t] || t)}</span>`).join('');
+  const ab = resolveMonAbility(m.dexId, m.formKey, m.ability);
+  const abHtml = ab ? `
+    <div class="ability-card">
+      <div class="ab-head">
+        <span class="ab-ico" aria-hidden="true">${esc(ab.icon)}</span>
+        <div class="ab-names">
+          <b>${esc(ab.nameVi)}</b>
+          <small>${esc(ab.nameEn)}</small>
+        </div>
+        <span class="ab-cat">${esc(ABILITY_CAT_VI[ab.cat] || ab.cat)}</span>
+      </div>
+      <p class="ab-desc">${esc(ab.desc)}</p>
+    </div>` : '';
   const xpPct = Math.max(0, Math.min(100, (n0(m.xp) / Math.max(1, n0(m.xpNeeded))) * 100));
   const st = m.stats;
   const scaled = st ? STAT_ROWS.map(([k]) => (k === 'hp' ? n0(st[k]) / 4 : n0(st[k]))) : [];
@@ -917,21 +1057,27 @@ function renderDetail() {
     const val = scaled[i];
     const w = Math.min(100, (val / maxStat) * 100);
     const isTop = val >= maxStat * 0.999;
-    return `<div class="srow${isTop ? ' is-top' : ''}"><span>${label}</span><b>${n0(st[k])}</b><div class="sbar"><i style="width:${w.toFixed(1)}%"></i></div></div>`;
+    return `<div class="srow${isTop ? ' is-top' : ''}" title="${esc(label)}: ${n0(st[k])}"><div class="srow-top"><span>${STAT_SHORT[k] || label}</span><b>${n0(st[k])}</b></div><div class="sbar"><i style="width:${w.toFixed(1)}%"></i></div></div>`;
   }).join('') : '';
 
-  const moveLi = (mv, extra = '', suffix = '') => {
-    const dot = mv.type ? typeIcon(mv.type) : '';
-    const inner = `${extra}${dot}<span>${esc(mv.name)}${suffix}</span>${mv.power ? `<em>${mv.power}</em>` : ''}`;
-    return mv.desc
-      ? `<li><button type="button" class="mv" data-mv="${esc(mv.id || mv.name)}" data-desc="${esc(mv.desc)}" aria-expanded="false">${inner}</button></li>`
-      : `<li>${inner}</li>`;
+  const moveLi = (mv, extra = '', suffix = '', opts = {}) => {
+    const info = resolveMoveInfo(mv, opts);
+    const key = (opts.isReward ? 'rw:' : opts.isTactical ? 'tc:' : 'mv:') + (info.id || info.name);
+    detailMoveInfoMap.set(key, info);
+    const dot = info.type ? typeIcon(info.type) : '';
+    const rightBadge = info.power > 0
+      ? `<em>${info.power}</em>`
+      : (info.cd > 0 ? `<em>${info.cd}s</em>` : '');
+    const inner = `${extra}${dot}<span>${esc(info.name)}${suffix}</span>${rightBadge}`;
+    return `<li><button type="button" class="mv" data-mv="${esc(key)}" aria-expanded="false">${inner}</button></li>`;
   };
-  const moves = Array.isArray(m.moves) ? m.moves.map((mv) => moveLi(mv)) : (m.levelMoves || []).map((mv) => `<li>${esc(titleMove(mv))}</li>`);
-  const reward = m.reward || (m.rewardMove ? { name: titleMove(m.rewardMove) } : null);
-  for (const mv of (m.tactical || []).slice(0, 1)) moves.push(moveLi({ ...mv, type: '', power: 0 }));
+  const moves = Array.isArray(m.moves)
+    ? m.moves.map((mv) => moveLi(mv))
+    : (m.levelMoves || []).map((mv) => moveLi({ id: mv, name: titleMove(mv) }));
+  const reward = m.reward || (m.rewardMove ? { id: m.rewardMove, name: BIKIP[m.rewardMove]?.n || titleMove(m.rewardMove), type: BIKIP[m.rewardMove]?.t, power: BIKIP[m.rewardMove]?.p } : null);
+  for (const mv of (m.tactical || []).slice(0, 1)) moves.push(moveLi({ ...mv, type: '', power: 0 }, '', '', { isTactical: true }));
   const fifth = reward
-    ? `<h3>Chiêu thứ 5 · Bí kíp</h3><ul class="mlist">${moveLi(reward, '★ ', ' <small class="muted">· tuyệt kỹ khi đầy Nộ</small>').replace('<li>', '<li class="reward">')}</ul><p class="mdesc" hidden></p>`
+    ? `<div class="d-moves-sec is-fifth"><h3>Chiêu thứ 5 · Bí kíp</h3><ul class="mlist">${moveLi(reward, '★ ', ' <small class="muted">· Nộ</small>', { isReward: true }).replace('<li>', '<li class="reward">')}</ul><div class="mdesc" hidden></div></div>`
     : '';
 
   const list = currentGroupUids();
@@ -952,32 +1098,43 @@ function renderDetail() {
   };
   let megaHtml = '';
   if (!megaForms.length) {
-    megaHtml = `<div class="mega-sec"><h3>Tiến hóa Mega</h3><div class="mega-none">Pokémon này không có Tiến hóa Mega.</div></div>`;
+    megaHtml = `<div class="mega-sec is-none"><h3>Tiến hóa Mega</h3><span class="mega-none">Không có</span></div>`;
   } else if (megaForms.length === 1) {
     const f = megaForms[0];
+    const fDex = Number(String(f.formKey || '').split(':')[0]) || m.dexId;
+    const mAb = resolveMonAbility(fDex, f.formKey, f.ability);
     const hint = m.megaViaEvo
-      ? `Tiến hóa lên ${m.megaViaEvo}, tặng quà trên live để kích hoạt Tiến hóa Mega.`
+      ? `Tiến hóa lên ${m.megaViaEvo}, tặng quà live để kích hoạt.`
       : 'Tặng quà trên live để kích hoạt Tiến hóa Mega.';
     megaHtml = `<div class="mega-sec">
       <h3>Tiến hóa Mega</h3>
       <div class="mega-single">
         <img class="mega-opt-img" alt="" ${megaArtAttr(f)}>
-        <div><b>${esc(f.name)}</b><small>${esc(hint)}</small></div>
+        <div class="mega-single-info">
+          <div class="mega-single-top">
+            <b>${esc(f.name)}</b>
+            ${mAb ? `<span class="mega-opt-ab" title="${esc(mAb.nameVi)}: ${esc(mAb.desc)}">${esc(mAb.icon)} ${esc(mAb.nameVi)}</span>` : ''}
+          </div>
+          <small>${esc(hint)}</small>
+        </div>
       </div>
     </div>`;
   } else {
     const hint = m.megaViaEvo
-      ? `Có ${megaForms.length} dạng (khi tiến hóa lên ${m.megaViaEvo}) · chọn 1 dạng để tặng quà live tiến hóa theo ý muốn:`
-      : `Có ${megaForms.length} dạng Mega · chọn 1 dạng để tặng quà live tiến hóa theo ý muốn:`;
+      ? `Có ${megaForms.length} dạng (khi tiến hóa lên ${m.megaViaEvo}) · chọn 1 dạng:`
+      : `Có ${megaForms.length} dạng Mega · chọn 1 dạng để kích hoạt khi tặng quà:`;
     megaHtml = `<div class="mega-sec">
       <h3>Tiến hóa Mega <span class="mega-badge-multi">${megaForms.length} dạng</span></h3>
       <p class="mega-hint">${esc(hint)}</p>
       <div class="mega-grid">${megaForms.map((f) => {
         const key = String(f.formKey || '').toLowerCase();
         const isSel = prefKey === key;
-        return `<button type="button" class="mega-opt${isSel ? ' on' : ''}" data-mega-key="${esc(key)}"${megaBusy ? ' disabled' : ''}>
+        const fDex = Number(key.split(':')[0]) || m.dexId;
+        const mAb = resolveMonAbility(fDex, f.formKey, f.ability);
+        return `<button type="button" class="mega-opt${isSel ? ' on' : ''}" data-mega-key="${esc(key)}"${megaBusy ? ' disabled' : ''}${mAb ? ` title="${esc(mAb.nameVi)}: ${esc(mAb.desc)}"` : ''}>
           <img class="mega-opt-img" alt="" ${megaArtAttr(f)}>
           <span class="mega-opt-name">${esc(f.name)}</span>
+          ${mAb ? `<span class="mega-opt-ab">${esc(mAb.icon)} ${esc(mAb.nameVi)}</span>` : ''}
           ${isSel ? '<span class="mega-check">✓ Đang chọn</span>' : '<span class="mega-pick-hint">Bấm để chọn</span>'}
         </button>`;
       }).join('')}</div>
@@ -985,27 +1142,51 @@ function renderDetail() {
     </div>`;
   }
 
+  const monTint = hexTint(TYPE_COLOR[(m.types || [])[0]] || '#eab64d', 0.16);
+  const rebornPill = m.stars
+    ? `<span class="reborn-pill" title="Trùng sinh ${m.stars}/5 · +${m.stars * 5}% toàn bộ chỉ số · EXP ×1.5">★${m.stars} +${m.stars * 5}%</span>`
+    : '';
+
   $('monDetail').innerHTML = `
     <div class="d-toolbar">
       ${navHtml}
       <button type="button" class="close-inline" aria-label="Đóng" data-close>×</button>
     </div>
-    <div class="d-head">
-      <div class="d-art-wrap"><img class="d-img" alt="" ${monArt(m)}></div>
-      <div>
-        <h2>${esc(m.name)}${m.isShiny ? '<span class="shiny-tag inline">✦ Shiny</span>' : ''}</h2>
-        <div class="mon-sub">#${m.dexId} · Lv.${m.level}${active ? ' · <span class="stars">Đang ra sân</span>' : ''}</div>
-        <div class="types">${types}</div>
+    <div class="d-body">
+      <div class="d-head" style="--mon-tint:${monTint}">
+        <div class="d-art-wrap"><img class="d-img" alt="" ${monArt(m)}></div>
+        <div class="d-head-main">
+          <h2>${esc(m.name)}${m.isShiny ? '<span class="shiny-tag inline">✦ Shiny</span>' : ''}${rebornPill}</h2>
+          <div class="mon-sub">#${m.dexId} · Lv.${m.level}${active ? ' · <span class="stars">Đang ra sân</span>' : ''}</div>
+          <div class="types">${types}</div>
+          <div class="d-xp-inline">
+            <div class="d-xp"><span>EXP ${Math.round(xpPct)}%</span><span>${fmtNum(m.xp)} / ${fmtNum(m.xpNeeded)}</span></div>
+            <div class="sbar"><i style="width:${xpPct.toFixed(1)}%"></i></div>
+          </div>
+        </div>
       </div>
-    </div>
-    ${m.stars ? `<div class="reborn"><span class="rb-stars">${'★'.repeat(m.stars)}<i>${'★'.repeat(Math.max(0, 5 - m.stars))}</i></span><span>Trùng sinh ${m.stars}/5 · +${m.stars * 5}% toàn bộ chỉ số · EXP ×1.5</span></div>` : ''}
-    <div class="d-xp"><span>EXP · ${Math.round(xpPct)}%</span><span>${fmtNum(m.xp)} / ${fmtNum(m.xpNeeded)}</span></div>
-    <div class="sbar"><i style="width:${xpPct.toFixed(1)}%"></i></div>
-    <div class="detail-sec-head"><h3>Chỉ số</h3>${statSum ? `<span class="detail-sec-meta">Tổng ${fmtNum(statSum)}</span>` : ''}</div>
-    <div class="slist">${stats}</div>
-    ${megaHtml}
-    ${moves.length ? `<h3>4 chiêu <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:400">· bấm để xem hiệu ứng</span></h3><ul class="mlist">${moves.join('')}</ul><p class="mdesc" hidden></p>` : ''}${fifth}`;
+      ${abHtml}
+      <div class="d-stats-card">
+        <div class="detail-sec-head"><h3>Chỉ số</h3>${statSum ? `<span class="detail-sec-meta">Tổng ${fmtNum(statSum)}</span>` : ''}</div>
+        <div class="slist">${stats}</div>
+      </div>
+      ${megaHtml}
+      ${moves.length ? `<div class="d-moves-sec"><h3>4 chiêu <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:400">· bấm xem hiệu ứng</span></h3><ul class="mlist">${moves.join('')}</ul><div class="mdesc" hidden></div></div>` : ''}${fifth}
+    </div>`;
   showMoveDesc(openMove);
+}
+
+function renderMoveDescHtml(info) {
+  if (!info) return '';
+  const tagsHtml = info.tags?.length
+    ? `<div class="mtags">${info.tags.map((tg) => {
+        const cls = tg.includes('Bí kíp') ? 'mtag is-bk' : (tg.startsWith('Hồi') ? 'mtag is-cd' : 'mtag');
+        return `<span class="${cls}">${esc(tg)}</span>`;
+      }).join('')}</div>`
+    : '';
+  return `${tagsHtml}<div class="mdesc-main">${esc(info.mainText)}</div>`
+    + (info.altText ? `<div class="mdesc-alt"><b>Khi dùng ở ô Hỗ trợ:</b> ${esc(info.altText)}</div>` : '')
+    + (info.flavorText ? `<div class="mdesc-flavor">${esc(info.flavorText)}</div>` : '');
 }
 
 function showMoveDesc(key) {
@@ -1018,8 +1199,14 @@ function showMoveDesc(key) {
   }
   for (const p of $('monDetail').querySelectorAll('.mdesc')) {
     const sel = p.previousElementSibling?.querySelector('.mv.on');
-    p.hidden = !sel;
-    p.textContent = sel ? sel.dataset.desc : '';
+    if (!sel) {
+      p.hidden = true;
+      p.innerHTML = '';
+    } else {
+      p.hidden = false;
+      p.innerHTML = renderMoveDescHtml(detailMoveInfoMap.get(sel.dataset.mv));
+      p.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
   }
 }
 
@@ -1200,8 +1387,11 @@ $('monDialog').addEventListener('keydown', (e) => {
 });
 $('monDialog').addEventListener('close', () => { openUid = null; });
 
-// ---- Bảng xếp hạng tuần + phần thưởng
+// ---- Bảng xếp hạng tuần + Tra cứu Đặc tính / Chiêu thức / Bí kíp
+let guestReturnView = 'viewAuth';
+
 function switchProfileTab(name) {
+  mountCodexPanel(false);
   document.querySelectorAll('.ptab').forEach((x) => {
     const on = x.dataset.ptab === name;
     x.classList.toggle('on', on);
@@ -1209,11 +1399,31 @@ function switchProfileTab(name) {
   });
   $('tabMe').hidden = name !== 'me';
   $('tabBoard').hidden = name !== 'board';
+  if ($('tabCodex')) $('tabCodex').hidden = name !== 'codex';
   if (name === 'board') renderBoard(lastBoard);
+  if (name === 'codex') renderCodex();
 }
 
 document.querySelectorAll('.ptab').forEach((t) => t.addEventListener('click', () => switchProfileTab(t.dataset.ptab)));
+document.querySelectorAll('[data-me-tab]').forEach((t) => t.addEventListener('click', () => switchMeTab(t.dataset.meTab)));
 $('btnGoBoard')?.addEventListener('click', () => switchProfileTab('board'));
+
+$('btnTopCodex')?.addEventListener('click', () => {
+  if (!$('viewProfile').hidden) {
+    switchProfileTab('codex');
+    $('tabCodex')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    return;
+  }
+  guestReturnView = !$('viewVerify').hidden ? 'viewVerify' : 'viewAuth';
+  mountCodexPanel(true);
+  show('viewCodexGuest');
+  renderCodex();
+});
+
+$('btnCodexBack')?.addEventListener('click', () => {
+  mountCodexPanel(false);
+  show(guestReturnView || 'viewAuth');
+});
 
 async function loadBoard() {
   const { data, error } = await sb.from('portal_board').select('data,updated_at').eq('id', 'rank').maybeSingle();
@@ -1321,44 +1531,75 @@ $('bLast').addEventListener('click', (e) => {
   if (b && b.dataset.bk) openBikip(b.dataset.bk);
 });
 
-// ---- Bí kíp: chi tiết & Pokémon học được
+// ---- Bí kíp: chi tiết, tác động trận đấu & Pokémon học được (kèm Đặc tính)
 let openBk = null;
 function renderBikipDetail(move, pickDex = null) {
   const c = BIKIP[move];
+  const fx = MOVE_FX[move] || null;
   const item = bikipItems(lastProfile?.bikip).find((x) => x.move === move) || null;
   const owned = new Set([...(lastProfile?.team || []), ...(lastProfile?.box || [])].map((m) => Number(m.dexId)));
   const species = (c?.s || []).slice().sort((a, b) => owned.has(b[0]) - owned.has(a[0]));
   const status = item ? (item.unlocked ? '<span class="stars">Đã mở</span>' : `${item.shards}/${item.required} mảnh`) : '';
+  const mvType = c?.t || fx?.t || '';
+  const mvCat = c?.c || fx?.c || 'special';
+  const mvPow = c?.p || fx?.p || 0;
   const sub = [
-    c ? (c.c === 'physical' ? 'Vật lý' : 'Đặc biệt') : '',
-    c?.p ? `Sức mạnh ${c.p}` : '',
+    mvCat === 'status' ? 'Phòng ngự / Hỗ trợ' : (mvCat === 'physical' ? 'Vật lý' : 'Đặc biệt'),
+    mvPow ? `Sức mạnh ${mvPow}` : '',
     c?.l ? 'Huyền thoại' : '',
     status,
   ].filter(Boolean).join(' · ');
   const pick = species.find((s) => s[0] === pickDex) || null;
+  const pickAb = pick ? resolveMonAbility(pick[0], null) : null;
+
+  const info = resolveMoveInfo({
+    id: move,
+    name: c?.n || item?.name || titleMove(move),
+    type: mvType,
+    power: mvPow,
+    cd: c?.cd || fx?.cd,
+    tags: c?.tags || fx?.tags,
+  }, { isReward: true });
+
+  const visualDesc = c?.d || fx?.d || '';
+  const effectHtml = `
+    <div class="bk-effect-box">
+      <div class="bk-effect-title">Tác động trong trận đấu</div>
+      ${renderMoveDescHtml({ ...info, flavorText: '' })}
+      ${visualDesc ? `<div class="mdesc-flavor"><b>Hiệu ứng hình ảnh:</b> ${esc(visualDesc)}</div>` : ''}
+    </div>`;
+
   $('bkDetail').innerHTML = `
     <div class="d-toolbar">
       <span></span>
       <button type="button" class="close-inline" aria-label="Đóng" data-close>×</button>
     </div>
-    <div class="d-head">
-      <img class="bk-big" alt="" src="${bikipIcon(move)}">
-      <div>
-        <h2>${esc(c?.n || item?.name || titleMove(move))}</h2>
-        <div class="mon-sub">${sub}</div>
-        ${c?.t ? `<div class="types"><span>${typeIcon(c.t)}${esc(TYPE_VI[c.t] || c.t)}</span></div>` : ''}
+    <div class="d-body">
+      <div class="d-head">
+        <img class="bk-big" alt="" src="${bikipIcon(move)}">
+        <div class="d-head-main">
+          <h2>${esc(c?.n || item?.name || titleMove(move))}</h2>
+          <div class="mon-sub">${sub}</div>
+          ${mvType ? `<div class="types"><span>${typeIcon(mvType)}${esc(TYPE_VI[mvType] || mvType)}</span></div>` : ''}
+        </div>
       </div>
-    </div>
-    ${c?.d ? `<p class="mdesc">${esc(c.d)}</p>` : ''}
-    <h3>Pokémon học được · ${species.length}</h3>
-    ${species.length ? `<div class="learners">${species.map(([dex, name]) => `
-      <button type="button" class="ln${owned.has(dex) ? ' own' : ''}${dex === pickDex ? ' on' : ''}" data-dex="${dex}" aria-pressed="${dex === pickDex}"${owned.has(dex) ? ' title="Bạn đang có"' : ''}>${esc(name)}</button>`).join('')}</div>`
-      : '<p class="muted">Chưa có dữ liệu</p>'}
-    ${pick ? `<div class="ln-view">
-      <img alt="" ${monArt({ dexId: pick[0] })}>
-      <div><b>${esc(pick[1])}</b><div class="mon-sub">#${pick[0]}${owned.has(pick[0]) ? ' · <span class="stars">bạn đang có</span>' : ''}</div>
-        <div class="types">${(pick[2] || []).map((t) => `<span>${typeIcon(t)}${esc(TYPE_VI[t] || t)}</span>`).join('')}</div></div>
-    </div>` : (species.length ? '<p class="muted hint">Bấm vào tên để xem hình Pokémon</p>' : '')}`;
+      ${effectHtml}
+      <h3>Pokémon học được · ${species.length}</h3>
+      ${species.length ? `<div class="learners">${species.map(([dex, name]) => {
+        const ab = resolveMonAbility(dex, null);
+        const abTip = ab ? `${ab.icon} Đặc tính: ${ab.nameVi} — ${ab.desc}` : '';
+        const tip = [owned.has(dex) ? 'Bạn đang có' : '', abTip].filter(Boolean).join(' · ');
+        return `<button type="button" class="ln${owned.has(dex) ? ' own' : ''}${dex === pickDex ? ' on' : ''}" data-dex="${dex}" aria-pressed="${dex === pickDex}"${tip ? ` title="${esc(tip)}"` : ''}>${esc(name)}</button>`;
+      }).join('')}</div>`
+        : '<p class="muted">Chưa có dữ liệu</p>'}
+      ${pick ? `<div class="ln-view">
+        <img alt="" ${monArt({ dexId: pick[0] })}>
+        <div><b>${esc(pick[1])}</b><div class="mon-sub">#${pick[0]}${owned.has(pick[0]) ? ' · <span class="stars">bạn đang có</span>' : ''}</div>
+          <div class="types">${(pick[2] || []).map((t) => `<span>${typeIcon(t)}${esc(TYPE_VI[t] || t)}</span>`).join('')}</div>
+          ${pickAb ? `<div class="ln-ab"><span>${esc(pickAb.icon)} <b>Đặc tính: ${esc(pickAb.nameVi)}</b> <small>(${esc(pickAb.nameEn)})</small></span><span class="ln-ab-desc">${esc(pickAb.desc)}</span></div>` : ''}
+        </div>
+      </div>` : (species.length ? '<p class="muted hint">Bấm vào tên để xem hình Pokémon &amp; Đặc tính</p>' : '')}
+    </div>`;
 }
 function openBikip(move) {
   openBk = move;
@@ -1379,6 +1620,230 @@ $('bkDialog').addEventListener('click', (e) => {
   }
 });
 $('bkDialog').addEventListener('close', () => { openBk = null; });
+
+// ---- Từ điển Tra cứu (Đặc tính · Chiêu thức · Bí kíp)
+let cxTab = 'abilities';
+let cxLimit = 60;
+let cxInited = false;
+let cxSpeciesNames = null;
+let cxAbEntries = [];
+let cxMvEntries = [];
+let cxBkEntries = [];
+
+function initCodexData() {
+  if (cxInited) return;
+  cxInited = true;
+
+  // Map tên Pokémon từ Bí kíp & hồ sơ hiện có để gắn ví dụ lên từng Đặc tính
+  cxSpeciesNames = new Map();
+  for (const bk of Object.values(BIKIP)) {
+    for (const [dex, name] of (bk.s || [])) {
+      if (!cxSpeciesNames.has(Number(dex))) cxSpeciesNames.set(Number(dex), name);
+    }
+  }
+  for (const m of [...(lastProfile?.team || []), ...(lastProfile?.box || [])]) {
+    if (m?.dexId && m?.name) cxSpeciesNames.set(Number(m.dexId), m.name);
+  }
+
+  const abDefs = ABILITIES_API?.ABILITY_DEFS || {};
+  const spMap = ABILITIES_API?.SPECIES_ABILITY_MAP || {};
+  const fmMap = ABILITIES_API?.FORM_ABILITY_MAP || {};
+  const abDexes = new Map();
+  const abForms = new Map();
+  for (const [dexStr, abId] of Object.entries(spMap)) {
+    if (!abDexes.has(abId)) abDexes.set(abId, []);
+    abDexes.get(abId).push(Number(dexStr));
+  }
+  for (const [fk, abId] of Object.entries(fmMap)) {
+    if (!abForms.has(abId)) abForms.set(abId, []);
+    abForms.get(abId).push(fk);
+  }
+
+  cxAbEntries = Object.values(abDefs).map((ab) => {
+    const dexList = abDexes.get(ab.id) || [];
+    const formList = abForms.get(ab.id) || [];
+    const knownNames = dexList.map((d) => cxSpeciesNames.get(d)).filter(Boolean).slice(0, 4);
+    const searchBlob = normSearch([ab.id, ab.nameVi, ab.nameEn, ab.desc, ABILITY_CAT_VI[ab.cat], ...knownNames].join(' '));
+    return { ...ab, dexCount: dexList.length, formCount: formList.length, knownNames, searchBlob };
+  }).sort((a, b) => a.nameVi.localeCompare(b.nameVi, 'vi'));
+
+  cxMvEntries = Object.entries(MOVE_FX).map(([id, fx]) => {
+    const isBk = Boolean(BIKIP[id] || fx.bk);
+    const bodyText = [fx.e, fx.te, fx.be].filter(Boolean).join(' ');
+    const searchBlob = normSearch([id, fx.n, TYPE_VI[fx.t], bodyText, ...(fx.tags || [])].join(' '));
+    return { id, ...fx, isBk, searchBlob };
+  }).sort((a, b) => (b.isBk - a.isBk) || (b.p - a.p) || a.n.localeCompare(b.n, 'vi'));
+
+  cxBkEntries = Object.entries(BIKIP).map(([id, bk]) => {
+    const fx = MOVE_FX[id] || {};
+    const speciesText = (bk.s || []).map((s) => s[1]).join(' ');
+    const effText = bk.e || fx.be || fx.e || '';
+    const searchBlob = normSearch([id, bk.n, TYPE_VI[bk.t], effText, bk.te || fx.te, bk.d, speciesText].join(' '));
+    return { id, ...bk, effText, te: bk.te || fx.te || '', cd: bk.cd || fx.cd || 8.5, tags: bk.tags?.length ? bk.tags : (fx.tags || []), searchBlob };
+  }).sort((a, b) => (b.l - a.l) || (b.p - a.p) || a.n.localeCompare(b.n, 'vi'));
+
+  if ($('cxCntAb')) $('cxCntAb').textContent = `(${cxAbEntries.length})`;
+  if ($('cxCntMv')) $('cxCntMv').textContent = `(${cxMvEntries.length})`;
+  if ($('cxCntBk')) $('cxCntBk').textContent = `(${cxBkEntries.length})`;
+
+  if ($('cxAbCat')) {
+    const cats = [...new Set(cxAbEntries.map((x) => x.cat))].sort((a, b) => (ABILITY_CAT_VI[a] || a).localeCompare(ABILITY_CAT_VI[b] || b, 'vi'));
+    $('cxAbCat').innerHTML = '<option value="all">Tất cả nhóm đặc tính</option>'
+      + cats.map((c) => `<option value="${esc(c)}">${esc(ABILITY_CAT_VI[c] || c)}</option>`).join('');
+  }
+  if ($('cxMvType')) {
+    const types = Object.keys(TYPE_VI).sort((a, b) => TYPE_VI[a].localeCompare(TYPE_VI[b], 'vi'));
+    $('cxMvType').innerHTML = '<option value="all">Tất cả hệ</option>'
+      + types.map((t) => `<option value="${esc(t)}">${esc(TYPE_VI[t])}</option>`).join('');
+  }
+}
+
+function renderCodex() {
+  initCodexData();
+  const q = normSearch($('cxSearch')?.value || '');
+  const listEl = $('codexList');
+  const sumEl = $('codexSummary');
+  const moreWrap = $('codexMoreWrap');
+  const pillEl = $('codexTotalPill');
+  if (!listEl) return;
+
+  if ($('cxAbCat')) $('cxAbCat').hidden = cxTab !== 'abilities';
+  if ($('cxMvType')) $('cxMvType').hidden = cxTab === 'abilities';
+  if ($('cxMvRole')) $('cxMvRole').hidden = cxTab !== 'moves';
+  if ($('cxBkFilter')) $('cxBkFilter').hidden = cxTab !== 'bikip';
+
+  let items = [];
+  if (cxTab === 'abilities') {
+    const cat = $('cxAbCat')?.value || 'all';
+    items = cxAbEntries.filter((x) => (cat === 'all' || x.cat === cat) && (!q || x.searchBlob.includes(q)));
+    if (pillEl) pillEl.textContent = `${cxAbEntries.length} đặc tính`;
+  } else if (cxTab === 'moves') {
+    const tp = $('cxMvType')?.value || 'all';
+    const role = $('cxMvRole')?.value || 'all';
+    items = cxMvEntries.filter((x) => {
+      if (tp !== 'all' && x.t !== tp) return false;
+      if (role === 'physical' && x.c !== 'physical') return false;
+      if (role === 'special' && x.c !== 'special') return false;
+      if (role === 'status' && !x.te && x.c !== 'status') return false;
+      if (role === 'bikip' && !x.isBk) return false;
+      if (role === 'drain' && !(x.tags || []).some((t) => t.includes('Hút máu'))) return false;
+      if (role === 'shield_break' && !(x.tags || []).some((t) => t.includes('Phá Khiên') || t.includes('Xuyên Protect'))) return false;
+      if (role === 'anti_air' && !(x.tags || []).some((t) => t.includes('bay') || t.includes('Bay'))) return false;
+      if (role === 'switch' && !(x.tags || []).some((t) => t.includes('đổi'))) return false;
+      if (q && !x.searchBlob.includes(q)) return false;
+      return true;
+    });
+    if (pillEl) pillEl.textContent = `${cxMvEntries.length} chiêu thức`;
+  } else {
+    const tp = $('cxMvType')?.value || 'all';
+    const bkMode = $('cxBkFilter')?.value || 'all';
+    items = cxBkEntries.filter((x) => {
+      if (tp !== 'all' && x.t !== tp) return false;
+      if (bkMode === 'legend' && !x.l) return false;
+      if (bkMode === 'normal' && x.l) return false;
+      if (q && !x.searchBlob.includes(q)) return false;
+      return true;
+    });
+    if (pillEl) pillEl.textContent = `${cxBkEntries.length} bí kíp`;
+  }
+
+  const shown = items.slice(0, cxLimit);
+  if (sumEl) {
+    sumEl.textContent = items.length
+      ? `Đang hiển thị ${shown.length} / ${items.length} kết quả${q ? ` cho “${$('cxSearch').value.trim()}”` : ''}.`
+      : 'Không tìm thấy kết quả phù hợp.';
+  }
+  if (moreWrap) {
+    moreWrap.hidden = shown.length >= items.length;
+    if ($('btnCodexMore')) $('btnCodexMore').textContent = `Xem thêm (${items.length - shown.length} còn lại)`;
+  }
+
+  if (!shown.length) {
+    listEl.innerHTML = '<div class="empty-filter">Không có dữ liệu khớp bộ lọc hiện tại.</div>';
+    return;
+  }
+
+  if (cxTab === 'abilities') {
+    listEl.innerHTML = shown.map((ab) => {
+      const sample = ab.knownNames.length ? ` · VD: ${ab.knownNames.join(', ')}` : '';
+      return `<div class="codex-card">
+        <div class="cx-head">
+          <span class="ab-ico" aria-hidden="true">${esc(ab.icon)}</span>
+          <div class="cx-head-main">
+            <div class="cx-title">${esc(ab.nameVi)}</div>
+            <div class="cx-sub">${esc(ab.nameEn)}</div>
+          </div>
+          <span class="ab-cat">${esc(ABILITY_CAT_VI[ab.cat] || ab.cat)}</span>
+        </div>
+        <p class="cx-desc">${esc(ab.desc)}</p>
+        <div class="cx-foot"><span>${ab.dexCount} loài gốc${ab.formCount ? ` · ${ab.formCount} dạng đặc biệt` : ''}${esc(sample)}</span></div>
+      </div>`;
+    }).join('');
+  } else if (cxTab === 'moves') {
+    listEl.innerHTML = shown.map((mv) => {
+      const tags = (mv.tags || []).slice(0, 5).map((tg) => {
+        const cls = tg.includes('Bí kíp') ? 'mtag is-bk' : (tg.startsWith('Hồi') ? 'mtag is-cd' : 'mtag');
+        return `<span class="${cls}">${esc(tg)}</span>`;
+      }).join('');
+      const mainBody = mv.e || mv.te || mv.be || '';
+      const altBody = (mv.e && mv.te) ? `<div class="cx-alt"><b>Ô Hỗ trợ:</b> ${esc(mv.te)}</div>` : '';
+      const bkBody = (mv.isBk && mv.be && mv.be !== mv.e) ? `<div class="cx-alt"><b>Bản Bí kíp:</b> ${esc(mv.be)}</div>` : '';
+      return `<div class="codex-card${mv.isBk ? ' is-click' : ''}"${mv.isBk ? ` data-cx-bk="${esc(mv.id)}"` : ''}>
+        <div class="cx-head">
+          ${mv.t ? typeIcon(mv.t) : ''}
+          <div class="cx-head-main">
+            <div class="cx-title">${mv.isBk ? '★ ' : ''}${esc(mv.n)}</div>
+            <div class="cx-sub">${esc(TYPE_VI[mv.t] || mv.t)} · ${mv.c === 'physical' ? 'Vật lý' : mv.c === 'status' ? 'Hỗ trợ' : 'Đặc biệt'}${mv.p ? ` · Sức mạnh ${mv.p}` : ''} · <code>${esc(mv.id)}</code></div>
+          </div>
+        </div>
+        ${tags ? `<div class="mtags">${tags}</div>` : ''}
+        <p class="cx-desc">${esc(mainBody)}</p>
+        ${altBody}${bkBody}
+      </div>`;
+    }).join('');
+  } else {
+    listEl.innerHTML = shown.map((bk) => {
+      const tags = (bk.tags || []).slice(0, 5).map((tg) => {
+        const cls = tg.includes('Bí kíp') ? 'mtag is-bk' : (tg.startsWith('Hồi') ? 'mtag is-cd' : 'mtag');
+        return `<span class="${cls}">${esc(tg)}</span>`;
+      }).join('');
+      const learnersPreview = (bk.s || []).slice(0, 4).map((x) => x[1]).join(', ');
+      return `<button type="button" class="codex-card is-click" data-cx-bk="${esc(bk.id)}">
+        <div class="cx-head">
+          <img class="ticon" style="width:28px;height:28px;border-radius:6px;object-fit:cover" src="${bikipIcon(bk.id)}" alt="" loading="lazy">
+          <div class="cx-head-main">
+            <div class="cx-title">★ ${esc(bk.n)} ${bk.l ? '<small class="stars">· Huyền thoại</small>' : ''}</div>
+            <div class="cx-sub">${typeIcon(bk.t)}${esc(TYPE_VI[bk.t] || bk.t)} · ${bk.c === 'physical' ? 'Vật lý' : bk.c === 'status' ? 'Phòng ngự' : 'Đặc biệt'}${bk.p ? ` · Sức mạnh ${bk.p}` : ''}</div>
+          </div>
+        </div>
+        ${tags ? `<div class="mtags">${tags}</div>` : ''}
+        <p class="cx-desc">${esc(bk.effText)}</p>
+        ${bk.te ? `<div class="cx-alt"><b>Ô Hỗ trợ:</b> ${esc(bk.te)}</div>` : ''}
+        <div class="cx-foot"><span>${bk.s?.length || 0} loài học được${learnersPreview ? ` (${esc(learnersPreview)}…)` : ''}</span><span>Xem chi tiết ›</span></div>
+      </button>`;
+    }).join('');
+  }
+}
+
+document.querySelectorAll('[data-cx-tab]').forEach((btn) => btn.addEventListener('click', () => {
+  cxTab = btn.dataset.cxTab;
+  cxLimit = 60;
+  document.querySelectorAll('[data-cx-tab]').forEach((x) => x.classList.toggle('on', x === btn));
+  renderCodex();
+}));
+let cxTimer = null;
+$('cxSearch')?.addEventListener('input', () => {
+  clearTimeout(cxTimer);
+  cxTimer = setTimeout(() => { cxLimit = 60; renderCodex(); }, 120);
+});
+for (const selId of ['cxAbCat', 'cxMvType', 'cxMvRole', 'cxBkFilter']) {
+  $(selId)?.addEventListener('change', () => { cxLimit = 60; renderCodex(); });
+}
+$('btnCodexMore')?.addEventListener('click', () => { cxLimit += 80; renderCodex(); });
+$('codexList')?.addEventListener('click', (e) => {
+  const bkEl = e.target.closest('[data-cx-bk]');
+  if (bkEl && bkEl.dataset.cxBk) openBikip(bkEl.dataset.cxBk);
+});
 
 sb.auth.onAuthStateChange((event) => {
   if (event === 'SIGNED_OUT') route();
