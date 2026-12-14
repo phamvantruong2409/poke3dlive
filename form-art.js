@@ -55,6 +55,7 @@ window.PKM_FORM_ART = {
   "916:female":"10254",
   "999:roaming":"10263",
   "681:blade":"10026",
+  "25:ash":"10148",
   "25:hoenn_cap":"10095",
   "801:original":"10147",
   "26:female":"female/26",

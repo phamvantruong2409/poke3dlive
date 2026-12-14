@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css?v=20261214live1">
-  <link rel="stylesheet" href="lobby-v2.css?v=20261214shop3">
+  <link rel="stylesheet" href="lobby-v2.css?v=20261215mkt1">
 </head>
 <body>
   <div class="bg-grid" aria-hidden="true"></div>
@@ -234,10 +234,10 @@
               <img class="hub-ev-art" src="assets/mega-thumbs/448-lucario-mega_z.png" alt="" loading="lazy" decoding="async">
             </button>
 
-            <button type="button" class="hub-ev-slide" data-quick-topup="pack_50" style="--ev-bg: url('assets/bg/battle-neon.jpg');">
+            <button type="button" class="hub-ev-slide" id="hubTopupEv" data-quick-topup="pack_first" style="--ev-bg: url('assets/bg/battle-neon.jpg');">
               <div class="hub-ev-info">
-                <span class="hub-ev-tag is-gold">ƯU ĐÃI NẠP XU</span>
-                <strong class="hub-ev-title">Gói 50 xu · 20.000đ</strong>
+                <span id="hubTopupEvTag" class="hub-ev-tag is-gold">KHUYẾN MÃI NẠP ĐẦU</span>
+                <strong id="hubTopupEvTitle" class="hub-ev-title">50 xu chỉ 20.000đ</strong>
                 <span class="hub-ev-sub">Quét VietQR TPBank · Hóa đơn điền sẵn</span>
               </div>
               <img class="hub-ev-art" src="assets/mega-thumbs/009-blastoise-mega_y.png" alt="" loading="lazy" decoding="async">
@@ -314,7 +314,7 @@
             </span>
             <div class="hub-card-text">
               <span class="hub-card-title">Nạp xu</span>
-              <span class="hub-card-badge badge-gold tnum">50 xu · 20k</span>
+              <span id="hubTopupBadge" class="hub-card-badge badge-gold tnum">Nạp đầu 50 xu · 20k</span>
             </div>
             <img class="hub-card-art" src="assets/mega-thumbs/009-blastoise-mega_y.png" alt="" loading="eager" decoding="async">
           </button>
@@ -549,23 +549,53 @@
           <span class="page-crumb">Nạp xu VietQR</span>
         </div>
 
+        <section class="tp-hero">
+          <div class="tp-hero-text">
+            <span class="tp-kicker">Kho báu Poke3D</span>
+            <h2 class="tp-title">Nạp Xu</h2>
+            <p class="tp-sub">Quét VietQR bằng app ngân hàng — số tiền và nội dung đã điền sẵn.</p>
+            <div class="tp-balance">
+              <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="#f59e0b" stroke="#b45309" stroke-width="1.5"/><circle cx="10" cy="10" r="4.8" fill="none" stroke="#fef3c7" stroke-width="1.3"/></svg>
+              Số dư <b id="topupBalance" class="tnum">0</b> xu
+            </div>
+          </div>
+          <div id="topupHeroArt" class="tp-hero-art" aria-hidden="true"></div>
+        </section>
+
+        <div id="topupPackages" class="tp-packs"></div>
+        <p id="topupMsg" class="msg" role="status"></p>
+
+        <ul class="tp-trust">
+          <li><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM15 15h2v2h-2zM18 18h2v2h-2zM18 14h2v2h-2zM14 18h2v2h-2z" fill="currentColor"/></svg><span><b>VietQR</b> mọi ngân hàng</span></li>
+          <li><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M3 10 12 4l9 6M5 10v8m4-8v8m6-8v8m4-8v8M3 20h18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span><b>TPBank</b> · 13324092000<br>PHAM VAN TRUONG</span></li>
+          <li><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 7.5v9M9.5 10a2.5 2 0 0 1 5 0c0 2.5-5 1.5-5 4a2.5 2 0 0 0 5 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span><b>1 xu</b> = 1.000đ</span></li>
+        </ul>
+
         <section class="panel-sec">
           <div class="sec-bar">
             <div class="sec-title-wrap">
-              <h2 class="sec">Chọn gói nạp xu</h2>
-              <span class="sec-sub">Thanh toán trực tiếp về TPBank · 13324092000 · PHAM VAN TRUONG</span>
+              <h2 class="sec">Đơn đã nạp</h2>
             </div>
           </div>
-          <div id="topupPackages" class="topup-grid"></div>
+          <div id="topupHistory" class="topup-history">
+            <p class="muted" style="margin:0;">Chưa có đơn nạp thành công nào.</p>
+          </div>
         </section>
+      </div>
 
-        <section id="topupInvoiceWrap" class="panel-sec" hidden>
+      <!-- 6b. Hóa đơn nạp xu (trang riêng, mở sau khi bấm Nạp) -->
+      <div id="tabInvoice" hidden>
+        <div class="page-back-bar">
+          <button type="button" class="ghost btn-sm" data-go-tab="topup">← Chọn gói khác</button>
+          <span class="page-crumb">Hóa đơn nạp xu</span>
+        </div>
+
+        <section id="topupInvoiceWrap" class="panel-sec">
           <div class="sec-bar">
             <div class="sec-title-wrap">
               <h2 class="sec">Hóa đơn nạp xu <span id="invCodeTitle" class="count-pill"></span></h2>
               <span class="sec-sub">Quét bằng app ngân hàng — số tiền và nội dung đã điền sẵn</span>
             </div>
-            <button type="button" class="ghost btn-sm" id="btnCloseInvoice">Chọn gói khác</button>
           </div>
           <div class="topup-invoice">
             <div class="topup-qr-box">
@@ -584,18 +614,22 @@
                 <b>An toàn:</b> Mọi bước nhập PIN / FaceID / OTP đều diễn ra trong app ngân hàng của bạn. Khi gắn webhook backend (SePay / payOS), xu sẽ tự cộng ngay khi tiền về tài khoản.
               </div>
               <p id="invCopyMsg" class="msg ok" role="status"></p>
+              <div id="invStatus" class="inv-status" aria-live="polite"></div>
             </div>
           </div>
         </section>
 
-        <section class="panel-sec">
-          <div class="sec-bar">
-            <div class="sec-title-wrap">
-              <h2 class="sec">Đơn nạp đã tạo gần đây</h2>
-            </div>
+        <section id="invSuccess" class="panel-sec inv-success" hidden aria-live="polite">
+          <div class="inv-success-ico" aria-hidden="true">
+            <svg viewBox="0 0 48 48" width="56" height="56"><circle cx="24" cy="24" r="21" fill="rgba(52,211,153,.16)" stroke="#34d399" stroke-width="2.5"/><path d="M14.5 24.5l6.5 6.5 13-14" fill="none" stroke="#6ee7b7" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </div>
-          <div id="topupHistory" class="topup-history">
-            <p class="muted" style="margin:0;">Chưa có đơn nạp nào.</p>
+          <h2 class="inv-success-title">Nạp thành công!</h2>
+          <div class="inv-success-coins tnum">+<span id="invOkCoins">0</span> xu</div>
+          <p class="inv-success-sub">Đơn <b id="invOkCode">—</b> · <span id="invOkAmount">—</span></p>
+          <div class="inv-success-bal">Số dư hiện tại: <b id="invOkBalance" class="tnum">0</b> xu</div>
+          <div class="inv-success-actions">
+            <button type="button" class="primary" data-go-tab="shop">Vào cửa hàng</button>
+            <button type="button" class="ghost" data-go-tab="topup">Nạp thêm</button>
           </div>
         </section>
       </div>
@@ -689,14 +723,14 @@
   </main>
   </div>
 
-  <script src="config.js?v=20261214live1"></script>
-  <script src="form-art.js?v=20261214fusion1"></script>
+  <script src="config.js?v=20261215open1"></script>
+  <script src="form-art.js?v=20261215ash1"></script>
   <script src="rank-medals.js"></script>
   <script src="pvp-abilities.js?v=20261214fusion2"></script>
   <script src="move-effects-catalog.js?v=20261214sync2"></script>
   <script src="bikip-catalog.js?v=20261214sync2"></script>
   <script src="mega-forms-catalog.js?v=20261214fusion2"></script>
   <script src="type-chart.js?v=20261214dex1"></script>
-  <script type="module" src="app.js?v=20261214fusion3"></script>
+  <script type="module" src="app.js?v=20261215mkt1"></script>
 </body>
 </html>
