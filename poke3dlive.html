@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#090a0e">
+  <meta name="theme-color" content="#060913">
   <meta name="color-scheme" content="dark">
   <title>Poke3D Live — Hồ sơ người chơi</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2312141a'/%3E%3Ccircle cx='16' cy='16' r='10' fill='none' stroke='%23eab64d' stroke-width='2.2'/%3E%3Cpath d='M6 16h6.2M19.8 16H26' stroke='%23eab64d' stroke-width='2.2'/%3E%3Ccircle cx='16' cy='16' r='3.2' fill='%23eab64d'/%3E%3C/svg%3E">
@@ -11,8 +11,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261214bikip1">
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css?v=20261214live1">
+  <link rel="stylesheet" href="lobby-v2.css?v=20261214live1">
 </head>
 <body>
   <div class="bg-grid" aria-hidden="true"></div>
@@ -33,6 +34,14 @@
           <span class="brand-tag">Cổng hồ sơ</span>
         </div>
         <div class="top-right">
+          <button id="coinBadge" class="coin-badge" type="button" title="Số dư xu của bạn — bấm để Nạp xu" aria-label="Số dư xu, bấm để nạp xu" hidden>
+            <svg class="coin-svg" viewBox="0 0 20 20" width="15" height="15" aria-hidden="true"><circle cx="10" cy="10" r="7.5" fill="#f59e0b" stroke="#b45309" stroke-width="1.5"/><circle cx="10" cy="10" r="4.6" fill="none" stroke="#fef3c7" stroke-width="1.2"/></svg>
+            <strong id="topCoinCount" class="tnum">0</strong>
+            <span class="coin-label">xu</span>
+            <span class="coin-plus" aria-hidden="true">
+              <svg viewBox="0 0 12 12" width="9" height="9"><path d="M6 2.2v7.6M2.2 6h7.6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            </span>
+          </button>
           <div id="onlineBadge" class="online-badge" role="status" aria-live="polite" title="Số trình duyệt đang mở cổng web">
             <span class="online-dot" aria-hidden="true"></span>
             <strong id="onlineCount">—</strong><span class="online-label">đang online</span>
@@ -183,52 +192,208 @@
       <p id="verifyMsg" class="msg" role="alert"></p>
     </section>
 
-    <!-- Hồ sơ -->
+    <!-- Cổng chính sau khi đăng nhập: Trang chủ Hub + 6 đề mục + Tra cứu -->
     <section id="viewProfile" hidden>
-      <div class="profile-hero" id="profileHero">
-        <div class="hero-top">
-          <div class="hero-id">
-            <div id="pFrame" class="pframe"></div>
-            <div class="ph-main">
-              <div class="ph-title-row">
-                <h1 id="pName"></h1>
-                <span class="live-pill" title="Cập nhật tự động theo trận live">
-                  <span class="dot"></span>
-                  <span>Trực tiếp · <span id="pUpdated"></span></span>
-                </span>
-              </div>
-              <div class="handle" id="pHandle"></div>
-              <div class="hero-balls" id="pBalls"></div>
+
+      <!-- 0. Trang chủ Hub (Banner Sự Kiện + 6 ô Công Cụ + Tra cứu, vừa khít 1 màn hình) -->
+      <div id="tabHome" class="hub-screen">
+        <!-- Phần 1: Banner Hình Ảnh Sự Kiện -->
+        <div class="hub-event-banner" id="hubEventBanner">
+          <div class="hub-ev-player">
+            <div class="hub-ev-user">
+              <span class="hub-avatar-dot" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="16" height="16"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3.2 12h5.8M15 12h5.8" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2.8" fill="#fde68a" stroke="currentColor" stroke-width="1.6"/></svg>
+              </span>
+              <strong id="hubPlayerName">Huấn luyện viên</strong>
+              <span id="hubPlayerMeta" class="hub-mini-handle">@—</span>
+            </div>
+            <div class="hub-ev-stats">
+              <span class="ev-stat"><small>Điểm</small><b class="tnum" id="hubRankPoints">—</b></span>
+              <span class="ev-stat"><small>T/B</small><b class="tnum" id="hubRecord">—</b></span>
+              <span class="ev-stat"><small>PKM</small><b class="tnum" id="hubMonTotal">—</b></span>
+              <span id="hubCoins" hidden>0</span>
             </div>
           </div>
-          <div id="pRankNow" class="rank-now"></div>
+
+          <div class="hub-ev-slides" id="hubEvSlides">
+            <button type="button" class="hub-ev-slide is-active" data-go-tab="board" style="--ev-bg: url('assets/bg/battle-event-mewtwo.jpg');">
+              <div class="hub-ev-info">
+                <span class="hub-ev-tag">SỰ KIỆN TUẦN</span>
+                <strong class="hub-ev-title">Đua Top Xếp Hạng</strong>
+                <span class="hub-ev-sub">Săn Bí Kíp Huyền Thoại mỗi Chủ nhật</span>
+              </div>
+              <img class="hub-ev-art" src="assets/mega-thumbs/658-greninja-mega.png" alt="" loading="eager" decoding="async">
+            </button>
+
+            <button type="button" class="hub-ev-slide" data-go-tab="bikip" style="--ev-bg: url('assets/bg/battle-event-dialga.jpg');">
+              <div class="hub-ev-info">
+                <span class="hub-ev-tag is-violet">BÍ KÍP ĐẶC BIỆT</span>
+                <strong class="hub-ev-title">Thức Tỉnh Tuyệt Kỹ Mega</strong>
+                <span class="hub-ev-sub">Ghép mảnh mở khóa chiêu cuối cho đội hình</span>
+              </div>
+              <img class="hub-ev-art" src="assets/mega-thumbs/448-lucario-mega_z.png" alt="" loading="lazy" decoding="async">
+            </button>
+
+            <button type="button" class="hub-ev-slide" data-quick-topup="pack_50" style="--ev-bg: url('assets/bg/battle-neon.jpg');">
+              <div class="hub-ev-info">
+                <span class="hub-ev-tag is-gold">ƯU ĐÃI NẠP XU</span>
+                <strong class="hub-ev-title">Gói 50 xu · 20.000đ</strong>
+                <span class="hub-ev-sub">Quét VietQR TPBank · Hóa đơn điền sẵn</span>
+              </div>
+              <img class="hub-ev-art" src="assets/mega-thumbs/009-blastoise-mega_y.png" alt="" loading="lazy" decoding="async">
+            </button>
+          </div>
+
+          <div class="hub-ev-dots" id="hubEvDots" role="tablist" aria-label="Chuyển banner sự kiện">
+            <button type="button" class="ev-dot is-active" data-ev-idx="0" aria-label="Sự kiện 1"></button>
+            <button type="button" class="ev-dot" data-ev-idx="1" aria-label="Sự kiện 2"></button>
+            <button type="button" class="ev-dot" data-ev-idx="2" aria-label="Sự kiện 3"></button>
+          </div>
         </div>
-        <div class="kpi-grid" id="pKpis"></div>
+
+        <!-- Phần 2: 6 Ô Công Cụ Gọn Gàng -->
+        <div class="hub-grid">
+          <button type="button" class="hub-card" data-go-tab="me">
+            <span class="hub-card-ico ico-profile" aria-hidden="true">
+              <svg viewBox="0 0 22 22" width="18" height="18"><path d="M11 11.3a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-6.8 7.4a6.8 6.8 0 0 1 13.6 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            </span>
+            <div class="hub-card-text">
+              <span class="hub-card-title">Hồ sơ</span>
+              <span class="hub-card-badge tnum" id="hubBadgeProfile">—</span>
+            </div>
+            <img class="hub-card-art" src="assets/mega-thumbs/448-lucario-mega_z.png" alt="" loading="eager" decoding="async">
+          </button>
+
+          <button type="button" class="hub-card" data-go-tab="team">
+            <span class="hub-card-ico ico-team" aria-hidden="true">
+              <svg viewBox="0 0 22 22" width="18" height="18"><rect x="3" y="3.5" width="6.5" height="6.5" rx="1.6" fill="none" stroke="currentColor" stroke-width="2"/><rect x="12.5" y="3.5" width="6.5" height="6.5" rx="1.6" fill="none" stroke="currentColor" stroke-width="2"/><rect x="3" y="13" width="6.5" height="5.5" rx="1.6" fill="none" stroke="currentColor" stroke-width="2"/><rect x="12.5" y="13" width="6.5" height="5.5" rx="1.6" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+            </span>
+            <div class="hub-card-text">
+              <span class="hub-card-title">Đội hình</span>
+              <span class="hub-card-badge tnum" id="hubBadgeTeam">—</span>
+            </div>
+            <img class="hub-card-art" src="assets/mega-thumbs/658-greninja-mega.png" alt="" loading="eager" decoding="async">
+          </button>
+
+          <button type="button" class="hub-card" data-go-tab="bikip">
+            <span class="hub-card-ico ico-bikip" aria-hidden="true">
+              <svg viewBox="0 0 22 22" width="18" height="18"><path d="M5.2 3.2h10a2.2 2.2 0 0 1 2.2 2.2v13.2H7.2a2 2 0 0 1-2-2V3.2ZM5.2 16.6a2 2 0 0 1 2-2h10.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+            </span>
+            <div class="hub-card-text">
+              <span class="hub-card-title">Bí kíp</span>
+              <span class="hub-card-badge tnum" id="hubBadgeBikip">—</span>
+            </div>
+            <img class="hub-card-art" src="assets/mega-thumbs/655-delphox-mega.png" alt="" loading="eager" decoding="async">
+          </button>
+
+          <button type="button" class="hub-card" data-go-tab="shop">
+            <span class="hub-card-ico ico-shop" aria-hidden="true">
+              <svg viewBox="0 0 22 22" width="18" height="18"><path d="M3.8 8.2h14.4l-1.1 9.6H4.9L3.8 8.2ZM7.6 8.2V6.4a3.4 3.4 0 0 1 6.8 0v1.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </span>
+            <div class="hub-card-text">
+              <span class="hub-card-title">Cửa hàng</span>
+              <span class="hub-card-badge">Đổi xu</span>
+            </div>
+            <img class="hub-card-art" src="assets/mega-thumbs/026-raichu-mega_x.png" alt="" loading="eager" decoding="async">
+          </button>
+
+          <button type="button" class="hub-card" data-go-tab="board">
+            <span class="hub-card-ico ico-board" aria-hidden="true">
+              <svg viewBox="0 0 22 22" width="18" height="18"><path d="M6.4 3.8h9.2v4.4a4.6 4.6 0 0 1-9.2 0V3.8ZM6.4 5.6H3.8A1.7 1.7 0 0 0 2 7.3v.5a2.9 2.9 0 0 0 2.9 2.9h1.5M15.6 5.6h2.6A1.7 1.7 0 0 1 20 7.3v.5a2.9 2.9 0 0 1-2.9 2.9h-1.5M11 12.8v4.8M7.6 18h6.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </span>
+            <div class="hub-card-text">
+              <span class="hub-card-title">Xếp hạng</span>
+              <span class="hub-card-badge tnum" id="hubBadgeBoard">Top tuần</span>
+            </div>
+            <img class="hub-card-art" src="assets/mega-thumbs/445-garchomp-mega_z.png" alt="" loading="eager" decoding="async">
+          </button>
+
+          <button type="button" class="hub-card hub-card-featured" data-go-tab="topup">
+            <span class="hub-card-ico ico-topup" aria-hidden="true">
+              <svg viewBox="0 0 22 22" width="18" height="18"><rect x="2.8" y="5.2" width="16.4" height="11.6" rx="2.4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M2.8 9.2h16.4M6.8 13.2h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            </span>
+            <div class="hub-card-text">
+              <span class="hub-card-title">Nạp xu</span>
+              <span class="hub-card-badge badge-gold tnum">50 xu · 20k</span>
+            </div>
+            <img class="hub-card-art" src="assets/mega-thumbs/009-blastoise-mega_y.png" alt="" loading="eager" decoding="async">
+          </button>
+        </div>
+
+        <!-- Phần 3: Nút Tra cứu ở đáy -->
+        <div class="hub-codex-bar">
+          <button type="button" class="hub-codex-btn" data-go-tab="codex">
+            <svg viewBox="0 0 18 18" width="16" height="16" aria-hidden="true"><path d="M3.2 4A1.6 1.6 0 0 1 4.8 2.4h3.5v12.4H4.8a1.6 1.6 0 0 0-1.6 1.4V4Zm11.6 0a1.6 1.6 0 0 0-1.6-1.6H9.7v12.4h3.5a1.6 1.6 0 0 1 1.6 1.4V4Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+            <span>Tra cứu Pokédex · Chiêu thức · Đặc tính · Khắc hệ</span>
+          </button>
+        </div>
       </div>
 
-      <div class="nav-row">
-        <nav class="ptabs" role="tablist" aria-label="Chuyển mục">
-          <button type="button" class="ptab on" data-ptab="me" role="tab" aria-selected="true">
-            <svg viewBox="0 0 18 18" width="15" height="15" aria-hidden="true"><path d="M9 9.2a3.3 3.3 0 1 0 0-6.6 3.3 3.3 0 0 0 0 6.6Zm-5.5 6a5.5 5.5 0 0 1 11 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
-            <span>Hồ sơ</span>
-          </button>
-          <button type="button" class="ptab" data-ptab="board" role="tab" aria-selected="false">
-            <svg viewBox="0 0 18 18" width="15" height="15" aria-hidden="true"><path d="M5.2 3.2h7.6v3.6a3.8 3.8 0 0 1-7.6 0V3.2ZM5.2 4.6H3a1.4 1.4 0 0 0-1.4 1.4v.4a2.4 2.4 0 0 0 2.4 2.4h1.2M12.8 4.6H15a1.4 1.4 0 0 1 1.4 1.4v.4a2.4 2.4 0 0 1-2.4 2.4h-1.2M9 10.6V14.5M6.2 14.8h5.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            <span>Xếp hạng</span>
-          </button>
-          <button type="button" class="ptab" data-ptab="codex" role="tab" aria-selected="false">
-            <svg viewBox="0 0 18 18" width="15" height="15" aria-hidden="true"><path d="M3.5 4.2A1.7 1.7 0 0 1 5.2 2.5h3.3v12.5H5.2a1.7 1.7 0 0 0-1.7 1.5V4.2Zm11 0a1.7 1.7 0 0 0-1.7-1.7H9.5v12.5h3.3a1.7 1.7 0 0 1 1.7 1.5V4.2Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
-            <span>Tra cứu</span>
-          </button>
-        </nav>
+      <!-- 1. Hồ sơ (điểm, trận đánh, thắng/thua, thống kê & lịch sử) -->
+      <div id="tabMe" hidden>
+        <div class="page-back-bar">
+          <button type="button" class="ghost btn-sm" data-go-tab="home">← Trang chủ</button>
+          <span class="page-crumb">Hồ sơ người chơi</span>
+        </div>
+
+        <div class="profile-hero" id="profileHero">
+          <div class="hero-top">
+            <div class="hero-id">
+              <div id="pFrame" class="pframe"></div>
+              <div class="ph-main">
+                <div class="ph-title-row">
+                  <h1 id="pName"></h1>
+                  <span class="live-pill" title="Cập nhật tự động theo trận live">
+                    <span class="dot"></span>
+                    <span>Trực tiếp · <span id="pUpdated"></span></span>
+                  </span>
+                </div>
+                <div class="handle" id="pHandle"></div>
+                <div class="hero-balls" id="pBalls"></div>
+              </div>
+            </div>
+            <div id="pRankNow" class="rank-now"></div>
+          </div>
+          <div class="kpi-grid" id="pKpis"></div>
+        </div>
+
+        <section class="panel-sec">
+          <div class="sec-bar">
+            <div class="sec-title-wrap">
+              <h2 class="sec">Lịch sử xếp hạng <span id="meBadgeRank" class="count-pill"></span></h2>
+            </div>
+          </div>
+          <div id="pRank" class="rank-section"></div>
+        </section>
+
+        <div id="emptyMsg" class="welcome" hidden>
+          <div class="welcome-icon" aria-hidden="true">
+            <svg viewBox="0 0 28 28" width="22" height="22">
+              <circle cx="14" cy="14" r="10.5" fill="none" stroke="currentColor" stroke-width="1.8"/>
+              <path d="M3.8 14h6.4M17.8 14h6.4" stroke="currentColor" stroke-width="1.8"/>
+              <circle cx="14" cy="14" r="3" fill="var(--accent)"/>
+            </svg>
+          </div>
+          <div class="welcome-body">
+            <b>Bạn chưa có Pokémon nào</b>
+            <p>Hãy vào buổi live Poke3D Live trên TikTok bằng đúng ID này và tham gia chơi. Khi bạn có Pokémon đầu tiên, đội hình, chỉ số, chiêu và bí kíp sẽ tự hiện ở đây mà không cần tải lại trang.</p>
+            <div class="welcome-actions">
+              <button type="button" class="ghost btn-sm" id="btnGoBoard">Xem bảng xếp hạng tuần</button>
+            </div>
+          </div>
+        </div>
       </div>
 
-      <div id="tabMe">
-        <div class="me-subtabs" role="tablist" aria-label="Mục hồ sơ">
-          <button type="button" class="me-subtab on" data-me-tab="team" role="tab" aria-selected="true"><span>Đội hình</span><b id="meBadgeTeam"></b></button>
-          <button type="button" class="me-subtab" data-me-tab="box" role="tab" aria-selected="false"><span>Hộp chứa</span><b id="meBadgeBox"></b></button>
-          <button type="button" class="me-subtab" data-me-tab="bikip" role="tab" aria-selected="false"><span>Bí kíp</span><b id="meBadgeBikip"></b></button>
-          <button type="button" class="me-subtab" data-me-tab="rank" role="tab" aria-selected="false"><span>Lịch sử</span><b id="meBadgeRank"></b></button>
+      <!-- 2. Đội hình (Đội hình chính & Hộp chứa Box) -->
+      <div id="tabTeam" hidden>
+        <div class="page-back-bar">
+          <button type="button" class="ghost btn-sm" data-go-tab="home">← Trang chủ</button>
+          <span class="page-crumb">Đội hình &amp; Hộp chứa</span>
+        </div>
+
+        <div class="me-subtabs" role="tablist" aria-label="Mục đội hình">
+          <button type="button" class="me-subtab on" data-me-tab="team" role="tab" aria-selected="true"><span>Đội hình chính</span><b id="meBadgeTeam"></b></button>
+          <button type="button" class="me-subtab" data-me-tab="box" role="tab" aria-selected="false"><span>Hộp chứa (Box)</span><b id="meBadgeBox"></b></button>
         </div>
 
         <section class="panel-sec" data-me-panel="team">
@@ -284,8 +449,16 @@
           <div id="boxTabs" class="box-tabs" role="tablist" aria-label="Chọn Box" hidden></div>
           <div id="pBox" class="mons"></div>
         </section>
+      </div>
 
-        <section class="panel-sec" data-me-panel="bikip" hidden>
+      <!-- 3. Bí kíp -->
+      <div id="tabBikip" hidden>
+        <div class="page-back-bar">
+          <button type="button" class="ghost btn-sm" data-go-tab="home">← Trang chủ</button>
+          <span class="page-crumb">Bí kíp <b id="meBadgeBikip"></b></span>
+        </div>
+
+        <section class="panel-sec">
           <div class="sec-bar">
             <div class="sec-title-wrap">
               <h2 class="sec">Bí kíp <span id="bikipCount" class="count-pill"></span></h2>
@@ -301,35 +474,34 @@
           </div>
           <div id="pBikip" class="bikips"></div>
         </section>
-
-        <section class="panel-sec" data-me-panel="rank" hidden>
-          <div class="sec-bar">
-            <div class="sec-title-wrap">
-              <h2 class="sec">Lịch sử xếp hạng</h2>
-            </div>
-          </div>
-          <div id="pRank" class="rank-section"></div>
-        </section>
-
-        <div id="emptyMsg" class="welcome" hidden>
-          <div class="welcome-icon" aria-hidden="true">
-            <svg viewBox="0 0 28 28" width="22" height="22">
-              <circle cx="14" cy="14" r="10.5" fill="none" stroke="currentColor" stroke-width="1.8"/>
-              <path d="M3.8 14h6.4M17.8 14h6.4" stroke="currentColor" stroke-width="1.8"/>
-              <circle cx="14" cy="14" r="3" fill="var(--accent)"/>
-            </svg>
-          </div>
-          <div class="welcome-body">
-            <b>Bạn chưa có Pokémon nào</b>
-            <p>Hãy vào buổi live Poke3D Live trên TikTok bằng đúng ID này và tham gia chơi. Khi bạn có Pokémon đầu tiên, đội hình, chỉ số, chiêu và bí kíp sẽ tự hiện ở đây mà không cần tải lại trang.</p>
-            <div class="welcome-actions">
-              <button type="button" class="ghost btn-sm" id="btnGoBoard">Xem bảng xếp hạng tuần</button>
-            </div>
-          </div>
-        </div>
       </div>
 
+      <!-- 4. Cửa hàng -->
+      <div id="tabShop" hidden>
+        <div class="page-back-bar">
+          <button type="button" class="ghost btn-sm" data-go-tab="home">← Trang chủ</button>
+          <span class="page-crumb">Cửa hàng trao đổi xu</span>
+        </div>
+
+        <section class="panel-sec">
+          <div class="sec-bar">
+            <div class="sec-title-wrap">
+              <h2 class="sec">Cửa hàng xu</h2>
+              <span class="sec-sub">Dùng xu để đổi vật phẩm hỗ trợ &amp; quà trên Poke3D Live</span>
+            </div>
+            <button type="button" class="primary btn-sm" data-go-tab="topup">+ Nạp thêm xu</button>
+          </div>
+          <div id="shopGrid" class="shop-grid"></div>
+          <p id="shopMsg" class="msg" role="status"></p>
+        </section>
+      </div>
+
+      <!-- 5. Xếp hạng -->
       <div id="tabBoard" hidden>
+        <div class="page-back-bar">
+          <button type="button" class="ghost btn-sm" data-go-tab="home">← Trang chủ</button>
+          <span class="page-crumb">Xếp hạng tuần</span>
+        </div>
         <section class="panel-sec">
           <div class="sec-bar">
             <div class="sec-title-wrap">
@@ -352,7 +524,69 @@
         <div id="bLast"></div>
       </div>
 
+      <!-- 6. Nạp xu (VietQR TPBank) -->
+      <div id="tabTopup" hidden>
+        <div class="page-back-bar">
+          <button type="button" class="ghost btn-sm" data-go-tab="home">← Trang chủ</button>
+          <span class="page-crumb">Nạp xu VietQR</span>
+        </div>
+
+        <section class="panel-sec">
+          <div class="sec-bar">
+            <div class="sec-title-wrap">
+              <h2 class="sec">Chọn gói nạp xu</h2>
+              <span class="sec-sub">Thanh toán trực tiếp về TPBank · 13324092000 · PHAM VAN TRUONG</span>
+            </div>
+          </div>
+          <div id="topupPackages" class="topup-grid"></div>
+        </section>
+
+        <section id="topupInvoiceWrap" class="panel-sec" hidden>
+          <div class="sec-bar">
+            <div class="sec-title-wrap">
+              <h2 class="sec">Hóa đơn nạp xu <span id="invCodeTitle" class="count-pill"></span></h2>
+              <span class="sec-sub">Quét bằng app ngân hàng — số tiền và nội dung đã điền sẵn</span>
+            </div>
+            <button type="button" class="ghost btn-sm" id="btnCloseInvoice">Chọn gói khác</button>
+          </div>
+          <div class="topup-invoice">
+            <div class="topup-qr-box">
+              <img id="invQrImg" src="" alt="Mã VietQR nạp xu">
+              <p>Mở app ngân hàng quét mã trên.<br><b>Số tiền &amp; nội dung đã điền sẵn!</b></p>
+            </div>
+            <div class="topup-info">
+              <div class="inv-row"><span>Gói nạp</span><strong id="invPkgName">—</strong></div>
+              <div class="inv-row"><span>Số tiền cần chuyển</span><span class="inv-val"><strong id="invAmount" class="inv-amount">—</strong><button type="button" class="copy-chip" data-copy-target="amount">Copy</button></span></div>
+              <div class="inv-row"><span>Ngân hàng</span><strong>TPBank (TPB)</strong></div>
+              <div class="inv-row"><span>Số tài khoản</span><span class="inv-val"><code>13324092000</code><button type="button" class="copy-chip" data-copy-text="13324092000">Copy</button></span></div>
+              <div class="inv-row"><span>Chủ tài khoản</span><strong>PHAM VAN TRUONG</strong></div>
+              <div class="inv-row"><span>Nội dung chuyển khoản</span><span class="inv-val"><code id="invContent" class="inv-code">—</code><button type="button" class="copy-chip" data-copy-target="content">Copy</button></span></div>
+              <div class="inv-row"><span>Thời gian còn lại</span><strong id="invTimer" class="inv-timer">15:00</strong></div>
+              <div class="inv-security-note">
+                <b>An toàn:</b> Mọi bước nhập PIN / FaceID / OTP đều diễn ra trong app ngân hàng của bạn. Khi gắn webhook backend (SePay / payOS), xu sẽ tự cộng ngay khi tiền về tài khoản.
+              </div>
+              <p id="invCopyMsg" class="msg ok" role="status"></p>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel-sec">
+          <div class="sec-bar">
+            <div class="sec-title-wrap">
+              <h2 class="sec">Đơn nạp đã tạo gần đây</h2>
+            </div>
+          </div>
+          <div id="topupHistory" class="topup-history">
+            <p class="muted" style="margin:0;">Chưa có đơn nạp nào.</p>
+          </div>
+        </section>
+      </div>
+
       <div id="tabCodex" hidden>
+        <div class="page-back-bar">
+          <button type="button" class="ghost btn-sm" data-go-tab="home">← Trang chủ</button>
+          <span class="page-crumb">Tra cứu</span>
+        </div>
         <section class="panel-sec">
           <div class="sec-bar codex-sec-bar">
             <div class="sec-title-wrap">
@@ -416,6 +650,18 @@
     <dialog id="monDialog" class="detail"><div id="monDetail"></div></dialog>
     <dialog id="bkDialog" class="detail"><div id="bkDetail"></div></dialog>
     <dialog id="codexDialog" class="detail"><div id="codexDetail"></div></dialog>
+    <dialog id="marketDialog" class="detail"><div id="marketDetail"></div></dialog>
+    <dialog id="chestDialog" class="detail"><div id="chestDetail"></div></dialog>
+
+    <section id="viewMaintenance" class="card center maint-card" hidden>
+      <div class="maint-ico" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="34" height="34"><path d="M12 2.8 2.8 19.2A1.5 1.5 0 0 0 4.1 21.5h15.8a1.5 1.5 0 0 0 1.3-2.3L12 2.8ZM12 9v5.2m0 3.2h.01" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <span class="maint-badge">Tạm ngưng truy cập</span>
+      <h1 id="maintTitle">Hệ thống đang bảo trì &amp; nâng cấp</h1>
+      <p id="maintDesc">Poke3D Live đang tạm ngưng truy cập để cập nhật phiên bản mới. Vui lòng quay lại sau!</p>
+      <div class="maint-foot">Poke3D Live · Bảo trì định kỳ</div>
+    </section>
 
     <section id="viewLoading" class="card center loading-card">
       <div class="spinner" aria-hidden="true"></div>
@@ -424,7 +670,7 @@
   </main>
   </div>
 
-  <script src="config.js"></script>
+  <script src="config.js?v=20261214live1"></script>
   <script src="form-art.js"></script>
   <script src="rank-medals.js"></script>
   <script src="pvp-abilities.js?v=20261213sync1"></script>
@@ -432,6 +678,6 @@
   <script src="bikip-catalog.js?v=20261214sync2"></script>
   <script src="mega-forms-catalog.js?v=20261213mega1"></script>
   <script src="type-chart.js?v=20261214dex1"></script>
-  <script type="module" src="app.js?v=20261214bikip2"></script>
+  <script type="module" src="app.js?v=20261214live1"></script>
 </body>
 </html>

@@ -4,10 +4,30 @@ import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261
 
 const CFG = window.PKM_PORTAL_CONFIG || {};
 const $ = (id) => document.getElementById(id);
-const VIEWS = ['viewAuth', 'viewVerify', 'viewProfile', 'viewLoading', 'viewCodexGuest'];
+const VIEWS = ['viewAuth', 'viewVerify', 'viewProfile', 'viewLoading', 'viewCodexGuest', 'viewMaintenance'];
+
+function hasAdminMaintenanceBypass() {
+  const host = String(window.location?.hostname || '').toLowerCase();
+  if (host === 'localhost' || host === '127.0.0.1') return true;
+  const adminKey = String(CFG.maintenanceAdminKey || '').trim();
+  try {
+    const q = new URLSearchParams(window.location.search).get('admin');
+    if (adminKey && q === adminKey) {
+      sessionStorage.setItem('pkm_maint_admin', '1');
+      return true;
+    }
+    return sessionStorage.getItem('pkm_maint_admin') === '1';
+  } catch {
+    return false;
+  }
+}
+
+function isMaintenanceActive() {
+  return Boolean(CFG.maintenanceMode && !hasAdminMaintenanceBypass());
+}
 let codexPanelEl = null;
 function mountCodexPanel(toGuest = false) {
-  if (!codexPanelEl) codexPanelEl = $('tabCodex')?.firstElementChild || null;
+  if (!codexPanelEl) codexPanelEl = $('tabCodex')?.querySelector('section.panel-sec') || null;
   if (!codexPanelEl) return;
   const target = toGuest ? $('codexGuestHost') : $('tabCodex');
   if (target && codexPanelEl.parentElement !== target) {
@@ -92,6 +112,61 @@ const ABILITY_CAT_VI = {
   signature: 'Độc quyền',
   other: 'Đặc biệt',
 };
+
+const POKEMON_NATURES = [
+  { id: 'hardy', nameEn: 'Hardy', nameVi: 'Kiên Cường', up: null, down: null },
+  { id: 'lonely', nameEn: 'Lonely', nameVi: 'Cô Độc', up: 'atk', down: 'def' },
+  { id: 'brave', nameEn: 'Brave', nameVi: 'Dũng Cảm', up: 'atk', down: 'spe' },
+  { id: 'adamant', nameEn: 'Adamant', nameVi: 'Cứng Cỏi', up: 'atk', down: 'spa' },
+  { id: 'naughty', nameEn: 'Naughty', nameVi: 'Tinh Nghịch', up: 'atk', down: 'spd' },
+  { id: 'bold', nameEn: 'Bold', nameVi: 'Táo Bạo', up: 'def', down: 'atk' },
+  { id: 'docile', nameEn: 'Docile', nameVi: 'Hiền Lành', up: null, down: null },
+  { id: 'relaxed', nameEn: 'Relaxed', nameVi: 'Thư Thái', up: 'def', down: 'spe' },
+  { id: 'impish', nameEn: 'Impish', nameVi: 'Nghịch Ngợm', up: 'def', down: 'spa' },
+  { id: 'lax', nameEn: 'Lax', nameVi: 'Lơi Lỏng', up: 'def', down: 'spd' },
+  { id: 'timid', nameEn: 'Timid', nameVi: 'Nhút Nhát', up: 'spe', down: 'atk' },
+  { id: 'hasty', nameEn: 'Hasty', nameVi: 'Hấp Tấp', up: 'spe', down: 'def' },
+  { id: 'serious', nameEn: 'Serious', nameVi: 'Nghiêm Túc', up: null, down: null },
+  { id: 'jolly', nameEn: 'Jolly', nameVi: 'Vui Vẻ', up: 'spe', down: 'spa' },
+  { id: 'naive', nameEn: 'Naive', nameVi: 'Ngây Thơ', up: 'spe', down: 'spd' },
+  { id: 'modest', nameEn: 'Modest', nameVi: 'Khiêm Tốn', up: 'spa', down: 'atk' },
+  { id: 'mild', nameEn: 'Mild', nameVi: 'Ôn Hòa', up: 'spa', down: 'def' },
+  { id: 'quiet', nameEn: 'Quiet', nameVi: 'Trầm Lặng', up: 'spa', down: 'spe' },
+  { id: 'bashful', nameEn: 'Bashful', nameVi: 'E Thẹn', up: null, down: null },
+  { id: 'rash', nameEn: 'Rash', nameVi: 'Bốc Đồng', up: 'spa', down: 'spd' },
+  { id: 'calm', nameEn: 'Calm', nameVi: 'Điềm Tĩnh', up: 'spd', down: 'atk' },
+  { id: 'gentle', nameEn: 'Gentle', nameVi: 'Dịu Dàng', up: 'spd', down: 'def' },
+  { id: 'sassy', nameEn: 'Sassy', nameVi: 'Kiêu Ngạo', up: 'spd', down: 'spe' },
+  { id: 'careful', nameEn: 'Careful', nameVi: 'Cẩn Trọng', up: 'spd', down: 'spa' },
+  { id: 'quirky', nameEn: 'Quirky', nameVi: 'Kỳ Quặc', up: null, down: null },
+];
+const NATURE_BY_ID = new Map(POKEMON_NATURES.map((n) => [n.id, n]));
+const ACTIVE_NATURES = POKEMON_NATURES.filter((n) => n.up && n.down);
+
+function resolvePortalNature(m) {
+  const raw = typeof m?.nature === 'string' ? m.nature.trim().toLowerCase() : '';
+  if (raw && NATURE_BY_ID.has(raw)) return { ...NATURE_BY_ID.get(raw), fromServer: true };
+  const seed = String(m?.uid || m?.dexId || m?.id || '1');
+  let h = 0;
+  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
+  const pool = ACTIVE_NATURES.length ? ACTIVE_NATURES : POKEMON_NATURES;
+  return { ...pool[h % pool.length], fromServer: false };
+}
+
+function getMoveLibraryForMon(m) {
+  if (Array.isArray(m?.moveLibrary) && m.moveLibrary.length) {
+    return m.moveLibrary.filter((id) => id && !BIKIP[id]);
+  }
+  const types = new Set((m?.types || []).map((t) => String(t).toLowerCase()));
+  const current = new Set([
+    ...(Array.isArray(m?.moves) ? m.moves.map((mv) => String(mv?.id || mv?.name || '').toLowerCase()) : []),
+    ...(Array.isArray(m?.levelMoves) ? m.levelMoves.map((id) => String(id).toLowerCase()) : []),
+  ]);
+  const pool = Object.entries(MOVE_FX || {})
+    .filter(([id, fx]) => !BIKIP[id] && (types.has(String(fx?.t || '').toLowerCase()) || String(fx?.t || '').toLowerCase() === 'normal'))
+    .map(([id]) => id);
+  return [...new Set([...current, ...pool])].slice(0, 18);
+}
 
 function resolveMonAbility(dexId, formKey = null, fallback = null) {
   const id = Number(dexId) || 0;
@@ -178,6 +253,7 @@ function show(view) {
     const el = $(v);
     if (el) el.hidden = v !== view;
   }
+  if ($('coinBadge')) $('coinBadge').hidden = view !== 'viewProfile';
 }
 function setMsg(el, text, ok = false) {
   el.textContent = text || '';
@@ -282,6 +358,15 @@ const errText = (err) => {
 
 async function route() {
   stopLive();
+  if (isMaintenanceActive()) {
+    $('who').hidden = true;
+    if ($('coinBadge')) $('coinBadge').hidden = true;
+    if ($('btnTopCodex')) $('btnTopCodex').hidden = true;
+    if ($('maintTitle') && CFG.maintenanceTitle) $('maintTitle').textContent = CFG.maintenanceTitle;
+    if ($('maintDesc') && CFG.maintenanceMessage) $('maintDesc').textContent = CFG.maintenanceMessage;
+    show('viewMaintenance');
+    return;
+  }
   const { data: { session } } = await sb.auth.getSession();
   if (!session) {
     $('who').hidden = true;
@@ -300,6 +385,7 @@ async function route() {
     $('whoName').textContent = '@' + acc.tiktok_id;
     show('viewProfile');
     myId = acc.tiktok_id;
+    switchProfileTab('home');
     await loadProfile(acc.tiktok_id);
     startProfileWatch(acc.tiktok_id, uid);
     startBoardWatch();
@@ -339,7 +425,7 @@ function switchMeTab(name) {
     btn.classList.toggle('on', on);
     btn.setAttribute('aria-selected', on ? 'true' : 'false');
   });
-  document.querySelectorAll('#tabMe [data-me-panel]').forEach((panel) => {
+  document.querySelectorAll('#tabTeam [data-me-panel]').forEach((panel) => {
     panel.hidden = panel.dataset.mePanel !== activeMeTab;
   });
 }
@@ -808,8 +894,12 @@ function renderProfile(tiktokId, row) {
   lastProfileId = tiktokId;
   lastProfileStamp = row?.updated_at || '';
   const d = row?.data || null;
-  $('pName').textContent = row?.display_name || tiktokId;
+  const displayName = row?.display_name || tiktokId;
+  $('pName').textContent = displayName;
   $('pHandle').textContent = '@' + tiktokId;
+  if ($('hubPlayerName')) $('hubPlayerName').textContent = displayName;
+  if ($('hubPlayerMeta')) $('hubPlayerMeta').textContent = `@${tiktokId}`;
+  syncCoinDisplay(d);
   renderRankHead(row, d);
   $('pUpdated').textContent = row?.updated_at
     ? new Date(row.updated_at).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })
@@ -820,6 +910,9 @@ function renderProfile(tiktokId, row) {
     for (const id of ['pKpis', 'pBalls', 'pBikip', 'bikipCount', 'teamCount', 'teamSummary', 'boxCount', 'boxSummary', 'pRank', 'pTeam', 'pBox', 'pRankNow', 'boxTabs', 'meBadgeTeam', 'meBadgeBox', 'meBadgeBikip', 'meBadgeRank']) {
       if ($(id)) $(id).innerHTML = '';
     }
+    if ($('hubRankPoints')) $('hubRankPoints').textContent = '—';
+    if ($('hubRecord')) $('hubRecord').textContent = '—';
+    if ($('hubMonTotal')) $('hubMonTotal').textContent = '0';
     if ($('boxTabs')) $('boxTabs').hidden = true;
     if ($('btnSwapMode')) $('btnSwapMode').hidden = true;
     if ($('swapBar')) $('swapBar').hidden = true;
@@ -834,6 +927,15 @@ function renderProfile(tiktokId, row) {
   const allMons = [...team, ...box];
   const bikips = bikipItems(d.bikip);
   const unlockedCount = bikips.filter((x) => x.unlocked).length;
+
+  // Cap nhat chi so tom tat tren Trang chu Hub
+  const rk = currentRank(d);
+  if ($('hubRankPoints')) $('hubRankPoints').textContent = `${fmtNum(rk.points)} đ`;
+  if ($('hubRecord')) $('hubRecord').textContent = `${fmtNum(n0(d.wins))}T · ${fmtNum(n0(d.losses))}B`;
+  if ($('hubMonTotal')) $('hubMonTotal').textContent = fmtNum(allMons.length);
+  if ($('hubBadgeProfile')) $('hubBadgeProfile').textContent = `${fmtNum(rk.points)} đ`;
+  if ($('hubBadgeTeam')) $('hubBadgeTeam').textContent = `${team.length} · ${box.length} Box`;
+  if ($('hubBadgeBikip')) $('hubBadgeBikip').textContent = `${unlockedCount}/${bikips.length}`;
 
   // Kho bóng ngay trong phần định danh Hero
   const ballsHtml = [['premier', 'Premier'], ['ultra', 'Ultra'], ['master', 'Master']]
@@ -1153,6 +1255,8 @@ function renderDetail() {
     </div>` : '';
 
   const xpPct = Math.max(0, Math.min(100, (n0(m.xp) / Math.max(1, n0(m.xpNeeded))) * 100));
+  const nat = resolvePortalNature(m);
+  const natMul = (k) => (!nat.fromServer ? (nat.up === k ? 1.1 : (nat.down === k ? 0.9 : 1)) : 1);
   const st = m.stats;
   let statHeading = 'Chỉ số';
   let statMeta = '';
@@ -1161,12 +1265,12 @@ function renderDetail() {
     const canScaleOwn = Boolean(!m.megaViaEvo && st && Array.isArray(previewCat.mul));
     const vals = STAT_ROWS.map(([k], i) => {
       if (canScaleOwn) {
-        const baseV = n0(st[k]);
+        const baseV = Math.max(1, Math.round(n0(st[k]) * natMul(k)));
         const newV = Math.round(baseV * (Number(previewCat.mul[i]) || 1));
         return { k, label: STAT_ROWS[i][1], baseV, newV, delta: newV - baseV };
       }
-      const baseV = n0(previewCat.s50b?.[i]);
-      const newV = n0(previewCat.s50m?.[i]);
+      const baseV = Math.max(1, Math.round(n0(previewCat.s50b?.[i]) * (nat.up === k ? 1.1 : (nat.down === k ? 0.9 : 1))));
+      const newV = Math.max(1, Math.round(n0(previewCat.s50m?.[i]) * (nat.up === k ? 1.1 : (nat.down === k ? 0.9 : 1))));
       return { k, label: STAT_ROWS[i][1], baseV, newV, delta: newV - baseV };
     });
     statHeading = canScaleOwn ? 'Chỉ số sau tiến hóa' : 'Chỉ số Lv.50 sau tiến hóa';
@@ -1179,23 +1283,39 @@ function renderDetail() {
     stats = vals.map((x, i) => {
       const w = Math.min(100, (scaled[i] / maxStat) * 100);
       const isTop = scaled[i] >= maxStat * 0.999;
+      const natTag = nat.up === x.k
+        ? '<span class="srow-nat-up" title="Tính cách tăng +10%">▲+10%</span>'
+        : (nat.down === x.k ? '<span class="srow-nat-dn" title="Tính cách giảm -10%">▼-10%</span>' : '');
       const dTag = x.delta !== 0
         ? `<span class="stat-delta ${x.delta > 0 ? 'is-up' : 'is-dn'}">${x.delta > 0 ? '+' : ''}${x.delta}</span>`
         : '';
-      return `<div class="srow${isTop ? ' is-top' : ''}" title="${esc(x.label)}: ${x.baseV} → ${x.newV}"><div class="srow-top"><span>${STAT_SHORT[x.k] || x.label}</span><span class="srow-vals">${dTag}<b>${x.newV}</b></span></div><div class="sbar"><i style="width:${w.toFixed(1)}%"></i></div></div>`;
+      return `<div class="srow${isTop ? ' is-top' : ''}" title="${esc(x.label)}: ${x.baseV} → ${x.newV}"><div class="srow-top"><span>${STAT_SHORT[x.k] || x.label}${natTag}</span><span class="srow-vals">${dTag}<b>${x.newV}</b></span></div><div class="sbar"><i style="width:${w.toFixed(1)}%"></i></div></div>`;
     }).join('');
   } else if (st) {
-    const scaled = STAT_ROWS.map(([k]) => (k === 'hp' ? n0(st[k]) / 4 : n0(st[k])));
+    const effVal = (k) => Math.max(1, Math.round(n0(st[k]) * natMul(k)));
+    const scaled = STAT_ROWS.map(([k]) => (k === 'hp' ? effVal(k) / 4 : effVal(k)));
     const maxStat = Math.max(...scaled, 1);
-    const statSum = statTotal(m);
+    const statSum = STAT_ROWS.reduce((acc, [k]) => acc + effVal(k), 0);
     statMeta = statSum ? `Tổng ${fmtNum(statSum)}` : '';
     stats = STAT_ROWS.map(([k, label], i) => {
+      const rawV = effVal(k);
       const val = scaled[i];
       const w = Math.min(100, (val / maxStat) * 100);
       const isTop = val >= maxStat * 0.999;
-      return `<div class="srow${isTop ? ' is-top' : ''}" title="${esc(label)}: ${n0(st[k])}"><div class="srow-top"><span>${STAT_SHORT[k] || label}</span><b>${n0(st[k])}</b></div><div class="sbar"><i style="width:${w.toFixed(1)}%"></i></div></div>`;
+      const natTag = nat.up === k
+        ? '<span class="srow-nat-up" title="Tính cách tăng +10%">▲+10%</span>'
+        : (nat.down === k ? '<span class="srow-nat-dn" title="Tính cách giảm -10%">▼-10%</span>' : '');
+      return `<div class="srow${isTop ? ' is-top' : ''}" title="${esc(label)}: ${rawV}"><div class="srow-top"><span>${STAT_SHORT[k] || label}${natTag}</span><b>${rawV}</b></div><div class="sbar"><i style="width:${w.toFixed(1)}%"></i></div></div>`;
     }).join('');
   }
+
+  const natShortFx = nat.up && nat.down
+    ? ` (+${STAT_SHORT[nat.up]} / -${STAT_SHORT[nat.down]})`
+    : ' (Cân bằng)';
+  const natTitle = nat.up && nat.down
+    ? `${nat.nameVi} (${nat.nameEn}): +10% ${STAT_SHORT[nat.up]}, -10% ${STAT_SHORT[nat.down]} — Bấm để đổi tính cách (10 xu)`
+    : `${nat.nameVi} (${nat.nameEn}): Trung tính — Bấm để đổi tính cách (10 xu)`;
+  const naturePillHtml = `<button type="button" class="d-nat-pill" data-nat-reroll title="${esc(natTitle)}"><span>Tính cách:</span> <b>${esc(nat.nameVi)}</b><small>${esc(natShortFx)}</small><span class="d-nat-swap" aria-hidden="true">⇄</span></button>`;
 
   const moveLi = (mv, extra = '', suffix = '', opts = {}) => {
     const info = resolveMoveInfo(mv, opts);
@@ -1294,58 +1414,38 @@ function renderDetail() {
     const f = megaForms[0];
     const key = String(f.formKey || '').toLowerCase();
     const isViewing = openMegaPreviewKey === key;
-    const fDex = Number(key.split(':')[0]) || m.dexId;
-    const mAb = resolveMonAbility(fDex, f.formKey, f.ability);
-    const isPrimal = key.endsWith(':primal');
-    const hint = m.megaViaEvo
-      ? `Tiến hóa lên ${m.megaViaEvo}, tặng quà live để kích hoạt.`
-      : (isPrimal ? 'Tặng quà trên live để Hồi quy Nguyên Thủy.' : 'Tặng quà trên live để kích hoạt.');
     megaHtml = `<div class="mega-sec">
-      <h3>${esc(secTitle)}</h3>
       <div class="mega-single${isViewing ? ' is-viewing' : ''}">
         <img class="mega-opt-img" alt="" ${megaArtAttr(f)}>
         <div class="mega-single-info">
-          <div class="mega-single-top">
-            <b>${esc(f.name)}</b>
-            ${mAb ? `<span class="mega-opt-ab" title="${esc(mAb.nameVi)}: ${esc(mAb.desc)}">${esc(mAb.icon)} ${esc(mAb.nameVi)}</span>` : ''}
-          </div>
-          <small>${esc(hint)}</small>
+          <span class="mega-sec-label">${esc(secTitle)}</span>
+          <b>${esc(f.name)}</b>
         </div>
-        <button type="button" class="mega-preview-btn${isViewing ? ' on' : ''}" data-mega-preview="${isViewing ? '' : esc(key)}">${isViewing ? '← Dạng gốc' : 'Xem chỉ số ›'}</button>
+        <button type="button" class="mega-preview-btn${isViewing ? ' on' : ''}" data-mega-preview="${isViewing ? '' : esc(key)}">${isViewing ? '← Gốc' : 'Xem ›'}</button>
       </div>
     </div>`;
   } else {
     const isRandomSel = !prefKey || prefKey === 'random' || prefKey.endsWith(':random');
-    const hint = m.megaViaEvo
-      ? `Có ${megaForms.length} dạng (khi tiến hóa lên ${m.megaViaEvo}) · chọn 1 dạng hoặc để Ngẫu nhiên:`
-      : `Có ${megaForms.length} dạng · chọn 1 dạng cố định hoặc để Ngẫu nhiên khi tặng quà:`;
     megaHtml = `<div class="mega-sec">
-      <h3>${esc(secTitle)} <span class="mega-badge-multi">${megaForms.length} dạng</span></h3>
-      <p class="mega-hint">${esc(hint)}</p>
+      <div class="mega-sec-head">
+        <h3>${esc(secTitle)} <span class="mega-badge-multi">${megaForms.length} dạng</span></h3>
+        <button type="button" class="mega-rand-chip${isRandomSel ? ' on' : ''}" data-mega-key="0:random"${megaBusy ? ' disabled' : ''}>${isRandomSel ? '✓ Ngẫu nhiên' : 'Ngẫu nhiên'}</button>
+      </div>
       <div class="mega-grid">${megaForms.map((f) => {
         const key = String(f.formKey || '').toLowerCase();
         const isSel = !isRandomSel && prefKey === key;
         const isViewing = openMegaPreviewKey === key;
-        const fDex = Number(key.split(':')[0]) || m.dexId;
-        const mAb = resolveMonAbility(fDex, f.formKey, f.ability);
-        return `<div class="mega-opt${isSel ? ' on' : ''}${isViewing ? ' is-viewing' : ''}" title="${mAb ? esc(`${mAb.nameVi}: ${mAb.desc}`) : ''}">
+        return `<div class="mega-opt${isSel ? ' on' : ''}${isViewing ? ' is-viewing' : ''}">
           <img class="mega-opt-img" alt="" ${megaArtAttr(f)}>
-          <span class="mega-opt-name">${esc(f.name)}</span>
-          ${mAb ? `<span class="mega-opt-ab">${esc(mAb.icon)} ${esc(mAb.nameVi)}</span>` : ''}
-          <div class="mega-opt-actions">
-            <button type="button" class="mega-act-btn${isViewing ? ' on' : ''}" data-mega-preview="${isViewing ? '' : esc(key)}">${isViewing ? '← Gốc' : 'Xem'}</button>
-            <button type="button" class="mega-act-btn is-pick${isSel ? ' on' : ''}" data-mega-key="${esc(key)}"${megaBusy ? ' disabled' : ''}>${isSel ? '✓ Đã chọn' : 'Chọn live'}</button>
+          <div class="mega-opt-main">
+            <span class="mega-opt-name">${esc(f.name)}</span>
+            <div class="mega-opt-actions">
+              <button type="button" class="mega-act-btn${isViewing ? ' on' : ''}" data-mega-preview="${isViewing ? '' : esc(key)}">${isViewing ? '← Gốc' : 'Xem'}</button>
+              <button type="button" class="mega-act-btn is-pick${isSel ? ' on' : ''}" data-mega-key="${esc(key)}"${megaBusy ? ' disabled' : ''}>${isSel ? '✓ Đang chọn' : 'Chọn live'}</button>
+            </div>
           </div>
         </div>`;
       }).join('')}</div>
-      <button type="button" class="mega-random-opt${isRandomSel ? ' on' : ''}" data-mega-key="0:random"${megaBusy ? ' disabled' : ''}>
-        <span class="mega-rand-ico" aria-hidden="true">🎲</span>
-        <span class="mega-rand-info">
-          <b>Ngẫu nhiên</b>
-          <small>Tự chọn 1 trong ${megaForms.length} dạng khi tặng quà live</small>
-        </span>
-        <span class="mega-rand-state">${isRandomSel ? '✓ Đang chọn' : 'Chọn'}</span>
-      </button>
       <div id="megaPrefMsg" class="mega-msg"></div>
     </div>`;
   }
@@ -1375,7 +1475,10 @@ function renderDetail() {
         <div class="d-head-main">
           <h2>${esc(isPreview ? previewForm.name : m.name)}${groupTag}${m.isShiny ? '<span class="shiny-tag inline">✦ Shiny</span>' : ''}${rebornPill}</h2>
           <div class="mon-sub">#${m.dexId} · Lv.${m.level}${active ? ' · <span class="stars">Đang ra sân</span>' : ''}${isPreview ? ` · <span class="muted">Từ ${esc(m.name)}</span>` : ''}</div>
-          <div class="types">${types}</div>
+          <div class="d-head-row-types">
+            <div class="types">${types}</div>
+            ${naturePillHtml}
+          </div>
           <div class="d-xp-inline">
             <div class="d-xp"><span>EXP ${Math.round(xpPct)}%</span><span>${fmtNum(m.xp)} / ${fmtNum(m.xpNeeded)}</span></div>
             <div class="sbar"><i style="width:${xpPct.toFixed(1)}%"></i></div>
@@ -1388,7 +1491,27 @@ function renderDetail() {
         <div class="slist">${stats}</div>
       </div>
       ${megaHtml}
-      ${moves.length ? `<div class="d-moves-sec"><h3>4 chiêu <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:400">· bấm xem hiệu ứng</span></h3><ul class="mlist">${moves.join('')}</ul><div class="mdesc" hidden></div></div>` : ''}${fifth}
+      ${moves.length ? `<div class="d-moves-sec">
+        <div class="detail-sec-head">
+          <h3>4 chiêu <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:400">· bấm xem hiệu ứng</span></h3>
+          <button type="button" class="ghost btn-sm" data-toggle-movelib>Đổi chiêu (Thẻ · 10 xu)</button>
+        </div>
+        <ul class="mlist">${moves.join('')}</ul>
+        <div class="mdesc" hidden></div>
+        <div id="moveLibPanel" class="move-lib-panel" hidden>
+          <div class="move-lib-head">
+            <b>Thư viện chiêu thức của ${esc(m.name)}</b>
+            <small class="muted">Chỉ chứa chiêu riêng của loài (trừ Bí kíp) · Đổi 1 chiêu cần 1 Thẻ Đổi Chiêu (10 xu)</small>
+          </div>
+          <div class="move-lib-grid">
+            ${getMoveLibraryForMon(m).map((mvId) => {
+              const info = resolveMoveInfo({ id: mvId, name: titleMove(mvId) });
+              return `<button type="button" class="move-lib-chip" data-pick-lib-move="${esc(mvId)}">${info.type ? typeIcon(info.type) : ''}<span>${esc(info.name)}</span>${info.power ? `<em>${info.power}</em>` : ''}</button>`;
+            }).join('')}
+          </div>
+          <p id="moveLibMsg" class="msg"></p>
+        </div>
+      </div>` : ''}${fifth}
     </div>`;
   showMoveDesc(openMove);
 }
@@ -1641,6 +1764,40 @@ $('monDialog').addEventListener('click', (e) => {
   if (megaBtn && openUid) return submitMegaPref(openUid, megaBtn.dataset.megaKey);
   const bkPickBtn = e.target.closest('[data-bikip-pick]');
   if (bkPickBtn && openUid) return submitBikipPref(openUid, bkPickBtn.dataset.bikipPick);
+  if (e.target.closest('[data-nat-reroll]')) {
+    closeDetail();
+    switchProfileTab('shop');
+    const msgEl = $('shopMsg');
+    if (msgEl) setMsg(msgEl, 'Dùng "Đá Đổi Tính Cách Ngẫu Nhiên (10 xu)" để thay đổi tính cách Pokémon.', true);
+    return;
+  }
+  if (e.target.closest('[data-toggle-movelib]')) {
+    const panel = $('moveLibPanel');
+    if (panel) panel.hidden = !panel.hidden;
+    return;
+  }
+  const libBtn = e.target.closest('[data-pick-lib-move]');
+  if (libBtn) {
+    const mvId = libBtn.dataset.pickLibMove;
+    const msgEl = $('moveLibMsg');
+    const moveCards = isLocalAdminTest()
+      ? Number(localStorage.getItem(LOCAL_ADMIN_CARDS_KEY) || 0)
+      : n0(lastProfile?.items?.moveRelearnCards ?? lastProfile?.moveCards ?? 0);
+    const mvName = resolveMoveInfo({ id: mvId, name: titleMove(mvId) }).name;
+    if (msgEl) {
+      if (moveCards <= 0) {
+        setMsg(msgEl, `Để đổi sang "${mvName}", bạn cần có Thẻ Đổi Chiêu Thức (10 xu/chiêu) trong Cửa hàng.`);
+      } else {
+        if (isLocalAdminTest()) {
+          localStorage.setItem(LOCAL_ADMIN_CARDS_KEY, String(moveCards - 1));
+          setMsg(msgEl, `[ADMIN TEST] Đã dùng 1 Thẻ Đổi Chiêu để đổi sang "${mvName}" (còn ${moveCards - 1} Thẻ).`, true);
+        } else {
+          setMsg(msgEl, `Đã chọn chiêu "${mvName}" (còn ${moveCards} Thẻ). Tính năng ghi đổi chiêu vào đội hình live sẽ kích hoạt khi bật backend Cửa hàng.`, true);
+        }
+      }
+    }
+    return;
+  }
   const mv = e.target.closest('.mv[data-mv]');
   if (mv) showMoveDesc(mv.dataset.mv === openMove ? null : mv.dataset.mv);
 });
@@ -1655,23 +1812,43 @@ let guestReturnView = 'viewAuth';
 
 function switchProfileTab(name) {
   mountCodexPanel(false);
+  const target = name || 'home';
   document.querySelectorAll('.ptab').forEach((x) => {
-    const on = x.dataset.ptab === name;
+    const on = x.dataset.ptab === target;
     x.classList.toggle('on', on);
     x.setAttribute('aria-selected', on ? 'true' : 'false');
   });
-  $('tabMe').hidden = name !== 'me';
-  $('tabBoard').hidden = name !== 'board';
-  if ($('tabCodex')) $('tabCodex').hidden = name !== 'codex';
-  if (name === 'board') renderBoard(lastBoard);
-  if (name === 'codex') renderCodex();
+  const tabMap = {
+    home: 'tabHome',
+    me: 'tabMe',
+    team: 'tabTeam',
+    bikip: 'tabBikip',
+    shop: 'tabShop',
+    board: 'tabBoard',
+    topup: 'tabTopup',
+    codex: 'tabCodex',
+  };
+  Object.entries(tabMap).forEach(([key, id]) => {
+    if ($(id)) $(id).hidden = key !== target;
+  });
+  const navRow = document.querySelector('.hub-nav-row');
+  if (navRow) navRow.hidden = target === 'home';
+  document.body.classList.toggle('is-hub-home', target === 'home');
+  if (target === 'board') renderBoard(lastBoard);
+  if (target === 'codex') renderCodex();
+  if (target === 'shop') renderShop();
+  if (target === 'topup') renderTopup();
+  window.scrollTo({ top: 0, behavior: 'auto' });
 }
 
 document.querySelectorAll('.ptab').forEach((t) => t.addEventListener('click', () => switchProfileTab(t.dataset.ptab)));
+document.querySelectorAll('[data-go-tab]').forEach((b) => b.addEventListener('click', () => switchProfileTab(b.dataset.goTab)));
 document.querySelectorAll('[data-me-tab]').forEach((t) => t.addEventListener('click', () => switchMeTab(t.dataset.meTab)));
+$('coinBadge')?.addEventListener('click', () => switchProfileTab('topup'));
 $('btnGoBoard')?.addEventListener('click', () => switchProfileTab('board'));
 
 $('btnTopCodex')?.addEventListener('click', () => {
+  if (isMaintenanceActive()) return;
   if (!$('viewProfile').hidden) {
     switchProfileTab('codex');
     $('tabCodex')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -1720,6 +1897,7 @@ function boardRow(r, me) {
 function renderBoard(b) {
   b = applyWeeklyRewardOverrides(b, BIKIP);
   lastBoard = b;
+  renderHubTopMini(b);
   if ($('tabBoard').hidden && b) return;
   const stale = b && b.resetAt && Date.now() >= b.resetAt;
   if (!b) {
@@ -2517,6 +2695,763 @@ $('codexDialog')?.addEventListener('click', (e) => {
   if (abBtn) openCodexAbility(abBtn.dataset.cxOpenAbility);
 });
 $('codexDialog')?.addEventListener('close', () => { openCxAbilityId = null; });
+
+// ---- Trang chủ Hub, Số dư xu, Cửa hàng & Nạp xu VietQR (TPBank)
+const TOPUP_BANK = {
+  bankId: 'TPB',
+  bankName: 'TPBank',
+  accountNo: '13324092000',
+  accountName: 'PHAM VAN TRUONG',
+};
+const TOPUP_PACKAGES = [
+  { id: 'pack_50', name: 'Gói Khởi Đầu', coins: 50, bonus: 0, priceVnd: 20000, badge: 'Phổ biến' },
+  { id: 'pack_150', name: 'Gói Tiết Kiệm', coins: 125, bonus: 25, priceVnd: 50000, badge: '+25 xu' },
+  { id: 'pack_350', name: 'Gói Đại Gia', coins: 250, bonus: 100, priceVnd: 100000, badge: '+100 xu' },
+];
+const MARKET_FEE_COINS = 20;
+const MARKET_MIN_PRICE = 21;
+const SHOP_ITEMS = [
+  { id: 'exp_candy_5', name: 'Kẹo EXP Lớn (+5.000 EXP)', cost: 45, tag: 'Nâng cấp', desc: 'Cộng ngay +5.000 EXP cho 1 Pokémon trong đội hình.' },
+  { id: 'mega_stone_3h', name: 'Đá Mega (Thuê 3h onl live)', cost: 50, tag: 'Mega', desc: 'Tính theo giờ online live TikTok thực tế (3h/gói). Không thể mua thêm khi chưa hết thời gian.' },
+  { id: 'nature_stone', name: 'Đá Đổi Tính Cách Ngẫu Nhiên', cost: 10, tag: 'Tính cách', desc: 'Đổi ngẫu nhiên 1 trong 25 tính cách chuẩn Pokémon (+10% / -10% chỉ số).' },
+  { id: 'bikip_chest', name: 'Rương Mảnh Bí Kíp Ngẫu Nhiên', cost: 30, tag: 'Bí kíp', actionLabel: 'Mở rương', chestModal: true, desc: 'Mở ra ngẫu nhiên 3 mảnh bí kíp bất kỳ với hiệu ứng mở hòm.' },
+  { id: 'move_relearn', name: 'Thẻ Đổi Chiêu Thức', cost: 10, tag: 'Chiến thuật', desc: 'Đổi 1 chiêu trong thư viện chiêu thức riêng của Pokémon (trừ Bí kíp · 10 xu/chiêu).' },
+  { id: 'expand_box', name: 'Mở rộng +1 Box (Vĩnh viễn)', cost: 150, tag: 'Tiện ích', desc: 'Tăng thêm 1 Box chứa Pokémon sưu tầm trên web & live.' },
+  { id: 'pkm_trade_market', name: 'Sàn trao đổi Pokémon', cost: MARKET_FEE_COINS, priceLabel: 'Phí sàn 20 xu', tag: 'Trao đổi', actionLabel: 'Vào sàn', marketType: 'pokemon', desc: 'Đăng bán Pokémon từ Box lên sàn và tự đặt giá (giá bán bắt buộc > 20 xu, phí sàn 20 xu).' },
+  { id: 'bikip_trade_market', name: 'Sàn trao đổi Mảnh Bí Kíp', cost: MARKET_FEE_COINS, priceLabel: 'Phí sàn 20 xu', tag: 'Trao đổi', actionLabel: 'Vào sàn', marketType: 'bikip', desc: 'Đăng bán mảnh bí kíp đang có lên sàn và tự đặt giá (giá bán bắt buộc > 20 xu, phí sàn 20 xu).' },
+];
+
+let currentCoins = 0;
+let activeInvoice = null;
+let invTimerHandle = null;
+
+function fmtVnd(n) {
+  return `${n0(n).toLocaleString('vi-VN')}đ`;
+}
+
+function getTopupStorageKey() {
+  return `pkm_topup_orders_${myId || 'guest'}`;
+}
+
+function loadTopupOrders() {
+  try {
+    const raw = localStorage.getItem(getTopupStorageKey());
+    const arr = raw ? JSON.parse(raw) : [];
+    return Array.isArray(arr) ? arr : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveTopupOrders(list) {
+  try {
+    localStorage.setItem(getTopupStorageKey(), JSON.stringify(list.slice(0, 12)));
+  } catch { /* ignore storage quota */ }
+}
+
+const LOCAL_ADMIN_COINS_KEY = 'pkm_local_admin_coins_tdaynha';
+const LOCAL_ADMIN_CARDS_KEY = 'pkm_local_admin_cards_tdaynha';
+
+function isLocalAdminTest() {
+  const host = String(window.location?.hostname || '').toLowerCase();
+  return (host === 'localhost' || host === '127.0.0.1') && myId === 'tdaynha';
+}
+
+function spendLocalAdminCoins(amount) {
+  if (!isLocalAdminTest() || currentCoins < amount) return false;
+  currentCoins -= amount;
+  try { localStorage.setItem(LOCAL_ADMIN_COINS_KEY, String(currentCoins)); } catch { /* ignore */ }
+  if ($('topCoinCount')) $('topCoinCount').textContent = fmtNum(currentCoins);
+  if ($('hubCoins')) $('hubCoins').textContent = fmtNum(currentCoins);
+  return true;
+}
+
+function syncCoinDisplay(d) {
+  if (isLocalAdminTest()) {
+    try {
+      const saved = localStorage.getItem(LOCAL_ADMIN_COINS_KEY);
+      if (saved === null) {
+        currentCoins = 4000;
+        localStorage.setItem(LOCAL_ADMIN_COINS_KEY, '4000');
+      } else {
+        currentCoins = Math.max(0, Number(saved) || 0);
+      }
+    } catch {
+      currentCoins = 4000;
+    }
+  } else {
+    // Đọc số xu từ dữ liệu Supabase nếu backend đã có trường coins/xu; nếu chưa có hiển thị 0 (không cho frontend tự cộng xu thật)
+    currentCoins = n0(d?.coins ?? d?.xu ?? d?.wallet?.coins ?? 0);
+  }
+  if ($('topCoinCount')) $('topCoinCount').textContent = fmtNum(currentCoins);
+  if ($('hubCoins')) $('hubCoins').textContent = fmtNum(currentCoins);
+}
+
+function renderHubTopMini(b) {
+  const host = $('hubTopMini');
+  if (!host) return;
+  const stale = b && b.resetAt && Date.now() >= b.resetAt;
+  const top = stale ? [] : (b?.top || []).slice(0, 3);
+  if ($('hubBadgeBoard')) {
+    $('hubBadgeBoard').textContent = top.length ? `${fmtNum(n0(b?.players) || b.top.length)} người` : 'Top tuần';
+  }
+  if (!top.length) {
+    host.innerHTML = '<span class="muted">Chưa có BXH tuần</span>';
+    return;
+  }
+  host.innerHTML = top.map((r, i) => `
+    <span class="hub-top-chip p${i + 1}"><b>#${i + 1}</b> ${esc(r.name || r.tiktokId || 'Ẩn danh')} <i>${fmtNum(r.points)}</i></span>`).join('');
+}
+
+function getMegaRentalRemainingSec(d) {
+  if (!d) return 0;
+  const sec = Number(d.megaRental?.remainingSec ?? d.megaRentalSeconds ?? 0);
+  if (sec > 0) return Math.floor(sec);
+  const ms = Number(d.megaRental?.remainingMs ?? d.megaRentalRemainingMs ?? 0);
+  return ms > 0 ? Math.floor(ms / 1000) : 0;
+}
+
+function fmtHoursLeft(sec) {
+  const s = Math.max(0, Math.floor(sec));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  return h > 0 ? `${h}g ${m}p` : `${m}p`;
+}
+
+function renderShop() {
+  const grid = $('shopGrid');
+  if (!grid) return;
+  const megaRemSec = getMegaRentalRemainingSec(lastProfile);
+  grid.innerHTML = SHOP_ITEMS.map((it) => {
+    const isMegaLocked = it.id === 'mega_stone_3h' && megaRemSec > 0;
+    const priceText = it.priceLabel || `${fmtNum(it.cost)} xu`;
+    const btnText = isMegaLocked ? `Còn ${fmtHoursLeft(megaRemSec)}` : (it.actionLabel || 'Đổi ngay');
+    return `
+    <div class="shop-card">
+      <div>
+        <span class="shop-tag">${esc(it.tag)}</span>
+        <div class="shop-name">${esc(it.name)}</div>
+        <p class="shop-desc">${esc(it.desc)}</p>
+      </div>
+      <div class="shop-foot">
+        <strong class="shop-price tnum"><svg class="coin-svg-sm" viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><circle cx="10" cy="10" r="7.5" fill="#f59e0b" stroke="#b45309" stroke-width="1.5"/><circle cx="10" cy="10" r="4.5" fill="none" stroke="#fef3c7" stroke-width="1.2"/></svg> ${esc(priceText)}</strong>
+        <button type="button" class="ghost btn-sm" data-shop-buy="${esc(it.id)}"${isMegaLocked ? ' disabled title="Chỉ được mua gói mới khi hết 3h thuê hiện tại"' : ''}>${esc(btnText)}</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function buildVietQrUrl(amountVnd, content) {
+  return `https://img.vietqr.io/image/${TOPUP_BANK.bankId}-${TOPUP_BANK.accountNo}-compact2.png?amount=${encodeURIComponent(amountVnd)}&addInfo=${encodeURIComponent(content)}&accountName=${encodeURIComponent(TOPUP_BANK.accountName)}`;
+}
+
+function makeOrderCode() {
+  const suffix = String(Math.floor(100000 + Math.random() * 900000));
+  return `NAPXU${suffix}`;
+}
+
+function updateInvoiceTimer() {
+  const el = $('invTimer');
+  if (!el || !activeInvoice) return;
+  const left = activeInvoice.expiresAt - Date.now();
+  if (left <= 0) {
+    el.textContent = 'Đã hết hạn';
+    clearInterval(invTimerHandle);
+    invTimerHandle = null;
+    return;
+  }
+  const m = Math.floor(left / 60000);
+  const s = Math.floor((left % 60000) / 1000);
+  el.textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+function showInvoice(order) {
+  activeInvoice = order;
+  const wrap = $('topupInvoiceWrap');
+  if (!wrap) return;
+  wrap.hidden = false;
+  $('invCodeTitle').textContent = `#${order.orderCode}`;
+  $('invQrImg').src = buildVietQrUrl(order.priceVnd, order.orderCode);
+  $('invPkgName').textContent = `${order.packageName} (${order.totalCoins} xu)`;
+  $('invAmount').textContent = fmtVnd(order.priceVnd);
+  $('invContent').textContent = order.orderCode;
+  if ($('invCopyMsg')) $('invCopyMsg').textContent = '';
+  clearInterval(invTimerHandle);
+  updateInvoiceTimer();
+  invTimerHandle = setInterval(updateInvoiceTimer, 1000);
+  wrap.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function createTopupInvoice(packageId) {
+  const pkg = TOPUP_PACKAGES.find((p) => p.id === packageId);
+  if (!pkg) return;
+  const order = {
+    orderCode: makeOrderCode(),
+    packageId: pkg.id,
+    packageName: pkg.name,
+    totalCoins: pkg.coins + pkg.bonus,
+    priceVnd: pkg.priceVnd,
+    createdAt: Date.now(),
+    expiresAt: Date.now() + 15 * 60 * 1000,
+    status: 'PENDING',
+  };
+  const history = [order, ...loadTopupOrders()];
+  saveTopupOrders(history);
+  renderTopup();
+  showInvoice(order);
+}
+
+function renderTopup() {
+  const pkgHost = $('topupPackages');
+  if (pkgHost) {
+    pkgHost.innerHTML = TOPUP_PACKAGES.map((p) => {
+      const total = p.coins + p.bonus;
+      return `
+        <div class="topup-card${p.id === 'pack_50' ? ' is-hot' : ''}">
+          <span class="topup-badge">${esc(p.badge)}</span>
+          <div class="topup-name">${esc(p.name)}</div>
+          <div class="topup-coins">${total} xu</div>
+          <div class="topup-bonus">${p.bonus > 0 ? `(${p.coins} xu + tặng ${p.bonus} xu)` : 'Gói tiêu chuẩn'}</div>
+          <div class="topup-price">${fmtVnd(p.priceVnd)}</div>
+          <button type="button" class="primary btn-block" data-topup-pkg="${esc(p.id)}">Tạo hóa đơn QR</button>
+        </div>`;
+    }).join('');
+  }
+  const histHost = $('topupHistory');
+  if (histHost) {
+    const orders = loadTopupOrders();
+    histHost.innerHTML = orders.length
+      ? orders.map((o) => `
+          <div class="topup-hist-row">
+            <div>
+              <code>${esc(o.orderCode)}</code>
+              <span class="muted"> · ${o.totalCoins} xu · ${fmtVnd(o.priceVnd)}</span>
+            </div>
+            <button type="button" class="ghost btn-sm" data-open-inv="${esc(o.orderCode)}">Mở QR</button>
+          </div>`).join('')
+      : '<p class="muted" style="margin:0;">Chưa có đơn nạp nào.</p>';
+  }
+}
+
+document.addEventListener('click', (e) => {
+  const quick = e.target.closest('[data-quick-topup]');
+  if (quick) {
+    switchProfileTab('topup');
+    createTopupInvoice(quick.dataset.quickTopup);
+    return;
+  }
+  const pkgBtn = e.target.closest('[data-topup-pkg]');
+  if (pkgBtn) {
+    createTopupInvoice(pkgBtn.dataset.topupPkg);
+    return;
+  }
+  const invBtn = e.target.closest('[data-open-inv]');
+  if (invBtn) {
+    const found = loadTopupOrders().find((o) => o.orderCode === invBtn.dataset.openInv);
+    if (found) showInvoice(found);
+    return;
+  }
+  const copyBtn = e.target.closest('[data-copy-text], [data-copy-target]');
+  if (copyBtn && activeInvoice) {
+    const val = copyBtn.dataset.copyText
+      || (copyBtn.dataset.copyTarget === 'amount' ? String(activeInvoice.priceVnd) : activeInvoice.orderCode);
+    navigator.clipboard?.writeText(val).then(() => {
+      if ($('invCopyMsg')) $('invCopyMsg').textContent = `Đã sao chép: ${val}`;
+    }).catch(() => {});
+    return;
+  }
+  const shopBtn = e.target.closest('[data-shop-buy]');
+  if (shopBtn) {
+    const item = SHOP_ITEMS.find((x) => x.id === shopBtn.dataset.shopBuy);
+    const msgEl = $('shopMsg');
+    if (!item || !msgEl) return;
+    if (item.marketType) {
+      openMarketDialog(item.marketType);
+      return;
+    }
+    if (item.chestModal) {
+      openChestDialog();
+      return;
+    }
+    if (item.id === 'mega_stone_3h') {
+      const rem = getMegaRentalRemainingSec(lastProfile);
+      if (rem > 0) {
+        setMsg(msgEl, `Đá Mega hiện vẫn còn ${fmtHoursLeft(rem)} online live TikTok — không thể mua thêm cho đến khi hết giờ!`);
+        return;
+      }
+    }
+    if (currentCoins < item.cost) {
+      setMsg(msgEl, `Bạn cần ${item.cost} xu để đổi "${item.name}" (hiện có ${currentCoins} xu). Hãy vào mục Nạp để nạp thêm nhé!`);
+    } else if (isLocalAdminTest()) {
+      spendLocalAdminCoins(item.cost);
+      if (item.id === 'move_relearn') {
+        const curCards = Number(localStorage.getItem(LOCAL_ADMIN_CARDS_KEY) || 0);
+        localStorage.setItem(LOCAL_ADMIN_CARDS_KEY, String(curCards + 1));
+      }
+      setMsg(msgEl, `[ADMIN TEST] Đã đổi "${item.name}" (-${fmtNum(item.cost)} xu). Số dư còn: ${fmtNum(currentCoins)} xu.`, true);
+    } else {
+      setMsg(msgEl, `Giao dịch "${item.name}" sẽ được xác thực qua backend khi bật tính năng Cửa hàng trực tuyến.`, true);
+    }
+  }
+});
+
+// ---- Sàn trao đổi Pokémon & Sàn trao đổi Mảnh Bí Kíp (Chợ dạng lưới gian hàng · Phí sàn 20 xu, giá > 20 xu)
+const MARKET_STORAGE_KEY = 'pkm_market_listings_v1';
+let marketState = { type: 'pokemon', tab: 'board', query: '', sort: 'newest', filter: 'all', selectedKey: '', error: '', okMsg: '' };
+
+const SAMPLE_PKM_MARKET = [
+  { id: 'SMP_P1', type: 'pokemon', dexId: 448, name: 'Lucario', sub: 'Lv.58 · Cứng Cỏi · Tổng 525', isShiny: false, price: 85, seller: 'minh_pkm', createdAt: 6000 },
+  { id: 'SMP_P2', type: 'pokemon', dexId: 658, name: 'Greninja', sub: 'Lv.64 · Nhút Nhát · Tổng 530', isShiny: true, price: 180, seller: 'tuan_vip99', createdAt: 5000 },
+  { id: 'SMP_P3', type: 'pokemon', dexId: 445, name: 'Garchomp', sub: 'Lv.72 · Vui Vẻ · Tổng 600', isShiny: false, price: 135, seller: 'dragon_master', createdAt: 4000 },
+  { id: 'SMP_P4', type: 'pokemon', dexId: 282, name: 'Gardevoir', sub: 'Lv.52 · Khiêm Tốn · Tổng 518', isShiny: true, price: 150, seller: 'linh_cute', createdAt: 3000 },
+  { id: 'SMP_P5', type: 'pokemon', dexId: 94, name: 'Gengar', sub: 'Lv.46 · Hấp Tấp · Tổng 500', isShiny: false, price: 55, seller: 'ghost_pro', createdAt: 2000 },
+  { id: 'SMP_P6', type: 'pokemon', dexId: 6, name: 'Charizard', sub: 'Lv.40 · Cứng Cỏi · Tổng 534', isShiny: false, price: 45, seller: 'hoa_live', createdAt: 1000 },
+];
+
+const SAMPLE_BIKIP_MARKET = [
+  { id: 'SMP_B1', type: 'bikip', move: 'aura-sphere', name: 'Mảnh Aura Sphere', sub: 'Mảnh Bí Kíp · Hệ Giác Đấu', legendary: false, price: 35, seller: 'minh_pkm', createdAt: 6000 },
+  { id: 'SMP_B2', type: 'bikip', move: 'aeroblast', name: 'Mảnh Aeroblast', sub: 'Huyền thoại · Hệ Bay', legendary: true, price: 95, seller: 'sky_king', createdAt: 5000 },
+  { id: 'SMP_B3', type: 'bikip', move: 'blast-burn', name: 'Mảnh Blast Burn', sub: 'Mảnh Bí Kíp · Hệ Lửa', legendary: false, price: 40, seller: 'hoa_live', createdAt: 4000 },
+  { id: 'SMP_B4', type: 'bikip', move: 'astral-barrage', name: 'Mảnh Astral Barrage', sub: 'Huyền thoại · Hệ Ma', legendary: true, price: 140, seller: 'tuan_vip99', createdAt: 3000 },
+  { id: 'SMP_B5', type: 'bikip', move: 'behemoth-blade', name: 'Mảnh Behemoth Blade', sub: 'Huyền thoại · Hệ Thép', legendary: true, price: 160, seller: 'zacian_top1', createdAt: 2000 },
+  { id: 'SMP_B6', type: 'bikip', move: 'blue-flare', name: 'Mảnh Blue Flare', sub: 'Huyền thoại · Hệ Lửa', legendary: true, price: 110, seller: 'dragon_master', createdAt: 1000 },
+];
+
+function loadMarketListings() {
+  try {
+    const raw = localStorage.getItem(MARKET_STORAGE_KEY);
+    const arr = raw ? JSON.parse(raw) : [];
+    return Array.isArray(arr) ? arr : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveMarketListings(list) {
+  try {
+    localStorage.setItem(MARKET_STORAGE_KEY, JSON.stringify(list.slice(0, 40)));
+  } catch { /* ignore */ }
+}
+
+function stallImgAttr(item) {
+  if (item.type === 'bikip' && item.move) return `src="${bikipIcon(item.move)}"`;
+  if (item.dexId) return monArt({ dexId: item.dexId, formKey: item.formKey || null, isShiny: Boolean(item.isShiny) });
+  return `src="assets/mega-thumbs/026-raichu-mega_x.png"`;
+}
+
+function getAllMarketListings(type) {
+  const mine = loadMarketListings().filter((x) => x.type === type).map((x) => ({ ...x, isMine: true }));
+  const samples = (type === 'pokemon' ? SAMPLE_PKM_MARKET : SAMPLE_BIKIP_MARKET).map((x) => ({ ...x, isMine: false }));
+  return [...mine, ...samples];
+}
+
+function getMarketInventory(type) {
+  const d = lastProfile || null;
+  if (!d) return [];
+  if (type === 'pokemon') {
+    const listedKeys = new Set(loadMarketListings().filter((x) => x.type === 'pokemon').map((x) => x.itemKey));
+    return (d.box || []).filter((m) => !listedKeys.has(String(m.uid))).map((m) => {
+      const nat = resolvePortalNature(m);
+      return {
+        key: String(m.uid),
+        dexId: m.dexId,
+        formKey: m.formKey || null,
+        isShiny: Boolean(m.isShiny),
+        name: m.name || `#${m.dexId}`,
+        sub: `Lv.${n0(m.level)} · ${nat.nameVi} · Tổng ${statTotal(m)}`,
+        imgAttr: monArt(m),
+      };
+    });
+  }
+  return bikipItems(d.bikip)
+    .filter((b) => n0(b.shards) > 0)
+    .map((b) => {
+      const cat = BIKIP[b.move];
+      return {
+        key: String(b.move),
+        move: b.move,
+        legendary: Boolean(cat?.l),
+        name: `Mảnh ${cat?.n || b.name}`,
+        sub: `${cat?.l ? 'Huyền thoại · ' : ''}Đang có ${b.shards}/${b.required} mảnh`,
+        imgAttr: `src="${bikipIcon(b.move)}"`,
+      };
+    });
+}
+
+function renderMarketDialog() {
+  const host = $('marketDetail');
+  if (!host) return;
+  const isPkm = marketState.type === 'pokemon';
+  const title = isPkm ? 'Chợ Trao Đổi Pokémon' : 'Chợ Trao Đổi Mảnh Bí Kíp';
+  const items = getMarketInventory(marketState.type);
+  if (!items.some((x) => x.key === marketState.selectedKey)) {
+    marketState.selectedKey = items[0]?.key || '';
+  }
+  const selected = items.find((x) => x.key === marketState.selectedKey) || null;
+  const allListings = getAllMarketListings(marketState.type);
+  const q = normSearch(marketState.query);
+  let filtered = allListings.filter((l) => {
+    if (marketState.filter === 'special') return isPkm ? Boolean(l.isShiny) : Boolean(l.legendary);
+    if (marketState.filter === 'mine') return Boolean(l.isMine);
+    if (q && !normSearch(l.name).includes(q) && !normSearch(l.sub).includes(q) && !normSearch(l.seller).includes(q)) return false;
+    return true;
+  });
+  if (marketState.sort === 'price_asc') filtered = filtered.slice().sort((a, b) => a.price - b.price);
+  else if (marketState.sort === 'price_desc') filtered = filtered.slice().sort((a, b) => b.price - a.price);
+
+  const boardBody = `
+    <div class="mkt-toolbar">
+      <input id="mktSearch" class="tool-search" type="search" value="${esc(marketState.query)}" placeholder="Tìm tên ${isPkm ? 'Pokémon' : 'Mảnh Bí Kíp'} hoặc @người bán…">
+      <select id="mktSort" class="tool-select" aria-label="Sắp xếp giá">
+        <option value="newest"${marketState.sort === 'newest' ? ' selected' : ''}>Mới đăng</option>
+        <option value="price_asc"${marketState.sort === 'price_asc' ? ' selected' : ''}>Giá thấp → cao</option>
+        <option value="price_desc"${marketState.sort === 'price_desc' ? ' selected' : ''}>Giá cao → thấp</option>
+      </select>
+      <div class="mkt-filter-chips">
+        <button type="button" class="fchip${marketState.filter === 'all' ? ' on' : ''}" data-mkt-filter="all">Tất cả</button>
+        <button type="button" class="fchip${marketState.filter === 'special' ? ' on' : ''}" data-mkt-filter="special">${isPkm ? 'Shiny' : 'Huyền thoại'}</button>
+        <button type="button" class="fchip${marketState.filter === 'mine' ? ' on' : ''}" data-mkt-filter="mine">Của tôi</button>
+      </div>
+    </div>
+    ${filtered.length ? `
+      <div class="mkt-stall-grid">
+        ${filtered.map((l) => {
+          const specialTag = l.isMine
+            ? '<span class="mkt-stall-tag is-mine">Của bạn</span>'
+            : (l.isShiny
+              ? '<span class="mkt-stall-tag is-shiny">✦ Shiny</span>'
+              : (l.legendary ? '<span class="mkt-stall-tag is-leg">Huyền thoại</span>' : ''));
+          return `
+            <div class="mkt-stall-card${l.isMine ? ' is-mine' : ''}${l.isShiny || l.legendary ? ' is-rare' : ''}">
+              <div class="mkt-stall-stage">
+                ${specialTag}
+                <img ${stallImgAttr(l)} alt="" loading="lazy">
+              </div>
+              <div class="mkt-stall-body">
+                <strong class="mkt-stall-name">${esc(l.name)}</strong>
+                <div class="mkt-stall-meta">${esc(l.sub)}</div>
+                <div class="mkt-stall-seller">Bán bởi @${esc(l.seller)}</div>
+              </div>
+              <div class="mkt-stall-foot">
+                <span class="mkt-stall-price tnum">
+                  <svg class="coin-svg-sm" viewBox="0 0 20 20" width="13" height="13" aria-hidden="true"><circle cx="10" cy="10" r="7.5" fill="#f59e0b" stroke="#b45309" stroke-width="1.5"/><circle cx="10" cy="10" r="4.5" fill="none" stroke="#fef3c7" stroke-width="1.2"/></svg>
+                  ${fmtNum(l.price)} xu
+                </span>
+                ${l.isMine
+                  ? `<button type="button" class="ghost btn-sm" data-mkt-cancel="${esc(l.id)}">Thu hồi</button>`
+                  : `<button type="button" class="primary btn-sm" data-mkt-buy="${esc(l.id)}">Mua ngay</button>`}
+              </div>
+            </div>`;
+        }).join('')}
+      </div>` : `<p class="muted" style="margin:14px 0;">Không có gian hàng nào khớp bộ lọc hiện tại.</p>`}
+  `;
+
+  const sellBody = items.length ? `
+    <div class="mkt-grid">
+      ${items.map((it) => `
+        <button type="button" class="mkt-item${it.key === marketState.selectedKey ? ' is-selected' : ''}" data-mkt-pick="${esc(it.key)}">
+          <img ${it.imgAttr} alt="">
+          <div class="mkt-item-info">
+            <strong>${esc(it.name)}</strong>
+            <small>${esc(it.sub)}</small>
+          </div>
+        </button>`).join('')}
+    </div>
+    <div class="mkt-sell-box">
+      <div class="mkt-sell-head">
+        <span>Đang chọn: <strong>${esc(selected?.name || '—')}</strong></span>
+        <span class="muted">Giá tối thiểu: <b>${MARKET_MIN_PRICE} xu</b></span>
+      </div>
+      <div class="mkt-price-row">
+        <label for="mktPriceInput">Giá bạn tự đặt (xu)</label>
+        <input id="mktPriceInput" class="tool-search tnum" type="number" min="${MARKET_MIN_PRICE}" step="1" value="50" placeholder="Nhập > 20 xu">
+      </div>
+      <div class="mkt-calc tnum" id="mktCalcPreview">
+        <span>Phí sàn cố định: <b>${MARKET_FEE_COINS} xu</b></span>
+        <span>Thực nhận sau phí: <strong id="mktNetRecv">30 xu</strong></span>
+      </div>
+      <button type="button" class="primary btn-block" id="btnMktListSubmit">Đăng bán lên chợ (Phí ${MARKET_FEE_COINS} xu)</button>
+    </div>` : `<p class="muted" style="margin:12px 0;">Kho ${isPkm ? 'Hộp chứa (Box)' : 'Mảnh Bí Kíp'} của bạn hiện chưa có mục nào khả dụng để đăng bán.</p>`;
+
+  host.innerHTML = `
+    <div class="mkt-head">
+      <div>
+        <h2>${esc(title)}</h2>
+        <div class="mkt-rules">Chọn món từ gian hàng để mua hoặc tự đăng bán (Phí sàn: <b>${MARKET_FEE_COINS} xu</b> · Giá bán <b>&gt; 20 xu</b>)</div>
+      </div>
+      <button type="button" class="ghost btn-sm" data-mkt-close aria-label="Đóng">✕</button>
+    </div>
+    <div class="mkt-tabs" role="tablist">
+      <button type="button" class="fchip${marketState.tab === 'board' ? ' on' : ''}" data-mkt-tab="board">Chợ đang bán (${allListings.length})</button>
+      <button type="button" class="fchip${marketState.tab === 'sell' ? ' on' : ''}" data-mkt-tab="sell">+ Đăng bán của tôi (${items.length})</button>
+    </div>
+    ${marketState.tab === 'board' ? boardBody : sellBody}
+    <p class="msg${marketState.okMsg ? ' ok' : ''}" id="mktMsg" role="alert">${esc(marketState.error || marketState.okMsg)}</p>
+  `;
+}
+
+function openMarketDialog(type) {
+  const dlg = $('marketDialog');
+  if (!dlg) return;
+  marketState = { type, tab: 'board', query: '', sort: 'newest', filter: 'all', selectedKey: '', error: '', okMsg: '' };
+  renderMarketDialog();
+  if (!dlg.open) dlg.showModal();
+}
+
+$('marketDialog')?.addEventListener('input', (e) => {
+  if (e.target?.id === 'mktSearch') {
+    marketState.query = e.target.value || '';
+    const caret = e.target.selectionStart || marketState.query.length;
+    renderMarketDialog();
+    const inp = $('mktSearch');
+    if (inp) {
+      inp.focus();
+      inp.setSelectionRange(caret, caret);
+    }
+    return;
+  }
+  if (e.target?.id !== 'mktPriceInput') return;
+  const price = Math.floor(Number(e.target.value) || 0);
+  const net = price - MARKET_FEE_COINS;
+  const netEl = $('mktNetRecv');
+  if (netEl) {
+    netEl.textContent = net > 0 ? `${fmtNum(net)} xu` : 'Không hợp lệ (phải > 20 xu)';
+    netEl.style.color = net > 0 ? 'var(--ok-muted)' : 'var(--bad-muted)';
+  }
+});
+
+$('marketDialog')?.addEventListener('change', (e) => {
+  if (e.target?.id === 'mktSort') {
+    marketState.sort = e.target.value || 'newest';
+    renderMarketDialog();
+  }
+});
+
+$('marketDialog')?.addEventListener('click', (e) => {
+  if (e.target === $('marketDialog') || e.target.closest('[data-mkt-close]')) {
+    $('marketDialog').close();
+    return;
+  }
+  const tabBtn = e.target.closest('[data-mkt-tab]');
+  if (tabBtn) {
+    marketState.tab = tabBtn.dataset.mktTab;
+    marketState.error = '';
+    marketState.okMsg = '';
+    renderMarketDialog();
+    return;
+  }
+  const fltBtn = e.target.closest('[data-mkt-filter]');
+  if (fltBtn) {
+    marketState.filter = fltBtn.dataset.mktFilter;
+    renderMarketDialog();
+    return;
+  }
+  const pickBtn = e.target.closest('[data-mkt-pick]');
+  if (pickBtn) {
+    marketState.selectedKey = pickBtn.dataset.mktPick;
+    marketState.error = '';
+    marketState.okMsg = '';
+    renderMarketDialog();
+    return;
+  }
+  const buyBtn = e.target.closest('[data-mkt-buy]');
+  if (buyBtn) {
+    const listing = getAllMarketListings(marketState.type).find((x) => x.id === buyBtn.dataset.mktBuy);
+    if (!listing) return;
+    if (currentCoins < listing.price) {
+      marketState.error = `Bạn cần ${fmtNum(listing.price)} xu để mua "${listing.name}" của @${listing.seller} (hiện có ${fmtNum(currentCoins)} xu). Hãy nạp thêm xu nhé!`;
+      marketState.okMsg = '';
+    } else if (isLocalAdminTest()) {
+      spendLocalAdminCoins(listing.price);
+      marketState.error = '';
+      marketState.okMsg = `[ADMIN TEST] Đã mua "${listing.name}" của @${listing.seller} (-${fmtNum(listing.price)} xu). Số dư còn: ${fmtNum(currentCoins)} xu.`;
+    } else {
+      marketState.error = '';
+      marketState.okMsg = `Đã chọn mua "${listing.name}" (${fmtNum(listing.price)} xu). Giao dịch trừ xu & chuyển đồ từ @${listing.seller} sẽ thực thi qua backend khi bật Sàn trực tuyến.`;
+    }
+    renderMarketDialog();
+    return;
+  }
+  if (e.target.closest('#btnMktListSubmit')) {
+    const items = getMarketInventory(marketState.type);
+    const selected = items.find((x) => x.key === marketState.selectedKey);
+    const price = Math.floor(Number($('mktPriceInput')?.value) || 0);
+    if (!selected) {
+      marketState.error = 'Vui lòng chọn vật phẩm trong kho để bán.';
+      marketState.okMsg = '';
+      renderMarketDialog();
+      return;
+    }
+    if (!Number.isFinite(price) || price <= MARKET_FEE_COINS) {
+      marketState.error = `Giá bán không được từ ${MARKET_FEE_COINS} xu trở xuống! Vui lòng đặt tối thiểu ${MARKET_MIN_PRICE} xu.`;
+      marketState.okMsg = '';
+      renderMarketDialog();
+      return;
+    }
+    const list = loadMarketListings();
+    list.unshift({
+      id: `MKT_${Date.now()}`,
+      type: marketState.type,
+      itemKey: selected.key,
+      dexId: selected.dexId || null,
+      formKey: selected.formKey || null,
+      isShiny: Boolean(selected.isShiny),
+      move: selected.move || null,
+      legendary: Boolean(selected.legendary),
+      name: selected.name,
+      sub: selected.sub,
+      price,
+      fee: MARKET_FEE_COINS,
+      net: price - MARKET_FEE_COINS,
+      seller: myId || 'player',
+      createdAt: Date.now(),
+    });
+    saveMarketListings(list);
+    marketState.tab = 'board';
+    marketState.error = '';
+    marketState.okMsg = `Đã đăng bán "${selected.name}" lên chợ với giá ${fmtNum(price)} xu (phí sàn ${MARKET_FEE_COINS} xu, thực nhận ${fmtNum(price - MARKET_FEE_COINS)} xu).`;
+    renderMarketDialog();
+    return;
+  }
+  const cancelBtn = e.target.closest('[data-mkt-cancel]');
+  if (cancelBtn) {
+    const next = loadMarketListings().filter((x) => x.id !== cancelBtn.dataset.mktCancel);
+    saveMarketListings(next);
+    marketState.error = '';
+    marketState.okMsg = 'Đã thu hồi vật phẩm về kho.';
+    renderMarketDialog();
+  }
+});
+
+// ---- Rương Mảnh Bí Kíp Ngẫu Nhiên (30 xu -> mở ra 3 mảnh có animation mở hòm)
+let chestBusy = false;
+
+function rollThreeBikipShards() {
+  const keys = Object.keys(BIKIP || {});
+  if (!keys.length) return [];
+  const drops = [];
+  for (let i = 0; i < 3; i++) {
+    const move = keys[Math.floor(Math.random() * keys.length)];
+    const meta = BIKIP[move] || {};
+    drops.push({
+      move,
+      name: meta.n || titleMove(move),
+      type: meta.t || '',
+      power: meta.p || 0,
+      legendary: Boolean(meta.l),
+    });
+  }
+  return drops;
+}
+
+function renderChestDialog(drops = [], phase = 'idle', msg = '') {
+  const host = $('chestDetail');
+  if (!host) return;
+  const dropsHtml = drops.length ? `
+    <div class="chest-drops">
+      ${drops.map((d, idx) => `
+        <div class="chest-card${d.legendary ? ' is-legend' : ''}" style="--cdelay:${idx * 170}ms">
+          ${d.legendary ? '<span class="chest-leg-tag">Huyền thoại</span>' : ''}
+          <img src="${bikipIcon(d.move)}" alt="" loading="eager">
+          <strong class="chest-card-name">${esc(d.name)}</strong>
+          <span class="chest-card-sub">${d.type ? typeIcon(d.type) : ''}<span>+1 Mảnh</span></span>
+        </div>`).join('')}
+    </div>` : '';
+
+  host.innerHTML = `
+    <div class="mkt-head">
+      <div>
+        <h2>Rương Mảnh Bí Kíp Ngẫu Nhiên</h2>
+        <div class="mkt-rules">Giá mở rương: <b>30 xu</b> · Nhận ngẫu nhiên <b>3 mảnh bí kíp</b> bất kỳ</div>
+      </div>
+      <button type="button" class="ghost btn-sm" data-chest-close aria-label="Đóng">✕</button>
+    </div>
+    <div class="chest-stage ${phase === 'shaking' ? 'is-shaking' : (phase === 'opened' ? 'is-opened' : '')}">
+      <div class="chest-aura" aria-hidden="true"></div>
+      <div class="chest-box" aria-hidden="true">
+        <svg viewBox="0 0 96 84" width="92" height="80">
+          <rect x="10" y="34" width="76" height="40" rx="8" fill="#7c2d12" stroke="#fbbf24" stroke-width="3"/>
+          <path class="chest-lid" d="M8 36 C8 16, 88 16, 88 36 Z" fill="#b45309" stroke="#fde68a" stroke-width="3"/>
+          <rect x="41" y="28" width="14" height="16" rx="3" fill="#fde68a" stroke="#78350f" stroke-width="2"/>
+          <circle cx="48" cy="36" r="2.5" fill="#78350f"/>
+        </svg>
+      </div>
+      ${dropsHtml}
+    </div>
+    <div class="chest-actions">
+      <button type="button" class="primary" id="btnChestOpenReal"${chestBusy ? ' disabled' : ''}>Mở rương thật (30 xu)</button>
+      <button type="button" class="ghost" id="btnChestDemo"${chestBusy ? ' disabled' : ''}>Xem thử hiệu ứng mở 3 mảnh</button>
+    </div>
+    <p class="msg${msg && !msg.startsWith('Bạn cần') ? ' ok' : ''}" id="chestMsg" role="status">${esc(msg)}</p>
+  `;
+}
+
+function playChestAnimation(isDemo) {
+  if (chestBusy) return;
+  if (!isDemo && currentCoins < 30) {
+    renderChestDialog([], 'idle', `Bạn cần 30 xu để mở rương thật (hiện có ${currentCoins} xu). Hãy bấm "Xem thử hiệu ứng" hoặc vào Nạp xu!`);
+    return;
+  }
+  if (!isDemo && isLocalAdminTest()) {
+    spendLocalAdminCoins(30);
+  }
+  chestBusy = true;
+  renderChestDialog([], 'shaking', 'Đang mở rương bí kíp...');
+  setTimeout(() => {
+    const drops = rollThreeBikipShards();
+    chestBusy = false;
+    const note = isDemo
+      ? 'Bản xem thử hiệu ứng: mở ra 3 mảnh bí kíp ngẫu nhiên!'
+      : (isLocalAdminTest()
+        ? `[ADMIN TEST] Đã mở rương (-30 xu, còn ${fmtNum(currentCoins)} xu) và nhận 3 mảnh bí kíp!`
+        : 'Giao dịch mở rương 30 xu sẽ ghi mảnh vào kho qua backend khi bật Cửa hàng trực tuyến.');
+    renderChestDialog(drops, 'opened', note);
+  }, 850);
+}
+
+function openChestDialog() {
+  const dlg = $('chestDialog');
+  if (!dlg) return;
+  chestBusy = false;
+  renderChestDialog([], 'idle', '');
+  if (!dlg.open) dlg.showModal();
+}
+
+$('chestDialog')?.addEventListener('click', (e) => {
+  if (e.target === $('chestDialog') || e.target.closest('[data-chest-close]')) {
+    $('chestDialog').close();
+    return;
+  }
+  if (e.target.closest('#btnChestOpenReal')) playChestAnimation(false);
+  else if (e.target.closest('#btnChestDemo')) playChestAnimation(true);
+});
+
+$('btnCloseInvoice')?.addEventListener('click', () => {
+  if ($('topupInvoiceWrap')) $('topupInvoiceWrap').hidden = true;
+  clearInterval(invTimerHandle);
+  invTimerHandle = null;
+});
+
+// Slider banner su kien tren Trang chu
+(function initEventBanner() {
+  const slides = Array.from(document.querySelectorAll('#hubEvSlides .hub-ev-slide'));
+  const dots = Array.from(document.querySelectorAll('#hubEvDots .ev-dot'));
+  if (!slides.length || !dots.length) return;
+  let cur = 0;
+  const setSlide = (idx) => {
+    cur = ((idx % slides.length) + slides.length) % slides.length;
+    slides.forEach((s, i) => s.classList.toggle('is-active', i === cur));
+    dots.forEach((d, i) => d.classList.toggle('is-active', i === cur));
+  };
+  dots.forEach((d) => {
+    d.addEventListener('click', () => setSlide(Number(d.dataset.evIdx || 0)));
+  });
+  if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    setInterval(() => {
+      if (!$('tabHome')?.hidden && !document.hidden) setSlide(cur + 1);
+    }, 6000);
+  }
+})();
 
 sb.auth.onAuthStateChange((event) => {
   if (event === 'SIGNED_OUT') route();
