@@ -2008,6 +2008,22 @@ button.bk:hover { background: var(--surface-2); border-color: var(--line-strong)
 .mega-msg.is-ok { color: #4ade80; }
 .mega-msg.is-err { color: #fb7185; }
 .mega-msg.is-wait { color: #fde047; }
+.mega-sec.is-evo {
+  border-color: rgba(56, 189, 248, 0.24);
+  background: linear-gradient(135deg, var(--surface-2) 45%, rgba(56, 189, 248, 0.08) 100%);
+}
+.evo-types { display: inline-flex; align-items: center; gap: 3px; }
+.evo-types .ticon { width: 13px; height: 13px; margin: 0; }
+.evo-lv-pill {
+  flex: none;
+  padding: 4px 9px;
+  border-radius: 999px;
+  font: 700 11px/1 var(--font-mono);
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.36);
+  color: #bae6fd;
+  white-space: nowrap;
+}
 
 /* Compact Moves Section (Always 2 Columns) */
 .d-moves-sec { display: flex; flex-direction: column; }

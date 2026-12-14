@@ -1116,7 +1116,9 @@ function renderDetail() {
   if (!m) { closeDetail(); return; }
   detailMoveInfoMap = new Map();
   const active = (lastProfile.team || []).includes(m) && m.slot - 1 === lastProfile.activeSlot;
-  const megaForms = Array.isArray(m.megaForms) ? m.megaForms : [];
+  const evoChain = Array.isArray(m.evoChain) ? m.evoChain : [];
+  const megaForms = (!evoChain.length && !m.megaViaEvo && Array.isArray(m.megaForms)) ? m.megaForms : [];
+  if (!megaForms.length) openMegaPreviewKey = null;
   const previewForm = openMegaPreviewKey
     ? megaForms.find((f) => String(f.formKey || '').toLowerCase() === openMegaPreviewKey) || null
     : null;
@@ -1229,7 +1231,36 @@ function renderDetail() {
   const megaArtAttr = (f) => megaFormArtAttr(m.dexId, f.formKey, m.isShiny);
   const secTitle = megaSectionLabel(megaForms);
   let megaHtml = '';
-  if (!megaForms.length) {
+  if (evoChain.length) {
+    const next = evoChain[0];
+    const nextArt = monArt({ dexId: next.dexId, formKey: next.formKey || null, isShiny: m.isShiny });
+    const nextAb = resolveMonAbility(next.dexId, next.formKey || null, next.ability);
+    const nextTypes = (next.types || []).map(typeIcon).join('');
+    const needLv = Number(next.atLevel) || 0;
+    let evoHint = needLv > 0
+      ? (m.level < needLv
+        ? `Đạt Lv.${needLv} để tiến hóa (còn ${needLv - m.level} cấp).`
+        : `Sẵn sàng tiến hóa ở Lv.${needLv}.`)
+      : 'Tiến hóa khi lên cấp trên live.';
+    if (evoChain.length > 1) {
+      evoHint += ` · Sau đó: ${evoChain.slice(1).map((e) => `${e.name}${e.atLevel ? ` (Lv.${e.atLevel})` : ''}`).join(' → ')}`;
+    }
+    megaHtml = `<div class="mega-sec is-evo">
+      <h3>Tiến hóa</h3>
+      <div class="mega-single">
+        <img class="mega-opt-img" alt="" ${nextArt}>
+        <div class="mega-single-info">
+          <div class="mega-single-top">
+            <b>${esc(next.name)}</b>
+            ${nextTypes ? `<span class="evo-types">${nextTypes}</span>` : ''}
+            ${nextAb ? `<span class="mega-opt-ab" title="${esc(nextAb.nameVi)}: ${esc(nextAb.desc)}">${esc(nextAb.icon)} ${esc(nextAb.nameVi)}</span>` : ''}
+          </div>
+          <small>${esc(evoHint)}</small>
+        </div>
+        ${needLv > 0 ? `<span class="evo-lv-pill">Lv.${needLv}</span>` : ''}
+      </div>
+    </div>`;
+  } else if (!megaForms.length) {
     megaHtml = `<div class="mega-sec is-none"><h3>Tiến hóa Mega</h3><span class="mega-none">Không có</span></div>`;
   } else if (megaForms.length === 1) {
     const f = megaForms[0];
