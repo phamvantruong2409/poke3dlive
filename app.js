@@ -46,6 +46,34 @@ const RANK = window.PkmRankMedal || null;
 const BIKIP = window.PKM_BIKIP || {};
 const ABILITIES_API = window.PvpAbilities || null;
 const MOVE_FX = window.PKM_MOVE_EFFECTS || {};
+const MEGA_FORMS = window.PKM_MEGA_FORMS || {};
+const MEGA_GROUP_VI = { mega: 'Mega', primal: 'Nguyên Thủy', transform: 'Biến hình' };
+
+function megaFormArtAttr(dexId, formKey, isShiny = false) {
+  const fk = String(formKey || '').trim().toLowerCase();
+  const id = Number(fk.split(':')[0]) || Number(dexId) || 0;
+  if (fk && FORM_ART[fk]) return monArt({ dexId: id, formKey: fk, isShiny });
+  const cat = fk ? MEGA_FORMS[fk] : null;
+  if (cat?.th) {
+    const fallback = `${SPRITE_BASE}/home/${isShiny && !NO_SHINY.has(fk) ? 'shiny/' : ''}${id}.png`;
+    return `src="assets/mega-thumbs/${esc(cat.th)}" onerror="this.onerror=null;this.src='${fallback}'"`;
+  }
+  return monArt({ dexId: id, formKey: fk || null, isShiny });
+}
+
+function megaSectionLabel(forms) {
+  if (!Array.isArray(forms) || !forms.length) return 'Tiến hóa Mega';
+  const groups = new Set(forms.map((f) => {
+    const fk = String(f.formKey || '').toLowerCase();
+    return MEGA_FORMS[fk]?.g || (fk.endsWith(':primal') ? 'primal' : (/:mega/.test(fk) ? 'mega' : 'transform'));
+  }));
+  if (groups.size === 1) {
+    if (groups.has('primal')) return 'Hồi quy Nguyên Thủy';
+    if (groups.has('transform')) return 'Biến hình đặc biệt';
+    return 'Tiến hóa Mega';
+  }
+  return 'Tiến hóa Mega / Nguyên Thủy';
+}
 
 const ABILITY_CAT_VI = {
   offense: 'Công kích',
@@ -1012,6 +1040,7 @@ function findMon(uid) {
 let openUid = null;
 let openGroup = 'team';
 let openMove = null;
+let openMegaPreviewKey = null;
 let detailMoveInfoMap = new Map();
 
 function currentGroupUids() {
@@ -1025,6 +1054,7 @@ function stepMon(delta) {
   if (idx < 0 || list.length <= 1) return;
   const nextIdx = (idx + delta + list.length) % list.length;
   openMove = null;
+  openMegaPreviewKey = null;
   openUid = list[nextIdx];
   renderDetail();
 }
@@ -1034,8 +1064,26 @@ function renderDetail() {
   if (!m) { closeDetail(); return; }
   detailMoveInfoMap = new Map();
   const active = (lastProfile.team || []).includes(m) && m.slot - 1 === lastProfile.activeSlot;
-  const types = (m.types || []).map((t) => `<span>${typeIcon(t)}${esc(TYPE_VI[t] || t)}</span>`).join('');
-  const ab = resolveMonAbility(m.dexId, m.formKey, m.ability);
+  const megaForms = Array.isArray(m.megaForms) ? m.megaForms : [];
+  const previewForm = openMegaPreviewKey
+    ? megaForms.find((f) => String(f.formKey || '').toLowerCase() === openMegaPreviewKey) || null
+    : null;
+  if (openMegaPreviewKey && !previewForm) openMegaPreviewKey = null;
+  const previewCat = previewForm ? MEGA_FORMS[openMegaPreviewKey] || null : null;
+  const isPreview = Boolean(previewForm);
+  const previewDex = previewForm ? (Number(String(previewForm.formKey || '').split(':')[0]) || m.dexId) : m.dexId;
+
+  const baseTypes = (m.types || []).map((t) => String(t).toLowerCase());
+  const dispTypes = isPreview && previewCat?.t?.length ? previewCat.t : baseTypes;
+  const typeChanged = isPreview && JSON.stringify(dispTypes) !== JSON.stringify(baseTypes);
+  const types = dispTypes.map((t) => `<span>${typeIcon(t)}${esc(TYPE_VI[t] || t)}</span>`).join('')
+    + (typeChanged ? '<span class="change-pill">Đổi hệ</span>' : '');
+
+  const baseAb = resolveMonAbility(m.dexId, m.formKey, m.ability);
+  const ab = isPreview
+    ? resolveMonAbility(previewDex, previewForm.formKey, previewForm.ability || baseAb)
+    : baseAb;
+  const abChanged = Boolean(isPreview && ab && baseAb && ab.id !== baseAb.id);
   const abHtml = ab ? `
     <div class="ability-card">
       <div class="ab-head">
@@ -1044,21 +1092,56 @@ function renderDetail() {
           <b>${esc(ab.nameVi)}</b>
           <small>${esc(ab.nameEn)}</small>
         </div>
+        ${abChanged ? '<span class="change-pill">Đổi đặc tính</span>' : ''}
         <span class="ab-cat">${esc(ABILITY_CAT_VI[ab.cat] || ab.cat)}</span>
       </div>
       <p class="ab-desc">${esc(ab.desc)}</p>
     </div>` : '';
+
   const xpPct = Math.max(0, Math.min(100, (n0(m.xp) / Math.max(1, n0(m.xpNeeded))) * 100));
   const st = m.stats;
-  const scaled = st ? STAT_ROWS.map(([k]) => (k === 'hp' ? n0(st[k]) / 4 : n0(st[k]))) : [];
-  const maxStat = Math.max(...scaled, 1);
-  const statSum = statTotal(m);
-  const stats = st ? STAT_ROWS.map(([k, label], i) => {
-    const val = scaled[i];
-    const w = Math.min(100, (val / maxStat) * 100);
-    const isTop = val >= maxStat * 0.999;
-    return `<div class="srow${isTop ? ' is-top' : ''}" title="${esc(label)}: ${n0(st[k])}"><div class="srow-top"><span>${STAT_SHORT[k] || label}</span><b>${n0(st[k])}</b></div><div class="sbar"><i style="width:${w.toFixed(1)}%"></i></div></div>`;
-  }).join('') : '';
+  let statHeading = 'Chỉ số';
+  let statMeta = '';
+  let stats = '';
+  if (isPreview && previewCat) {
+    const canScaleOwn = Boolean(!m.megaViaEvo && st && Array.isArray(previewCat.mul));
+    const vals = STAT_ROWS.map(([k], i) => {
+      if (canScaleOwn) {
+        const baseV = n0(st[k]);
+        const newV = Math.round(baseV * (Number(previewCat.mul[i]) || 1));
+        return { k, label: STAT_ROWS[i][1], baseV, newV, delta: newV - baseV };
+      }
+      const baseV = n0(previewCat.s50b?.[i]);
+      const newV = n0(previewCat.s50m?.[i]);
+      return { k, label: STAT_ROWS[i][1], baseV, newV, delta: newV - baseV };
+    });
+    statHeading = canScaleOwn ? 'Chỉ số sau tiến hóa' : 'Chỉ số Lv.50 sau tiến hóa';
+    const baseSum = vals.reduce((s, x) => s + x.baseV, 0);
+    const newSum = vals.reduce((s, x) => s + x.newV, 0);
+    const sumDelta = newSum - baseSum;
+    statMeta = `Tổng ${fmtNum(newSum)}${sumDelta ? ` (${sumDelta > 0 ? '+' : ''}${fmtNum(sumDelta)})` : ''}`;
+    const scaled = vals.map((x) => (x.k === 'hp' ? x.newV / 4 : x.newV));
+    const maxStat = Math.max(...scaled, 1);
+    stats = vals.map((x, i) => {
+      const w = Math.min(100, (scaled[i] / maxStat) * 100);
+      const isTop = scaled[i] >= maxStat * 0.999;
+      const dTag = x.delta !== 0
+        ? `<span class="stat-delta ${x.delta > 0 ? 'is-up' : 'is-dn'}">${x.delta > 0 ? '+' : ''}${x.delta}</span>`
+        : '';
+      return `<div class="srow${isTop ? ' is-top' : ''}" title="${esc(x.label)}: ${x.baseV} → ${x.newV}"><div class="srow-top"><span>${STAT_SHORT[x.k] || x.label}</span><span class="srow-vals">${dTag}<b>${x.newV}</b></span></div><div class="sbar"><i style="width:${w.toFixed(1)}%"></i></div></div>`;
+    }).join('');
+  } else if (st) {
+    const scaled = STAT_ROWS.map(([k]) => (k === 'hp' ? n0(st[k]) / 4 : n0(st[k])));
+    const maxStat = Math.max(...scaled, 1);
+    const statSum = statTotal(m);
+    statMeta = statSum ? `Tổng ${fmtNum(statSum)}` : '';
+    stats = STAT_ROWS.map(([k, label], i) => {
+      const val = scaled[i];
+      const w = Math.min(100, (val / maxStat) * 100);
+      const isTop = val >= maxStat * 0.999;
+      return `<div class="srow${isTop ? ' is-top' : ''}" title="${esc(label)}: ${n0(st[k])}"><div class="srow-top"><span>${STAT_SHORT[k] || label}</span><b>${n0(st[k])}</b></div><div class="sbar"><i style="width:${w.toFixed(1)}%"></i></div></div>`;
+    }).join('');
+  }
 
   const moveLi = (mv, extra = '', suffix = '', opts = {}) => {
     const info = resolveMoveInfo(mv, opts);
@@ -1090,25 +1173,25 @@ function renderDetail() {
       </div>`
     : '<span></span>';
 
-  const megaForms = Array.isArray(m.megaForms) ? m.megaForms : [];
   const prefKey = String(m.preferredMegaKey || '').toLowerCase();
-  const megaArtAttr = (f) => {
-    const fDex = Number(String(f.formKey || '').split(':')[0]) || m.dexId;
-    return monArt({ dexId: fDex, formKey: f.formKey, isShiny: m.isShiny });
-  };
+  const megaArtAttr = (f) => megaFormArtAttr(m.dexId, f.formKey, m.isShiny);
+  const secTitle = megaSectionLabel(megaForms);
   let megaHtml = '';
   if (!megaForms.length) {
     megaHtml = `<div class="mega-sec is-none"><h3>Tiến hóa Mega</h3><span class="mega-none">Không có</span></div>`;
   } else if (megaForms.length === 1) {
     const f = megaForms[0];
-    const fDex = Number(String(f.formKey || '').split(':')[0]) || m.dexId;
+    const key = String(f.formKey || '').toLowerCase();
+    const isViewing = openMegaPreviewKey === key;
+    const fDex = Number(key.split(':')[0]) || m.dexId;
     const mAb = resolveMonAbility(fDex, f.formKey, f.ability);
+    const isPrimal = key.endsWith(':primal');
     const hint = m.megaViaEvo
       ? `Tiến hóa lên ${m.megaViaEvo}, tặng quà live để kích hoạt.`
-      : 'Tặng quà trên live để kích hoạt Tiến hóa Mega.';
+      : (isPrimal ? 'Tặng quà trên live để Hồi quy Nguyên Thủy.' : 'Tặng quà trên live để kích hoạt.');
     megaHtml = `<div class="mega-sec">
-      <h3>Tiến hóa Mega</h3>
-      <div class="mega-single">
+      <h3>${esc(secTitle)}</h3>
+      <div class="mega-single${isViewing ? ' is-viewing' : ''}">
         <img class="mega-opt-img" alt="" ${megaArtAttr(f)}>
         <div class="mega-single-info">
           <div class="mega-single-top">
@@ -1117,47 +1200,70 @@ function renderDetail() {
           </div>
           <small>${esc(hint)}</small>
         </div>
+        <button type="button" class="mega-preview-btn${isViewing ? ' on' : ''}" data-mega-preview="${isViewing ? '' : esc(key)}">${isViewing ? '← Dạng gốc' : 'Xem chỉ số ›'}</button>
       </div>
     </div>`;
   } else {
+    const isRandomSel = !prefKey || prefKey === 'random' || prefKey.endsWith(':random');
     const hint = m.megaViaEvo
-      ? `Có ${megaForms.length} dạng (khi tiến hóa lên ${m.megaViaEvo}) · chọn 1 dạng:`
-      : `Có ${megaForms.length} dạng Mega · chọn 1 dạng để kích hoạt khi tặng quà:`;
+      ? `Có ${megaForms.length} dạng (khi tiến hóa lên ${m.megaViaEvo}) · chọn 1 dạng hoặc để Ngẫu nhiên:`
+      : `Có ${megaForms.length} dạng · chọn 1 dạng cố định hoặc để Ngẫu nhiên khi tặng quà:`;
     megaHtml = `<div class="mega-sec">
-      <h3>Tiến hóa Mega <span class="mega-badge-multi">${megaForms.length} dạng</span></h3>
+      <h3>${esc(secTitle)} <span class="mega-badge-multi">${megaForms.length} dạng</span></h3>
       <p class="mega-hint">${esc(hint)}</p>
       <div class="mega-grid">${megaForms.map((f) => {
         const key = String(f.formKey || '').toLowerCase();
-        const isSel = prefKey === key;
+        const isSel = !isRandomSel && prefKey === key;
+        const isViewing = openMegaPreviewKey === key;
         const fDex = Number(key.split(':')[0]) || m.dexId;
         const mAb = resolveMonAbility(fDex, f.formKey, f.ability);
-        return `<button type="button" class="mega-opt${isSel ? ' on' : ''}" data-mega-key="${esc(key)}"${megaBusy ? ' disabled' : ''}${mAb ? ` title="${esc(mAb.nameVi)}: ${esc(mAb.desc)}"` : ''}>
+        return `<div class="mega-opt${isSel ? ' on' : ''}${isViewing ? ' is-viewing' : ''}" title="${mAb ? esc(`${mAb.nameVi}: ${mAb.desc}`) : ''}">
           <img class="mega-opt-img" alt="" ${megaArtAttr(f)}>
           <span class="mega-opt-name">${esc(f.name)}</span>
           ${mAb ? `<span class="mega-opt-ab">${esc(mAb.icon)} ${esc(mAb.nameVi)}</span>` : ''}
-          ${isSel ? '<span class="mega-check">✓ Đang chọn</span>' : '<span class="mega-pick-hint">Bấm để chọn</span>'}
-        </button>`;
+          <div class="mega-opt-actions">
+            <button type="button" class="mega-act-btn${isViewing ? ' on' : ''}" data-mega-preview="${isViewing ? '' : esc(key)}">${isViewing ? '← Gốc' : 'Xem'}</button>
+            <button type="button" class="mega-act-btn is-pick${isSel ? ' on' : ''}" data-mega-key="${esc(key)}"${megaBusy ? ' disabled' : ''}>${isSel ? '✓ Đã chọn' : 'Chọn live'}</button>
+          </div>
+        </div>`;
       }).join('')}</div>
+      <button type="button" class="mega-random-opt${isRandomSel ? ' on' : ''}" data-mega-key="0:random"${megaBusy ? ' disabled' : ''}>
+        <span class="mega-rand-ico" aria-hidden="true">🎲</span>
+        <span class="mega-rand-info">
+          <b>Ngẫu nhiên</b>
+          <small>Tự chọn 1 trong ${megaForms.length} dạng khi tặng quà live</small>
+        </span>
+        <span class="mega-rand-state">${isRandomSel ? '✓ Đang chọn' : 'Chọn'}</span>
+      </button>
       <div id="megaPrefMsg" class="mega-msg"></div>
     </div>`;
   }
 
-  const monTint = hexTint(TYPE_COLOR[(m.types || [])[0]] || '#eab64d', 0.16);
+  const headImgAttr = isPreview
+    ? megaFormArtAttr(previewDex, previewForm.formKey, m.isShiny)
+    : monArt(m);
+  const monTint = hexTint(TYPE_COLOR[dispTypes[0]] || '#eab64d', isPreview ? 0.2 : 0.16);
   const rebornPill = m.stars
     ? `<span class="reborn-pill" title="Trùng sinh ${m.stars}/5 · +${m.stars * 5}% toàn bộ chỉ số · EXP ×1.5">★${m.stars} +${m.stars * 5}%</span>`
+    : '';
+  const groupTag = isPreview
+    ? `<span class="mega-preview-tag">${esc(MEGA_GROUP_VI[previewCat?.g || 'mega'])}</span>`
+    : '';
+  const backBtn = isPreview
+    ? `<button type="button" class="mega-back-btn" data-mega-preview="">← Dạng gốc</button>`
     : '';
 
   $('monDetail').innerHTML = `
     <div class="d-toolbar">
-      ${navHtml}
+      <div class="d-toolbar-left">${navHtml}${backBtn}</div>
       <button type="button" class="close-inline" aria-label="Đóng" data-close>×</button>
     </div>
     <div class="d-body">
-      <div class="d-head" style="--mon-tint:${monTint}">
-        <div class="d-art-wrap"><img class="d-img" alt="" ${monArt(m)}></div>
+      <div class="d-head${isPreview ? ' is-mega-preview' : ''}" style="--mon-tint:${monTint}">
+        <div class="d-art-wrap"><img class="d-img" alt="" ${headImgAttr}></div>
         <div class="d-head-main">
-          <h2>${esc(m.name)}${m.isShiny ? '<span class="shiny-tag inline">✦ Shiny</span>' : ''}${rebornPill}</h2>
-          <div class="mon-sub">#${m.dexId} · Lv.${m.level}${active ? ' · <span class="stars">Đang ra sân</span>' : ''}</div>
+          <h2>${esc(isPreview ? previewForm.name : m.name)}${groupTag}${m.isShiny ? '<span class="shiny-tag inline">✦ Shiny</span>' : ''}${rebornPill}</h2>
+          <div class="mon-sub">#${m.dexId} · Lv.${m.level}${active ? ' · <span class="stars">Đang ra sân</span>' : ''}${isPreview ? ` · <span class="muted">Từ ${esc(m.name)}</span>` : ''}</div>
           <div class="types">${types}</div>
           <div class="d-xp-inline">
             <div class="d-xp"><span>EXP ${Math.round(xpPct)}%</span><span>${fmtNum(m.xp)} / ${fmtNum(m.xpNeeded)}</span></div>
@@ -1167,7 +1273,7 @@ function renderDetail() {
       </div>
       ${abHtml}
       <div class="d-stats-card">
-        <div class="detail-sec-head"><h3>Chỉ số</h3>${statSum ? `<span class="detail-sec-meta">Tổng ${fmtNum(statSum)}</span>` : ''}</div>
+        <div class="detail-sec-head"><h3>${esc(statHeading)}</h3>${statMeta ? `<span class="detail-sec-meta">${esc(statMeta)}</span>` : ''}</div>
         <div class="slist">${stats}</div>
       </div>
       ${megaHtml}
@@ -1211,7 +1317,7 @@ function showMoveDesc(key) {
 }
 
 function openDetail(uid, group = 'team') {
-  if (uid !== openUid) openMove = null;
+  if (uid !== openUid) { openMove = null; openMegaPreviewKey = null; }
   openUid = uid;
   openGroup = group;
   renderDetail();
@@ -1220,6 +1326,7 @@ function openDetail(uid, group = 'team') {
 
 function closeDetail() {
   openUid = null;
+  openMegaPreviewKey = null;
   if ($('monDialog').open) $('monDialog').close();
 }
 
@@ -1250,7 +1357,8 @@ async function submitMegaPref(monUid, megaKey) {
       el.className = 'mega-msg' + (tone ? ` is-${tone}` : '');
     }
   };
-  setMegaMsg('Đang lưu lựa chọn dạng Mega lên live…', 'wait');
+  const isRand = megaKey === '0:random' || megaKey === 'random';
+  setMegaMsg(isRand ? 'Đang lưu chế độ Ngẫu nhiên lên live…' : 'Đang lưu lựa chọn dạng Mega lên live…', 'wait');
   try {
     const { data: actionId, error } = await sb.rpc('request_mega_pref', { p_mon_uid: monUid, p_mega_key: megaKey });
     if (error) {
@@ -1259,11 +1367,11 @@ async function submitMegaPref(monUid, megaKey) {
     }
     const finalRow = await pollPortalAction('player_mega_actions', actionId);
     if (!finalRow) {
-      setMegaMsg('Đã gửi lựa chọn! Máy live sẽ lưu trong vài giây.', 'ok');
+      setMegaMsg(isRand ? 'Đã gửi chế độ Ngẫu nhiên! Máy live sẽ lưu trong vài giây.' : 'Đã gửi lựa chọn! Máy live sẽ lưu trong vài giây.', 'ok');
       await loadProfile(myId);
     } else if (finalRow.status === 'done') {
       await loadProfile(myId);
-      setMegaMsg(finalRow.message || 'Đã lưu dạng Tiến hóa Mega!', 'ok');
+      setMegaMsg(finalRow.message || (isRand ? 'Đã đặt chế độ Ngẫu nhiên!' : 'Đã lưu dạng Tiến hóa Mega!'), 'ok');
     } else {
       setMegaMsg(finalRow.message || 'Không lưu được dạng Mega.', 'err');
     }
@@ -1376,7 +1484,13 @@ $('monDialog').addEventListener('click', (e) => {
   if (e.target === $('monDialog') || e.target.closest('[data-close]')) return closeDetail();
   const stBtn = e.target.closest('[data-step]');
   if (stBtn) return stepMon(Number(stBtn.dataset.step));
-  const megaBtn = e.target.closest('.mega-opt[data-mega-key]');
+  const prevBtn = e.target.closest('[data-mega-preview]');
+  if (prevBtn) {
+    openMegaPreviewKey = prevBtn.dataset.megaPreview ? String(prevBtn.dataset.megaPreview).toLowerCase() : null;
+    renderDetail();
+    return;
+  }
+  const megaBtn = e.target.closest('[data-mega-key]');
   if (megaBtn && openUid) return submitMegaPref(openUid, megaBtn.dataset.megaKey);
   const mv = e.target.closest('.mv[data-mv]');
   if (mv) showMoveDesc(mv.dataset.mv === openMove ? null : mv.dataset.mv);
@@ -1385,7 +1499,7 @@ $('monDialog').addEventListener('keydown', (e) => {
   if (e.key === 'ArrowLeft') { e.preventDefault(); stepMon(-1); }
   else if (e.key === 'ArrowRight') { e.preventDefault(); stepMon(1); }
 });
-$('monDialog').addEventListener('close', () => { openUid = null; });
+$('monDialog').addEventListener('close', () => { openUid = null; openMegaPreviewKey = null; });
 
 // ---- Bảng xếp hạng tuần + Tra cứu Đặc tính / Chiêu thức / Bí kíp
 let guestReturnView = 'viewAuth';
@@ -1621,7 +1735,115 @@ $('bkDialog').addEventListener('click', (e) => {
 });
 $('bkDialog').addEventListener('close', () => { openBk = null; });
 
-// ---- Từ điển Tra cứu (Đặc tính · Chiêu thức · Bí kíp)
+function openMegaDetail(formKey) {
+  const fk = String(formKey || '').toLowerCase();
+  const mg = MEGA_FORMS[fk];
+  if (!mg) return;
+  openBk = null;
+  renderMegaDetail(mg);
+  if (!$('bkDialog').open) $('bkDialog').showModal();
+}
+
+function renderMegaDetail(mg) {
+  const baseAb = resolveMonAbility(mg.d, null);
+  const megaAb = resolveMonAbility(mg.d, mg.k, baseAb);
+  const abChanged = Boolean(megaAb && baseAb && megaAb.id !== baseAb.id);
+  const typeChanged = JSON.stringify(mg.bt || []) !== JSON.stringify(mg.t || []);
+  const ownedList = [...(lastProfile?.team || []), ...(lastProfile?.box || [])].filter((m) => Number(m.dexId) === Number(mg.d));
+
+  const baseTypesHtml = (mg.bt || []).map((t) => `<span>${typeIcon(t)}${esc(TYPE_VI[t] || t)}</span>`).join('');
+  const megaTypesHtml = (mg.t || []).map((t) => `<span>${typeIcon(t)}${esc(TYPE_VI[t] || t)}</span>`).join('')
+    + (typeChanged ? '<span class="change-pill">Đổi hệ</span>' : '');
+
+  const grpLabel = mg.g === 'primal'
+    ? 'Hồi quy Nguyên Thủy'
+    : (mg.g === 'transform' ? 'Biến hình đặc biệt' : 'Tiến hóa Mega');
+
+  const abHtml = megaAb ? `
+    <div class="ability-card">
+      <div class="ab-head">
+        <span class="ab-ico" aria-hidden="true">${esc(megaAb.icon)}</span>
+        <div class="ab-names">
+          <b>${esc(megaAb.nameVi)}</b>
+          <small>${esc(megaAb.nameEn)}</small>
+        </div>
+        ${abChanged ? '<span class="change-pill">Đổi đặc tính</span>' : ''}
+        <span class="ab-cat">${esc(ABILITY_CAT_VI[megaAb.cat] || megaAb.cat)}</span>
+      </div>
+      <p class="ab-desc">${esc(megaAb.desc)}</p>
+      ${abChanged && baseAb ? `<div class="cx-alt"><b>Trước tiến hóa:</b> ${esc(baseAb.icon)} ${esc(baseAb.nameVi)} (${esc(baseAb.nameEn)})</div>` : ''}
+    </div>` : '';
+
+  const s50b = mg.s50b || [];
+  const s50m = mg.s50m || [];
+  const sumB50 = s50b.reduce((a, b) => a + n0(b), 0);
+  const sumM50 = s50m.reduce((a, b) => a + n0(b), 0);
+  const sumDelta50 = sumM50 - sumB50;
+  const scaled50 = s50m.map((v, i) => (i === 0 ? n0(v) / 4 : n0(v)));
+  const max50 = Math.max(...scaled50, 1);
+  const stats50Html = STAT_ROWS.map(([k, label], i) => {
+    const bv = n0(s50b[i]);
+    const mv = n0(s50m[i]);
+    const delta = mv - bv;
+    const w = Math.min(100, (scaled50[i] / max50) * 100);
+    const isTop = scaled50[i] >= max50 * 0.999;
+    const dTag = delta !== 0
+      ? `<span class="stat-delta ${delta > 0 ? 'is-up' : 'is-dn'}">${delta > 0 ? '+' : ''}${delta}</span>`
+      : '';
+    return `<div class="srow${isTop ? ' is-top' : ''}" title="${esc(label)}: ${bv} → ${mv}"><div class="srow-top"><span>${STAT_SHORT[k] || label}</span><span class="srow-vals">${dTag}<b>${mv}</b></span></div><div class="sbar"><i style="width:${w.toFixed(1)}%"></i></div></div>`;
+  }).join('');
+
+  const bsSum = (mg.bs || []).reduce((a, b) => a + n0(b), 0);
+  let loreNote = 'Áp dụng hệ số Mega chuẩn trong trận: +20% Máu & Công, +15% Thủ, +12% Tốc.';
+  if (Array.isArray(mg.fs) && mg.fs.length === 6) {
+    const fsSum = mg.fs.reduce((a, b) => a + n0(b), 0);
+    const fsDiff = fsSum - bsSum;
+    const pairs = STAT_ROWS.map(([k], i) => `${STAT_SHORT[k]} ${mg.fs[i]}`).join(' · ');
+    loreNote = `Chỉ số gốc Pokédex: BST ${fsSum} (${fsDiff >= 0 ? '+' : ''}${fsDiff}) · ${pairs}`;
+  }
+
+  const ownNote = ownedList.length
+    ? `Bạn đang sở hữu <b>${ownedList.length}</b> ${esc(mg.bn)} trong hồ sơ.`
+    : `Bạn chưa sở hữu ${esc(mg.bn)} — săn Boss hoặc ấp/tiến hóa trên live để mở khóa.`;
+
+  const monTint = hexTint(TYPE_COLOR[(mg.t || [])[0]] || '#a87be6', 0.18);
+  $('bkDetail').innerHTML = `
+    <div class="d-toolbar">
+      <span class="cx-mega-group is-${esc(mg.g)}">${esc(grpLabel)} · #${mg.d}</span>
+      <button type="button" class="close-inline" aria-label="Đóng" data-close>×</button>
+    </div>
+    <div class="d-body">
+      <div class="mega-compare-head" style="--mon-tint:${monTint}">
+        <div class="mc-side">
+          <img class="mc-img" alt="" ${monArt({ dexId: mg.d })}>
+          <div class="mc-name">${esc(mg.bn)}</div>
+          <div class="types">${baseTypesHtml}</div>
+        </div>
+        <span class="mc-arrow" aria-hidden="true">→</span>
+        <div class="mc-side is-evolved">
+          <img class="mc-img" alt="" ${megaFormArtAttr(mg.d, mg.k, false)}>
+          <div class="mc-name">${esc(mg.n)}</div>
+          <div class="types">${megaTypesHtml}</div>
+        </div>
+      </div>
+      ${abHtml}
+      <div class="d-stats-card">
+        <div class="detail-sec-head">
+          <h3>Chỉ số PvP Lv.50</h3>
+          <span class="detail-sec-meta">Tổng ${fmtNum(sumM50)}${sumDelta50 ? ` (${sumDelta50 > 0 ? '+' : ''}${fmtNum(sumDelta50)})` : ''}</span>
+        </div>
+        <div class="slist">${stats50Html}</div>
+        <div class="mega-lore-note">${esc(loreNote)}</div>
+      </div>
+      <div class="bk-effect-box">
+        <div class="bk-effect-title">Kích hoạt trên live</div>
+        <div class="mdesc-main">${mg.g === 'primal' ? 'Tặng quà trên live khi đang dùng ' + esc(mg.bn) + ' để kích hoạt Hồi quy Nguyên Thủy trong trận.' : 'Tặng quà trên live khi đang dùng ' + esc(mg.bn) + ' để kích hoạt ' + esc(mg.n) + ' trong trận.'}</div>
+        <div class="mdesc-alt">${ownNote}</div>
+      </div>
+    </div>`;
+}
+
+// ---- Từ điển Tra cứu (Đặc tính · Chiêu thức · Bí kíp · Mega/Primal)
 let cxTab = 'abilities';
 let cxLimit = 60;
 let cxInited = false;
@@ -1629,6 +1851,7 @@ let cxSpeciesNames = null;
 let cxAbEntries = [];
 let cxMvEntries = [];
 let cxBkEntries = [];
+let cxMegaEntries = [];
 
 function initCodexData() {
   if (cxInited) return;
@@ -1682,9 +1905,29 @@ function initCodexData() {
     return { id, ...bk, effText, te: bk.te || fx.te || '', cd: bk.cd || fx.cd || 8.5, tags: bk.tags?.length ? bk.tags : (fx.tags || []), searchBlob };
   }).sort((a, b) => (b.l - a.l) || (b.p - a.p) || a.n.localeCompare(b.n, 'vi'));
 
+  const grpOrder = { primal: 0, mega: 1, transform: 2 };
+  cxMegaEntries = Object.values(MEGA_FORMS).map((mg) => {
+    const baseAb = resolveMonAbility(mg.d, null);
+    const megaAb = resolveMonAbility(mg.d, mg.k, baseAb);
+    const typeChanged = JSON.stringify(mg.bt || []) !== JSON.stringify(mg.t || []);
+    const abChanged = Boolean(megaAb && baseAb && megaAb.id !== baseAb.id);
+    const bstBase50 = (mg.s50b || []).reduce((a, b) => a + n0(b), 0);
+    const bstMega50 = (mg.s50m || []).reduce((a, b) => a + n0(b), 0);
+    const bstGain50 = bstMega50 - bstBase50;
+    const typeNames = [...(mg.bt || []), ...(mg.t || [])].map((t) => TYPE_VI[t] || t);
+    const searchBlob = normSearch([
+      mg.k, mg.d, mg.bn, mg.n, MEGA_GROUP_VI[mg.g],
+      ...typeNames,
+      baseAb?.nameVi, baseAb?.nameEn,
+      megaAb?.nameVi, megaAb?.nameEn, megaAb?.desc,
+    ].join(' '));
+    return { ...mg, baseAb, megaAb, typeChanged, abChanged, bstBase50, bstMega50, bstGain50, searchBlob };
+  }).sort((a, b) => (grpOrder[a.g] - grpOrder[b.g]) || (a.d - b.d) || a.n.localeCompare(b.n, 'vi'));
+
   if ($('cxCntAb')) $('cxCntAb').textContent = `(${cxAbEntries.length})`;
   if ($('cxCntMv')) $('cxCntMv').textContent = `(${cxMvEntries.length})`;
   if ($('cxCntBk')) $('cxCntBk').textContent = `(${cxBkEntries.length})`;
+  if ($('cxCntMg')) $('cxCntMg').textContent = `(${cxMegaEntries.length})`;
 
   if ($('cxAbCat')) {
     const cats = [...new Set(cxAbEntries.map((x) => x.cat))].sort((a, b) => (ABILITY_CAT_VI[a] || a).localeCompare(ABILITY_CAT_VI[b] || b, 'vi'));
@@ -1711,6 +1954,7 @@ function renderCodex() {
   if ($('cxMvType')) $('cxMvType').hidden = cxTab === 'abilities';
   if ($('cxMvRole')) $('cxMvRole').hidden = cxTab !== 'moves';
   if ($('cxBkFilter')) $('cxBkFilter').hidden = cxTab !== 'bikip';
+  if ($('cxMegaGroup')) $('cxMegaGroup').hidden = cxTab !== 'mega';
 
   let items = [];
   if (cxTab === 'abilities') {
@@ -1734,6 +1978,17 @@ function renderCodex() {
       return true;
     });
     if (pillEl) pillEl.textContent = `${cxMvEntries.length} chiêu thức`;
+  } else if (cxTab === 'mega') {
+    const tp = $('cxMvType')?.value || 'all';
+    const grp = $('cxMegaGroup')?.value || 'all';
+    items = cxMegaEntries.filter((x) => {
+      if (tp !== 'all' && !(x.t || []).includes(tp)) return false;
+      if (grp === 'type_change' && !x.typeChanged) return false;
+      else if (grp !== 'all' && grp !== 'type_change' && x.g !== grp) return false;
+      if (q && !x.searchBlob.includes(q)) return false;
+      return true;
+    });
+    if (pillEl) pillEl.textContent = `${cxMegaEntries.length} dạng tiến hóa`;
   } else {
     const tp = $('cxMvType')?.value || 'all';
     const bkMode = $('cxBkFilter')?.value || 'all';
@@ -1801,6 +2056,27 @@ function renderCodex() {
         ${altBody}${bkBody}
       </div>`;
     }).join('');
+  } else if (cxTab === 'mega') {
+    listEl.innerHTML = shown.map((mg) => {
+      const typesFlow = mg.typeChanged
+        ? `${(mg.bt || []).map(typeIcon).join('')} → ${(mg.t || []).map(typeIcon).join('')}`
+        : (mg.t || []).map(typeIcon).join('');
+      return `<button type="button" class="codex-card is-click" data-cx-mega="${esc(mg.k)}">
+        <div class="cx-head">
+          <img class="cx-mega-art" alt="" loading="lazy" ${megaFormArtAttr(mg.d, mg.k, false)}>
+          <div class="cx-head-main">
+            <div class="cx-title">${esc(mg.n)}</div>
+            <div class="cx-sub cx-types-flow">${typesFlow}<span>${(mg.t || []).map((t) => TYPE_VI[t] || t).join(' / ')}</span>${mg.typeChanged ? '<span class="change-pill">Đổi hệ</span>' : ''}</div>
+          </div>
+          <span class="cx-mega-group is-${esc(mg.g)}">${esc(MEGA_GROUP_VI[mg.g] || 'Mega')}</span>
+        </div>
+        ${mg.megaAb ? `<p class="cx-desc"><b>${esc(mg.megaAb.icon)} ${esc(mg.megaAb.nameVi)}:</b> ${esc(mg.megaAb.desc)}</p>` : ''}
+        <div class="cx-foot">
+          <span class="cx-stat-pill">Lv.50: <b>${fmtNum(mg.bstMega50)}</b> <em class="stat-delta is-up">+${fmtNum(mg.bstGain50)}</em></span>
+          <span>#${mg.d} ${esc(mg.bn)} · Chi tiết ›</span>
+        </div>
+      </button>`;
+    }).join('');
   } else {
     listEl.innerHTML = shown.map((bk) => {
       const tags = (bk.tags || []).slice(0, 5).map((tg) => {
@@ -1836,13 +2112,15 @@ $('cxSearch')?.addEventListener('input', () => {
   clearTimeout(cxTimer);
   cxTimer = setTimeout(() => { cxLimit = 60; renderCodex(); }, 120);
 });
-for (const selId of ['cxAbCat', 'cxMvType', 'cxMvRole', 'cxBkFilter']) {
+for (const selId of ['cxAbCat', 'cxMvType', 'cxMvRole', 'cxBkFilter', 'cxMegaGroup']) {
   $(selId)?.addEventListener('change', () => { cxLimit = 60; renderCodex(); });
 }
 $('btnCodexMore')?.addEventListener('click', () => { cxLimit += 80; renderCodex(); });
 $('codexList')?.addEventListener('click', (e) => {
   const bkEl = e.target.closest('[data-cx-bk]');
-  if (bkEl && bkEl.dataset.cxBk) openBikip(bkEl.dataset.cxBk);
+  if (bkEl && bkEl.dataset.cxBk) { openBikip(bkEl.dataset.cxBk); return; }
+  const mgEl = e.target.closest('[data-cx-mega]');
+  if (mgEl && mgEl.dataset.cxMega) openMegaDetail(mgEl.dataset.cxMega);
 });
 
 sb.auth.onAuthStateChange((event) => {

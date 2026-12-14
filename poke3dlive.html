@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261213compact1">
+  <link rel="stylesheet" href="style.css?v=20261213mega2">
 </head>
 <body>
   <div class="bg-grid" aria-hidden="true"></div>
@@ -348,19 +348,20 @@
         <section class="panel-sec">
           <div class="sec-bar codex-sec-bar">
             <div class="sec-title-wrap">
-              <h2 class="sec">Từ điển Đặc tính, Chiêu thức &amp; Bí kíp <span id="codexTotalPill" class="count-pill"></span></h2>
+              <h2 class="sec">Từ điển Đặc tính, Chiêu, Bí kíp &amp; Mega <span id="codexTotalPill" class="count-pill"></span></h2>
               <span class="sec-sub">Đồng bộ trực tiếp từ dữ liệu chiến đấu trong game</span>
             </div>
             <div class="codex-subtabs" role="tablist" aria-label="Chọn mục tra cứu">
               <button type="button" class="fchip on" data-cx-tab="abilities">Đặc tính <span id="cxCntAb"></span></button>
               <button type="button" class="fchip" data-cx-tab="moves">Chiêu thức <span id="cxCntMv"></span></button>
               <button type="button" class="fchip" data-cx-tab="bikip">Bí kíp <span id="cxCntBk"></span></button>
+              <button type="button" class="fchip" data-cx-tab="mega">Mega / Primal <span id="cxCntMg"></span></button>
             </div>
           </div>
           <div id="codexTools" class="sec-tools codex-tools">
             <div class="search-wrap">
               <svg class="search-ico" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><circle cx="7" cy="7" r="4.8" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="m10.8 10.8 3 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-              <input id="cxSearch" class="tool-search" type="search" placeholder="Tìm tên đặc tính, chiêu thức hoặc hiệu ứng…">
+              <input id="cxSearch" class="tool-search" type="search" placeholder="Tìm đặc tính, chiêu thức, bí kíp hoặc Mega/Primal…">
             </div>
             <select id="cxAbCat" class="tool-select" aria-label="Nhóm đặc tính">
               <option value="all">Tất cả nhóm đặc tính</option>
@@ -384,6 +385,13 @@
               <option value="legend">Bí kíp Huyền thoại</option>
               <option value="normal">Bí kíp Thường</option>
             </select>
+            <select id="cxMegaGroup" class="tool-select" aria-label="Nhóm tiến hóa" hidden>
+              <option value="all">Tất cả dạng</option>
+              <option value="mega">Tiến hóa Mega</option>
+              <option value="primal">Hồi quy Nguyên Thủy</option>
+              <option value="transform">Biến hình đặc biệt</option>
+              <option value="type_change">Đổi hệ khi tiến hóa</option>
+            </select>
           </div>
           <div id="codexSummary" class="codex-summary"></div>
           <div id="codexList" class="codex-grid"></div>
@@ -397,7 +405,7 @@
     <section id="viewCodexGuest" hidden>
       <div class="codex-guest-bar">
         <button type="button" id="btnCodexBack" class="ghost btn-sm">← Quay lại đăng nhập</button>
-        <span class="sec-sub">Từ điển Đặc tính, Chiêu thức &amp; Bí kíp Poke3D Live</span>
+        <span class="sec-sub">Từ điển Đặc tính, Chiêu thức, Bí kíp &amp; Mega/Primal</span>
       </div>
       <div id="codexGuestHost"></div>
     </section>
@@ -416,8 +424,9 @@
   <script src="form-art.js"></script>
   <script src="rank-medals.js"></script>
   <script src="pvp-abilities.js?v=20261213sync1"></script>
-  <script src="move-effects-catalog.js?v=20261213sync1"></script>
-  <script src="bikip-catalog.js?v=20261213sync1"></script>
-  <script type="module" src="app.js?v=20261213compact1"></script>
+  <script src="move-effects-catalog.js?v=20261214sync1"></script>
+  <script src="bikip-catalog.js?v=20261214sync1"></script>
+  <script src="mega-forms-catalog.js?v=20261213mega1"></script>
+  <script type="module" src="app.js?v=20261213mega2"></script>
 </body>
 </html>
