@@ -117,7 +117,7 @@ function resolveMoveInfo(mv, { isReward = false, isTactical = false } = {}) {
     const s = String(tg || '').trim();
     if (s && !tags.includes(s)) tags.push(s);
   };
-  if (isReward) pushTag('Bí kíp · Chiêu thứ 5');
+  if (isReward) pushTag('Bí kíp');
   else if (isTactical) pushTag('Hỗ trợ');
 
   const baseTags = isReward
