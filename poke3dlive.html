@@ -9,8 +9,10 @@
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2312141a'/%3E%3Ccircle cx='16' cy='16' r='10' fill='none' stroke='%23eab64d' stroke-width='2.2'/%3E%3Cpath d='M6 16h6.2M19.8 16H26' stroke='%23eab64d' stroke-width='2.2'/%3E%3Ccircle cx='16' cy='16' r='3.2' fill='%23eab64d'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261213mega2">
+  <link rel="stylesheet" href="style.css?v=20261214online1">
 </head>
 <body>
   <div class="bg-grid" aria-hidden="true"></div>
@@ -31,6 +33,10 @@
           <span class="brand-tag">Cổng hồ sơ</span>
         </div>
         <div class="top-right">
+          <div id="onlineBadge" class="online-badge" role="status" aria-live="polite" title="Số trình duyệt đang mở cổng web">
+            <span class="online-dot" aria-hidden="true"></span>
+            <strong id="onlineCount">—</strong><span class="online-label">đang online</span>
+          </div>
           <button id="btnTopCodex" class="ghost btn-sm top-codex-btn" type="button" title="Tra cứu Đặc tính, Chiêu thức &amp; Bí kíp" aria-label="Tra cứu Đặc tính, Chiêu thức &amp; Bí kíp">
             <svg viewBox="0 0 18 18" width="14" height="14" aria-hidden="true"><path d="M3.5 4.2A1.7 1.7 0 0 1 5.2 2.5h3.3v12.5H5.2a1.7 1.7 0 0 0-1.7 1.5V4.2Zm11 0a1.7 1.7 0 0 0-1.7-1.7H9.5v12.5h3.3a1.7 1.7 0 0 1 1.7 1.5V4.2Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
             <span>Tra cứu</span>
@@ -47,9 +53,14 @@
     <!-- Đăng nhập / đăng ký -->
     <section id="viewAuth" class="auth-layout" hidden>
       <div class="auth-showcase">
-        <div class="eyebrow"><span class="dot"></span>Đồng bộ trực tiếp cùng buổi live TikTok</div>
-        <h1 class="auth-headline">Hồ sơ huấn luyện viên <span>Poke3D Live</span></h1>
-        <p class="auth-lead">Theo dõi toàn bộ đội hình, bảng chỉ số, tuyệt kỹ Bí kíp và thứ hạng PvP của bạn theo thời gian thực ngay trên trình duyệt.</p>
+        <div class="eyebrow"><span class="dot"></span>Hồ sơ từ live TikTok</div>
+        <div class="auth-art" aria-hidden="true">
+          <span class="auth-art-orbit"></span>
+          <img class="auth-art-main" src="assets/mega-thumbs/026-raichu-mega_x.png" width="176" height="176" alt="" fetchpriority="high" decoding="async">
+          <img class="auth-art-side" src="assets/mega-thumbs/658-greninja-mega.png" width="110" height="110" alt="" decoding="async">
+        </div>
+        <h1 class="auth-headline">Đội hình của bạn. <span>Mọi lúc.</span></h1>
+        <p class="auth-lead">Vào xem Pokémon, Bí kíp và thứ hạng ngay khi live cập nhật.</p>
 
         <div class="feature-list">
           <div class="feature-item">
@@ -57,8 +68,7 @@
               <svg viewBox="0 0 20 20" width="17" height="17"><path d="M3.5 10a6.5 6.5 0 1 1 1.7 4.4M3.5 14.5v-4.5H8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
             </span>
             <div>
-              <b>Cập nhật tức thì</b>
-              <p>Mọi trận thắng, Pokémon mới bắt hay mảnh Bí kíp đều tự đồng bộ không cần tải lại trang.</p>
+              <b>Đồng bộ live</b>
             </div>
           </div>
           <div class="feature-item">
@@ -66,8 +76,7 @@
               <svg viewBox="0 0 20 20" width="17" height="17"><path d="M4 14.5h12M6 14.5V9.5m4 5V5.5m4 9V8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
             </span>
             <div>
-              <b>Tra cứu chỉ số &amp; bộ chiêu</b>
-              <p>Xem đủ 6 chỉ số, bậc Trùng sinh, hiệu ứng 4 chiêu chiến đấu và chiêu thứ 5 Bí kíp.</p>
+              <b>Đội hình &amp; chiêu</b>
             </div>
           </div>
           <div class="feature-item">
@@ -75,8 +84,7 @@
               <svg viewBox="0 0 20 20" width="17" height="17"><path d="M6 3.5h8v4a4 4 0 0 1-8 0v-4ZM6 5H3.8A1.3 1.3 0 0 0 2.5 6.3v.5a2.7 2.7 0 0 0 2.7 2.7H6M14 5h2.2a1.3 1.3 0 0 1 1.3 1.3v.5a2.7 2.7 0 0 1-2.7 2.7H14M10 11.5v4.8M7 16.5h6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
             </span>
             <div>
-              <b>Đua Top &amp; phần thưởng tuần</b>
-              <p>Theo dõi bậc huy chương, lịch sử điểm qua từng tuần và Bí kíp thưởng cho Top 1–3.</p>
+              <b>Rank &amp; thưởng</b>
             </div>
           </div>
         </div>
@@ -90,8 +98,8 @@
       <div class="auth-panel">
         <div class="card auth">
           <div class="auth-card-head">
-            <h2>Truy cập hồ sơ</h2>
-            <p>Dùng đúng ID TikTok bạn tham gia chơi trên live.</p>
+            <div><h2>Vào hồ sơ</h2><p>ID TikTok của bạn trên live</p></div>
+            <img src="assets/mega-thumbs/026-raichu-mega_x.png" width="58" height="58" alt="" decoding="async">
           </div>
           <div class="tabs" role="tablist">
             <button type="button" data-tab="login" class="tab active" role="tab" aria-selected="true">Đăng nhập</button>
@@ -114,7 +122,7 @@
               </span>
             </label>
             <button type="submit" class="primary btn-block">Đăng nhập</button>
-            <p class="hint">Quên mật khẩu? Chuyển sang <b>Tạo tài khoản</b> với cùng ID TikTok rồi chọn <b>Lấy lại ID</b>.</p>
+            <p class="hint">Quên mật khẩu? <b>Tạo tài khoản → Lấy lại ID</b> qua bình luận live.</p>
           </form>
 
           <form id="formRegister" class="form" hidden>
@@ -139,7 +147,7 @@
               </span>
             </label>
             <button type="submit" class="primary btn-block">Tạo tài khoản</button>
-            <p class="hint">Tạo xong là vào xem ngay đội hình, chỉ số và bí kíp của bạn.</p>
+            <p class="hint">Tạo xong, vào xem đội hình ngay.</p>
           </form>
 
           <div id="takenBox" class="taken" hidden>
@@ -427,6 +435,6 @@
   <script src="move-effects-catalog.js?v=20261214sync1"></script>
   <script src="bikip-catalog.js?v=20261214sync1"></script>
   <script src="mega-forms-catalog.js?v=20261213mega1"></script>
-  <script type="module" src="app.js?v=20261213mega2"></script>
+  <script type="module" src="app.js?v=20261214online1"></script>
 </body>
 </html>

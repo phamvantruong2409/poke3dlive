@@ -202,9 +202,45 @@ if (!CFG.supabaseUrl || !CFG.supabaseAnonKey || CFG.supabaseAnonKey.startsWith('
 }
 
 const sb = createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, { auth: { persistSession: true, autoRefreshToken: true } });
+// Presence is shared by guests and signed-in players. One browser counts once across tabs.
+const viewerId = (() => {
+  try {
+    let id = localStorage.getItem('pkm_portal_viewer');
+    if (!id) {
+      id = crypto.randomUUID();
+      localStorage.setItem('pkm_portal_viewer', id);
+    }
+    return id;
+  } catch {
+    return crypto.randomUUID();
+  }
+})();
+const onlineChannel = sb.channel('portal-online-v1', { config: { presence: { key: crypto.randomUUID() } } });
+onlineChannel
+  .on('presence', { event: 'sync' }, () => {
+    const viewers = new Set();
+    for (const entries of Object.values(onlineChannel.presenceState())) {
+      for (const entry of entries) if (entry.viewerId) viewers.add(entry.viewerId);
+    }
+    $('onlineCount').textContent = String(viewers.size);
+    $('onlineBadge').classList.add('is-connected');
+  })
+  .subscribe(async (status) => {
+    if (status === 'SUBSCRIBED') await onlineChannel.track({ viewerId });
+    else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+      $('onlineCount').textContent = '—';
+      $('onlineBadge').classList.remove('is-connected');
+    }
+  });
+window.addEventListener('pagehide', () => { void onlineChannel.untrack(); });
+window.addEventListener('pageshow', (event) => {
+  if (event.persisted) void onlineChannel.track({ viewerId });
+});
 let channel = null;
 let pollTimer = null;
 let lastProfile = null;
+let lastProfileStamp = '';
+let lastProfileId = '';
 let myId = '';
 let boardChannel = null;
 let boardTimer = null;
@@ -485,16 +521,28 @@ function startReclaimWatch(userId) {
 async function loadProfile(tiktokId) {
   const { data, error } = await sb.from('player_profiles').select('*').eq('tiktok_id', tiktokId).maybeSingle();
   if (error) return;
+  if (lastProfileId === tiktokId && lastProfileStamp === (data?.updated_at || '')) return;
   renderProfile(tiktokId, data);
+}
+
+async function checkProfileUpdate(tiktokId) {
+  // Poll only the timestamp; Realtime delivers the full row when connected.
+  const { data, error } = await sb.from('player_profiles').select('updated_at').eq('tiktok_id', tiktokId).maybeSingle();
+  if (error) return;
+  if (lastProfileId !== tiktokId || lastProfileStamp !== (data?.updated_at || '')) await loadProfile(tiktokId);
 }
 
 function startProfileWatch(tiktokId, userId) {
   channel = sb.channel('prof-' + tiktokId)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'player_profiles', filter: `tiktok_id=eq.${tiktokId}` },
-      (payload) => renderProfile(tiktokId, payload.new))
+      (payload) => {
+        if (lastProfileId !== tiktokId || lastProfileStamp !== (payload.new?.updated_at || '')) renderProfile(tiktokId, payload.new);
+      })
     .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'player_accounts' }, () => route())
     .subscribe();
-  pollTimer = setInterval(() => loadProfile(tiktokId), 30000);
+  pollTimer = setInterval(() => {
+    if (!document.hidden) void checkProfileUpdate(tiktokId);
+  }, 30000);
 }
 
 function syncBoxTypeOptions(box) {
@@ -756,6 +804,8 @@ function renderRankHistory(d) {
 }
 
 function renderProfile(tiktokId, row) {
+  lastProfileId = tiktokId;
+  lastProfileStamp = row?.updated_at || '';
   const d = row?.data || null;
   $('pName').textContent = row?.display_name || tiktokId;
   $('pHandle').textContent = '@' + tiktokId;
@@ -2125,5 +2175,8 @@ $('codexList')?.addEventListener('click', (e) => {
 
 sb.auth.onAuthStateChange((event) => {
   if (event === 'SIGNED_OUT') route();
+});
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && myId && !$('viewProfile').hidden) void checkProfileUpdate(myId);
 });
 route();
