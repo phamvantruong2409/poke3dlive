@@ -2053,6 +2053,32 @@ button.bk:hover { background: var(--surface-2); border-color: var(--line-strong)
   border-color: rgba(234, 182, 77, 0.36);
   background: linear-gradient(90deg, rgba(234, 182, 77, 0.095), rgba(234, 182, 77, 0.03));
 }
+.bikip-pick-list { gap: 5px; }
+.bikip-pick-row { gap: 6px; padding-right: 6px; }
+.bikip-pick-row .mv { flex: 1; }
+.bikip-pick-row.is-selected {
+  border-color: rgba(234, 182, 77, 0.62);
+  background: linear-gradient(90deg, rgba(234, 182, 77, 0.16), rgba(234, 182, 77, 0.05));
+}
+.bikip-pick-btn {
+  flex: none;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 10px;
+  font-weight: 600;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--text-2);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.bikip-pick-btn:hover:not(:disabled) { color: var(--text); border-color: var(--accent-line); background: var(--surface-3); }
+.bikip-pick-btn.on {
+  background: rgba(52, 211, 153, 0.14);
+  border-color: rgba(52, 211, 153, 0.42);
+  color: #6ee7b7;
+}
+.bikip-pick-btn:disabled { opacity: 0.6; cursor: wait; }
 .mlist .ticon { width: 14px; height: 14px; margin: 0; }
 .mlist .mv {
   all: unset;

@@ -1213,9 +1213,37 @@ function renderDetail() {
     : (m.levelMoves || []).map((mv) => moveLi({ id: mv, name: titleMove(mv) }));
   const reward = m.reward || (m.rewardMove ? { id: m.rewardMove, name: BIKIP[m.rewardMove]?.n || titleMove(m.rewardMove), type: BIKIP[m.rewardMove]?.t, power: BIKIP[m.rewardMove]?.p } : null);
   for (const mv of (m.tactical || []).slice(0, 1)) moves.push(moveLi({ ...mv, type: '', power: 0 }, '', '', { isTactical: true }));
-  const fifth = reward
-    ? `<div class="d-moves-sec is-fifth"><h3>Chiêu thứ 5 · Bí kíp</h3><ul class="mlist">${moveLi(reward, '★ ', ' <small class="muted">· Nộ</small>', { isReward: true }).replace('<li>', '<li class="reward">')}</ul><div class="mdesc" hidden></div></div>`
-    : '';
+  const bikipOptions = Array.isArray(m.bikipOptions) ? m.bikipOptions : [];
+  const prefBikip = String(m.preferredBikipMove || '').trim().toLowerCase();
+  const isRandomBikip = !prefBikip || prefBikip === 'random' || !bikipOptions.some((o) => o.id === prefBikip);
+  let fifth = '';
+  if (bikipOptions.length >= 2) {
+    const pickRows = bikipOptions.map((opt) => {
+      const isSel = !isRandomBikip && prefBikip === opt.id;
+      const liHtml = moveLi({ id: opt.id, name: opt.name, type: opt.type, power: opt.power }, '★ ', '', { isReward: true });
+      const pickBtn = `<button type="button" class="bikip-pick-btn${isSel ? ' on' : ''}" data-bikip-pick="${esc(opt.id)}"${bikipBusy ? ' disabled' : ''}>${isSel ? '✓ Đang dùng' : 'Chọn'}</button>`;
+      return liHtml
+        .replace('<li>', `<li class="reward bikip-pick-row${isSel ? ' is-selected' : ''}">`)
+        .replace('</li>', `${pickBtn}</li>`);
+    }).join('');
+    fifth = `<div class="d-moves-sec is-fifth">
+      <h3>Chiêu thứ 5 · Bí kíp <span class="mega-badge-multi">${bikipOptions.length} bí kíp</span></h3>
+      <p class="mega-hint">Chọn 1 Bí kíp cố định hoặc để Ngẫu nhiên mỗi lần đầy Nộ:</p>
+      <ul class="mlist bikip-pick-list">${pickRows}</ul>
+      <div class="mdesc" hidden></div>
+      <button type="button" class="mega-random-opt${isRandomBikip ? ' on' : ''}" data-bikip-pick="random"${bikipBusy ? ' disabled' : ''}>
+        <span class="mega-rand-ico" aria-hidden="true">🎲</span>
+        <span class="mega-rand-info">
+          <b>Ngẫu nhiên</b>
+          <small>Tự chọn ngẫu nhiên 1 trong ${bikipOptions.length} Bí kíp mỗi lần đầy Nộ</small>
+        </span>
+        <span class="mega-rand-state">${isRandomBikip ? '✓ Đang chọn' : 'Chọn'}</span>
+      </button>
+      <div id="bikipPrefMsg" class="mega-msg"></div>
+    </div>`;
+  } else if (reward) {
+    fifth = `<div class="d-moves-sec is-fifth"><h3>Chiêu thứ 5 · Bí kíp</h3><ul class="mlist">${moveLi(reward, '★ ', ' <small class="muted">· Nộ</small>', { isReward: true }).replace('<li>', '<li class="reward">')}</ul><div class="mdesc" hidden></div></div>`;
+  }
 
   const list = currentGroupUids();
   const pos = list.indexOf(m.uid);
@@ -1414,6 +1442,7 @@ function closeDetail() {
 }
 
 let megaBusy = false;
+let bikipBusy = false;
 
 async function pollPortalAction(table, actionId, timeoutMs = 15000) {
   const deadline = Date.now() + timeoutMs;
@@ -1460,6 +1489,41 @@ async function submitMegaPref(monUid, megaKey) {
     }
   } finally {
     megaBusy = false;
+  }
+}
+
+async function submitBikipPref(monUid, choice) {
+  if (bikipBusy || !monUid || !choice) return;
+  bikipBusy = true;
+  const setBkMsg = (txt, tone = '') => {
+    const el = $('bikipPrefMsg');
+    if (el) {
+      el.textContent = txt;
+      el.className = 'mega-msg' + (tone ? ` is-${tone}` : '');
+    }
+  };
+  const norm = String(choice).trim().toLowerCase();
+  const isRand = norm === 'random';
+  const encodedKey = isRand ? '0:bikip_random' : `0:bikip_${norm.replace(/-/g, '_')}`;
+  setBkMsg(isRand ? 'Đang lưu chế độ Ngẫu nhiên lên live…' : 'Đang lưu Bí kíp đã chọn lên live…', 'wait');
+  try {
+    const { data: actionId, error } = await sb.rpc('request_mega_pref', { p_mon_uid: monUid, p_mega_key: encodedKey });
+    if (error) {
+      setBkMsg(errText(error), 'err');
+      return;
+    }
+    const finalRow = await pollPortalAction('player_mega_actions', actionId);
+    if (!finalRow) {
+      setBkMsg(isRand ? 'Đã gửi chế độ Ngẫu nhiên! Máy live sẽ lưu trong vài giây.' : 'Đã gửi lựa chọn Bí kíp! Máy live sẽ lưu trong vài giây.', 'ok');
+      await loadProfile(myId);
+    } else if (finalRow.status === 'done') {
+      await loadProfile(myId);
+      setBkMsg(finalRow.message || (isRand ? 'Đã đặt chế độ Ngẫu nhiên!' : 'Đã lưu Bí kíp!'), 'ok');
+    } else {
+      setBkMsg(finalRow.message || 'Không lưu được Bí kíp.', 'err');
+    }
+  } finally {
+    bikipBusy = false;
   }
 }
 
@@ -1575,6 +1639,8 @@ $('monDialog').addEventListener('click', (e) => {
   }
   const megaBtn = e.target.closest('[data-mega-key]');
   if (megaBtn && openUid) return submitMegaPref(openUid, megaBtn.dataset.megaKey);
+  const bkPickBtn = e.target.closest('[data-bikip-pick]');
+  if (bkPickBtn && openUid) return submitBikipPref(openUid, bkPickBtn.dataset.bikipPick);
   const mv = e.target.closest('.mv[data-mv]');
   if (mv) showMoveDesc(mv.dataset.mv === openMove ? null : mv.dataset.mv);
 });
