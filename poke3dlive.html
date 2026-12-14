@@ -37,7 +37,7 @@
             <span class="online-dot" aria-hidden="true"></span>
             <strong id="onlineCount">—</strong><span class="online-label">đang online</span>
           </div>
-          <button id="btnTopCodex" class="ghost btn-sm top-codex-btn" type="button" title="Tra cứu Đặc tính, Chiêu thức, Bí kíp, Mega/Primal, Khắc hệ &amp; Pokédex" aria-label="Tra cứu Đặc tính, Chiêu thức, Bí kíp, Mega/Primal, Khắc hệ &amp; Pokédex">
+          <button id="btnTopCodex" class="ghost btn-sm top-codex-btn" type="button" title="Tra cứu Đặc tính, Chiêu thức, Khắc hệ &amp; Pokédex" aria-label="Tra cứu Đặc tính, Chiêu thức, Khắc hệ &amp; Pokédex">
             <svg viewBox="0 0 18 18" width="14" height="14" aria-hidden="true"><path d="M3.5 4.2A1.7 1.7 0 0 1 5.2 2.5h3.3v12.5H5.2a1.7 1.7 0 0 0-1.7 1.5V4.2Zm11 0a1.7 1.7 0 0 0-1.7-1.7H9.5v12.5h3.3a1.7 1.7 0 0 1 1.7 1.5V4.2Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
             <span>Tra cứu</span>
           </button>
@@ -362,8 +362,6 @@
             <div class="codex-subtabs" role="tablist" aria-label="Chọn mục tra cứu">
               <button type="button" class="fchip on" data-cx-tab="abilities">Đặc tính <span id="cxCntAb"></span></button>
               <button type="button" class="fchip" data-cx-tab="moves">Chiêu thức <span id="cxCntMv"></span></button>
-              <button type="button" class="fchip" data-cx-tab="bikip">Bí kíp <span id="cxCntBk"></span></button>
-              <button type="button" class="fchip" data-cx-tab="mega">Mega / Primal <span id="cxCntMg"></span></button>
               <button type="button" class="fchip" data-cx-tab="types">Khắc hệ</button>
               <button type="button" class="fchip" data-cx-tab="pokedex">Pokédex <span id="cxCntDex"></span></button>
             </div>
@@ -390,18 +388,6 @@
               <option value="anti_air">Đánh bay / Rụng bay</option>
               <option value="switch">Ép đổi / Tự đổi</option>
             </select>
-            <select id="cxBkFilter" class="tool-select" aria-label="Lọc bí kíp" hidden>
-              <option value="all">Tất cả Bí kíp</option>
-              <option value="legend">Bí kíp Huyền thoại</option>
-              <option value="normal">Bí kíp Thường</option>
-            </select>
-            <select id="cxMegaGroup" class="tool-select" aria-label="Nhóm tiến hóa" hidden>
-              <option value="all">Tất cả dạng</option>
-              <option value="mega">Tiến hóa Mega</option>
-              <option value="primal">Hồi quy Nguyên Thủy</option>
-              <option value="transform">Biến hình đặc biệt</option>
-              <option value="type_change">Đổi hệ khi tiến hóa</option>
-            </select>
             <select id="cxDexFilter" class="tool-select" aria-label="Lọc Pokédex" hidden>
               <option value="all">Tất cả Pokémon</option>
               <option value="caught">Đã bắt</option>
@@ -422,7 +408,7 @@
     <section id="viewCodexGuest" hidden>
       <div class="codex-guest-bar">
         <button type="button" id="btnCodexBack" class="ghost btn-sm">← Quay lại đăng nhập</button>
-        <span class="sec-sub">Từ điển Đặc tính, Chiêu thức, Bí kíp, Mega/Primal, Khắc hệ &amp; Pokédex</span>
+        <span class="sec-sub">Từ điển Đặc tính, Chiêu thức, Khắc hệ &amp; Pokédex</span>
       </div>
       <div id="codexGuestHost"></div>
     </section>
@@ -446,6 +432,6 @@
   <script src="bikip-catalog.js?v=20261214sync1"></script>
   <script src="mega-forms-catalog.js?v=20261213mega1"></script>
   <script src="type-chart.js?v=20261214dex1"></script>
-  <script type="module" src="app.js?v=20261214codex2"></script>
+  <script type="module" src="app.js?v=20261214codex3"></script>
 </body>
 </html>

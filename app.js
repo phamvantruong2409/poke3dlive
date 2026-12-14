@@ -1895,15 +1895,13 @@ function renderMegaDetail(mg) {
     </div>`;
 }
 
-// ---- Từ điển Tra cứu (Đặc tính · Chiêu thức · Bí kíp · Mega/Primal)
+// ---- Từ điển Tra cứu (Đặc tính · Chiêu thức · Khắc hệ · Pokédex)
 let cxTab = 'abilities';
 let cxLimit = 60;
 let cxInited = false;
 let cxSpeciesNames = null;
 let cxAbEntries = [];
 let cxMvEntries = [];
-let cxBkEntries = [];
-let cxMegaEntries = [];
 let cxDexEntries = null;
 let cxDexLoading = null;
 let cxDexById = new Map();
@@ -2034,37 +2032,8 @@ function initCodexData() {
     return { id, ...fx, isBk, searchBlob };
   }).sort((a, b) => (b.isBk - a.isBk) || (b.p - a.p) || a.n.localeCompare(b.n, 'vi'));
 
-  cxBkEntries = Object.entries(BIKIP).map(([id, bk]) => {
-    const fx = MOVE_FX[id] || {};
-    const speciesText = (bk.s || []).map((s) => s[1]).join(' ');
-    const effText = bk.e || fx.be || fx.e || '';
-    const searchBlob = normSearch([id, bk.n, TYPE_VI[bk.t], effText, bk.te || fx.te, bk.d, speciesText].join(' '));
-    return { id, ...bk, effText, te: bk.te || fx.te || '', cd: bk.cd || fx.cd || 8.5, tags: bk.tags?.length ? bk.tags : (fx.tags || []), searchBlob };
-  }).sort((a, b) => (b.l - a.l) || (b.p - a.p) || a.n.localeCompare(b.n, 'vi'));
-
-  const grpOrder = { primal: 0, mega: 1, transform: 2 };
-  cxMegaEntries = Object.values(MEGA_FORMS).map((mg) => {
-    const baseAb = resolveMonAbility(mg.d, null);
-    const megaAb = resolveMonAbility(mg.d, mg.k, baseAb);
-    const typeChanged = JSON.stringify(mg.bt || []) !== JSON.stringify(mg.t || []);
-    const abChanged = Boolean(megaAb && baseAb && megaAb.id !== baseAb.id);
-    const bstBase50 = (mg.s50b || []).reduce((a, b) => a + n0(b), 0);
-    const bstMega50 = (mg.s50m || []).reduce((a, b) => a + n0(b), 0);
-    const bstGain50 = bstMega50 - bstBase50;
-    const typeNames = [...(mg.bt || []), ...(mg.t || [])].map((t) => TYPE_VI[t] || t);
-    const searchBlob = normSearch([
-      mg.k, mg.d, mg.bn, mg.n, MEGA_GROUP_VI[mg.g],
-      ...typeNames,
-      baseAb?.nameVi, baseAb?.nameEn,
-      megaAb?.nameVi, megaAb?.nameEn, megaAb?.desc,
-    ].join(' '));
-    return { ...mg, baseAb, megaAb, typeChanged, abChanged, bstBase50, bstMega50, bstGain50, searchBlob };
-  }).sort((a, b) => (grpOrder[a.g] - grpOrder[b.g]) || (a.d - b.d) || a.n.localeCompare(b.n, 'vi'));
-
   if ($('cxCntAb')) $('cxCntAb').textContent = `(${cxAbEntries.length})`;
   if ($('cxCntMv')) $('cxCntMv').textContent = `(${cxMvEntries.length})`;
-  if ($('cxCntBk')) $('cxCntBk').textContent = `(${cxBkEntries.length})`;
-  if ($('cxCntMg')) $('cxCntMg').textContent = `(${cxMegaEntries.length})`;
 
   if ($('cxAbCat')) {
     const cats = [...new Set(cxAbEntries.map((x) => x.cat))].sort((a, b) => (ABILITY_CAT_VI[a] || a).localeCompare(ABILITY_CAT_VI[b] || b, 'vi'));
@@ -2093,10 +2062,8 @@ function renderCodex() {
   const hasProfile = Boolean(lastProfile);
   $('cxSearchWrap').hidden = cxTab === 'types';
   if ($('cxAbCat')) $('cxAbCat').hidden = cxTab !== 'abilities';
-  if ($('cxMvType')) $('cxMvType').hidden = !['moves', 'bikip', 'mega'].includes(cxTab);
+  if ($('cxMvType')) $('cxMvType').hidden = cxTab !== 'moves';
   if ($('cxMvRole')) $('cxMvRole').hidden = cxTab !== 'moves';
-  if ($('cxBkFilter')) $('cxBkFilter').hidden = cxTab !== 'bikip';
-  if ($('cxMegaGroup')) $('cxMegaGroup').hidden = cxTab !== 'mega';
   $('cxDexFilter').hidden = cxTab !== 'pokedex' || !hasProfile;
   $('cxAtkType').hidden = cxTab !== 'types';
   $('cxDefType').hidden = cxTab !== 'types';
@@ -2134,17 +2101,6 @@ function renderCodex() {
       return true;
     });
     if (pillEl) pillEl.textContent = `${cxMvEntries.length} chiêu thức`;
-  } else if (cxTab === 'mega') {
-    const tp = $('cxMvType')?.value || 'all';
-    const grp = $('cxMegaGroup')?.value || 'all';
-    items = cxMegaEntries.filter((x) => {
-      if (tp !== 'all' && !(x.t || []).includes(tp)) return false;
-      if (grp === 'type_change' && !x.typeChanged) return false;
-      else if (grp !== 'all' && grp !== 'type_change' && x.g !== grp) return false;
-      if (q && !x.searchBlob.includes(q)) return false;
-      return true;
-    });
-    if (pillEl) pillEl.textContent = `${cxMegaEntries.length} dạng tiến hóa`;
   } else if (cxTab === 'pokedex') {
     if (!hasProfile) {
       items = cxDexEntries.filter((sp) => !q || sp.searchBlob.includes(q));
@@ -2158,17 +2114,6 @@ function renderCodex() {
       });
       if (pillEl) pillEl.textContent = `${caught.size}/${cxDexEntries.length} đã bắt`;
     }
-  } else {
-    const tp = $('cxMvType')?.value || 'all';
-    const bkMode = $('cxBkFilter')?.value || 'all';
-    items = cxBkEntries.filter((x) => {
-      if (tp !== 'all' && x.t !== tp) return false;
-      if (bkMode === 'legend' && !x.l) return false;
-      if (bkMode === 'normal' && x.l) return false;
-      if (q && !x.searchBlob.includes(q)) return false;
-      return true;
-    });
-    if (pillEl) pillEl.textContent = `${cxBkEntries.length} bí kíp`;
   }
 
   const shown = items.slice(0, cxLimit);
@@ -2216,48 +2161,6 @@ function renderCodex() {
         <img class="dex-art" alt="" loading="lazy" decoding="async" ${monArt({ dexId: sp.id })}>
         <b>${isUnlocked ? esc(sp.name) : '???'}</b>
         <span class="dex-types">${isUnlocked ? (sp.types || []).map(typeIcon).join('') : 'Chưa bắt'}</span>
-      </button>`;
-    }).join('');
-  } else if (cxTab === 'mega') {
-    listEl.innerHTML = shown.map((mg) => {
-      const typesFlow = mg.typeChanged
-        ? `${(mg.bt || []).map(typeIcon).join('')} → ${(mg.t || []).map(typeIcon).join('')}`
-        : (mg.t || []).map(typeIcon).join('');
-      return `<button type="button" class="codex-card is-click" data-cx-mega="${esc(mg.k)}">
-        <div class="cx-head">
-          <img class="cx-mega-art" alt="" loading="lazy" ${megaFormArtAttr(mg.d, mg.k, false)}>
-          <div class="cx-head-main">
-            <div class="cx-title">${esc(mg.n)}</div>
-            <div class="cx-sub cx-types-flow">${typesFlow}<span>${(mg.t || []).map((t) => TYPE_VI[t] || t).join(' / ')}</span>${mg.typeChanged ? '<span class="change-pill">Đổi hệ</span>' : ''}</div>
-          </div>
-          <span class="cx-mega-group is-${esc(mg.g)}">${esc(MEGA_GROUP_VI[mg.g] || 'Mega')}</span>
-        </div>
-        ${mg.megaAb ? `<p class="cx-desc"><b>${esc(mg.megaAb.icon)} ${esc(mg.megaAb.nameVi)}:</b> ${esc(mg.megaAb.desc)}</p>` : ''}
-        <div class="cx-foot">
-          <span class="cx-stat-pill">Lv.50: <b>${fmtNum(mg.bstMega50)}</b> <em class="stat-delta is-up">+${fmtNum(mg.bstGain50)}</em></span>
-          <span>#${mg.d} ${esc(mg.bn)} · Chi tiết ›</span>
-        </div>
-      </button>`;
-    }).join('');
-  } else {
-    listEl.innerHTML = shown.map((bk) => {
-      const tags = (bk.tags || []).slice(0, 5).map((tg) => {
-        const cls = tg.includes('Bí kíp') ? 'mtag is-bk' : (tg.startsWith('Hồi') ? 'mtag is-cd' : 'mtag');
-        return `<span class="${cls}">${esc(tg)}</span>`;
-      }).join('');
-      const learnersPreview = (bk.s || []).slice(0, 4).map((x) => x[1]).join(', ');
-      return `<button type="button" class="codex-card is-click" data-cx-bk="${esc(bk.id)}">
-        <div class="cx-head">
-          <img class="ticon" style="width:28px;height:28px;border-radius:6px;object-fit:cover" src="${bikipIcon(bk.id)}" alt="" loading="lazy">
-          <div class="cx-head-main">
-            <div class="cx-title">★ ${esc(bk.n)} ${bk.l ? '<small class="stars">· Huyền thoại</small>' : ''}</div>
-            <div class="cx-sub">${typeIcon(bk.t)}${esc(TYPE_VI[bk.t] || bk.t)} · ${bk.c === 'physical' ? 'Vật lý' : bk.c === 'status' ? 'Phòng ngự' : 'Đặc biệt'}${bk.p ? ` · Sức mạnh ${bk.p}` : ''}</div>
-          </div>
-        </div>
-        ${tags ? `<div class="mtags">${tags}</div>` : ''}
-        <p class="cx-desc">${esc(bk.effText)}</p>
-        ${bk.te ? `<div class="cx-alt"><b>Ô Hỗ trợ:</b> ${esc(bk.te)}</div>` : ''}
-        <div class="cx-foot"><span>${bk.s?.length || 0} loài học được${learnersPreview ? ` (${esc(learnersPreview)}…)` : ''}</span><span>Xem chi tiết ›</span></div>
       </button>`;
     }).join('');
   }
@@ -2421,8 +2324,6 @@ function openCodexDex(dexId) {
   resist.sort((a, b) => a.mult - b.mult);
 
   const defChipsHtml = (arr) => arr.map(({ type, mult }) => `<span class="dex-def-chip">${typeIcon(type)}${esc(TYPE_VI[type])}<b>×${mult}</b></span>`).join('');
-  const megaForms = cxMegaEntries.filter((mg) => Number(mg.d) === sp.id);
-  const learnBikips = cxBkEntries.filter((bk) => (bk.s || []).some(([d]) => Number(d) === sp.id));
 
   $('codexDetail').innerHTML = `
     <div class="d-toolbar">
@@ -2460,16 +2361,6 @@ function openCodexDex(dexId) {
           ${immune.length ? `<div class="dex-def-row is-immune"><span class="dex-def-label">Miễn</span><div class="dex-def-chips">${defChipsHtml(immune)}</div></div>` : ''}
         </div>
       </div>
-      ${megaForms.length ? `
-        <h3>Tiến hóa / Biến hình · ${megaForms.length}</h3>
-        <div class="learners">
-          ${megaForms.map((mg) => `<button type="button" class="ln cx-pill-btn" data-cx-open-mega="${esc(mg.k)}">${esc(mg.n)}</button>`).join('')}
-        </div>` : ''}
-      ${learnBikips.length ? `
-        <h3>Bí kíp học được · ${learnBikips.length}</h3>
-        <div class="learners">
-          ${learnBikips.map((bk) => `<button type="button" class="ln cx-pill-btn" data-cx-open-bk="${esc(bk.id)}">★ ${esc(bk.n)}</button>`).join('')}
-        </div>` : ''}
     </div>`;
   if (!$('codexDialog').open) $('codexDialog').showModal();
 }
@@ -2485,15 +2376,11 @@ $('cxSearch')?.addEventListener('input', () => {
   clearTimeout(cxTimer);
   cxTimer = setTimeout(() => { cxLimit = 60; renderCodex(); }, 120);
 });
-for (const selId of ['cxAbCat', 'cxMvType', 'cxMvRole', 'cxBkFilter', 'cxMegaGroup', 'cxDexFilter', 'cxAtkType', 'cxDefType']) {
+for (const selId of ['cxAbCat', 'cxMvType', 'cxMvRole', 'cxDexFilter', 'cxAtkType', 'cxDefType']) {
   $(selId)?.addEventListener('change', () => { cxLimit = 60; renderCodex(); });
 }
 $('btnCodexMore')?.addEventListener('click', () => { cxLimit += 80; renderCodex(); });
 $('codexList')?.addEventListener('click', (e) => {
-  const bkEl = e.target.closest('[data-cx-bk]');
-  if (bkEl && bkEl.dataset.cxBk) { openBikip(bkEl.dataset.cxBk); return; }
-  const mgEl = e.target.closest('[data-cx-mega]');
-  if (mgEl && mgEl.dataset.cxMega) { openMegaDetail(mgEl.dataset.cxMega); return; }
   const abEl = e.target.closest('[data-cx-ability]');
   if (abEl && abEl.dataset.cxAbility) { openCodexAbility(abEl.dataset.cxAbility); return; }
   const mvEl = e.target.closest('[data-cx-move]');
