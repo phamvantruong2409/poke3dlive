@@ -153,19 +153,17 @@ function resolvePortalNature(m) {
   return { ...pool[h % pool.length], fromServer: false };
 }
 
+// Thư viện chiêu riêng của loài (learnset do máy live gửi lên). Chỉ chiêu tấn công (có sức mạnh),
+// không phải Bí kíp và chưa nằm trong bộ chiêu hiện tại — đúng những gì game chấp nhận khi đổi chiêu.
 function getMoveLibraryForMon(m) {
-  if (Array.isArray(m?.moveLibrary) && m.moveLibrary.length) {
-    return m.moveLibrary.filter((id) => id && !BIKIP[id]);
-  }
-  const types = new Set((m?.types || []).map((t) => String(t).toLowerCase()));
+  if (!Array.isArray(m?.moveLibrary) || !m.moveLibrary.length) return [];
   const current = new Set([
-    ...(Array.isArray(m?.moves) ? m.moves.map((mv) => String(mv?.id || mv?.name || '').toLowerCase()) : []),
-    ...(Array.isArray(m?.levelMoves) ? m.levelMoves.map((id) => String(id).toLowerCase()) : []),
+    ...(Array.isArray(m?.moves) ? m.moves.map((mv) => String(mv?.id || '').toLowerCase()) : []),
+    ...(Array.isArray(m?.tactical) ? m.tactical.map((mv) => String(mv?.id || '').toLowerCase()) : []),
   ]);
-  const pool = Object.entries(MOVE_FX || {})
-    .filter(([id, fx]) => !BIKIP[id] && (types.has(String(fx?.t || '').toLowerCase()) || String(fx?.t || '').toLowerCase() === 'normal'))
-    .map(([id]) => id);
-  return [...new Set([...current, ...pool])].slice(0, 18);
+  return [...new Set(m.moveLibrary.map((id) => String(id || '').trim().toLowerCase()))]
+    .filter((id) => id && !BIKIP[id] && !current.has(id) && Number(MOVE_FX[id]?.p) > 0)
+    .sort((a, b) => (Number(MOVE_FX[b]?.p) || 0) - (Number(MOVE_FX[a]?.p) || 0));
 }
 
 function resolveMonAbility(dexId, formKey = null, fallback = null) {
@@ -1121,59 +1119,26 @@ function bikipItems(bk) {
 
 let activeFusionMons = [];
 
-function getAvailableNecrozmaFusions(mon, list = activeFusionMons) {
+const PORTAL_FUSION_RECIPES = [
+  { fuseKey: '0:fuse_646_black', formKey: '646:black', coreDexId: 646, coreName: 'Kyurem', partnerDexId: 644, partnerName: 'Zekrom', targetName: 'Black Kyurem', types: ['dragon', 'ice'] },
+  { fuseKey: '0:fuse_646_white', formKey: '646:white', coreDexId: 646, coreName: 'Kyurem', partnerDexId: 643, partnerName: 'Reshiram', targetName: 'White Kyurem', types: ['dragon', 'ice'] },
+  { fuseKey: '0:fuse_800_dusk_mane', formKey: '800:dusk_mane', coreDexId: 800, coreName: 'Necrozma', partnerDexId: 791, partnerName: 'Solgaleo', targetName: 'Dusk Mane Necrozma', types: ['psychic', 'steel'] },
+  { fuseKey: '0:fuse_800_dawn_wings', formKey: '800:dawn_wings', coreDexId: 800, coreName: 'Necrozma', partnerDexId: 792, partnerName: 'Lunala', targetName: 'Dawn Wings Necrozma', types: ['psychic', 'ghost'] },
+  { fuseKey: '0:fuse_898_ice_rider', formKey: '898:ice_rider', coreDexId: 898, coreName: 'Calyrex', partnerDexId: 896, partnerName: 'Glastrier', targetName: 'Calyrex Ice Rider', types: ['psychic', 'ice'] },
+  { fuseKey: '0:fuse_898_shadow_rider', formKey: '898:shadow_rider', coreDexId: 898, coreName: 'Calyrex', partnerDexId: 897, partnerName: 'Spectrier', targetName: 'Calyrex Shadow Rider', types: ['psychic', 'ghost'] },
+];
+
+function getAvailableFusions(mon, list = activeFusionMons) {
   if (!mon || mon.formKey) return [];
   const src = Array.isArray(list) ? list : [];
   const dex = Number(mon.dexId) || 0;
-  if (dex !== 800 && dex !== 791 && dex !== 792) return [];
   const hasBase = (id) => src.some((x) => x && x.uid !== mon.uid && !x.formKey && Number(x.dexId) === id);
-  const out = [];
-  if (dex === 800) {
-    if (hasBase(791)) {
-      out.push({
-        fuseKey: '0:fuse_800_dusk_mane',
-        formKey: '800:dusk_mane',
-        targetName: 'Dusk Mane Necrozma',
-        partnerDexId: 791,
-        partnerName: 'Solgaleo',
-        types: ['psychic', 'steel'],
-      });
-    }
-    if (hasBase(792)) {
-      out.push({
-        fuseKey: '0:fuse_800_dawn_wings',
-        formKey: '800:dawn_wings',
-        targetName: 'Dawn Wings Necrozma',
-        partnerDexId: 792,
-        partnerName: 'Lunala',
-        types: ['psychic', 'ghost'],
-      });
-    }
-  } else if (dex === 791 && hasBase(800)) {
-    out.push({
-      fuseKey: '0:fuse_800_dusk_mane',
-      formKey: '800:dusk_mane',
-      targetName: 'Dusk Mane Necrozma',
-      partnerDexId: 800,
-      partnerName: 'Necrozma',
-      types: ['psychic', 'steel'],
-    });
-  } else if (dex === 792 && hasBase(800)) {
-    out.push({
-      fuseKey: '0:fuse_800_dawn_wings',
-      formKey: '800:dawn_wings',
-      targetName: 'Dawn Wings Necrozma',
-      partnerDexId: 800,
-      partnerName: 'Necrozma',
-      types: ['psychic', 'ghost'],
-    });
-  }
-  return out;
+  return PORTAL_FUSION_RECIPES.filter((r) => (dex === r.coreDexId && hasBase(r.partnerDexId)) || (dex === r.partnerDexId && hasBase(r.coreDexId)));
 }
 
 function squadCard(m, idx, active, prev) {
   const changed = prev.size && prev.get(m.uid) !== JSON.stringify(m);
-  const canFuse = getAvailableNecrozmaFusions(m).length > 0;
+  const canFuse = getAvailableFusions(m).length > 0;
   const typesHtml = (m.types || []).length
     ? `<span class="mon-types">${m.types.map((t) => typeIcon(t)).join('')}</span>`
     : '';
@@ -1188,7 +1153,7 @@ function squadCard(m, idx, active, prev) {
     <div class="sq-head">
       ${active ? '<span class="sq-active-badge">★ Ra sân</span>' : `<span class="sq-slot">#${slotNum}</span>`}
       <span class="sq-badges">
-        ${canFuse ? '<span class="fuse-ready-badge" title="Có thể dung hợp với Solgaleo/Lunala">✦ Dung hợp</span>' : ''}
+        ${canFuse ? '<span class="fuse-ready-badge" title="Đủ điều kiện dung hợp">✦ Dung hợp</span>' : ''}
         ${m.isShiny ? '<span class="shiny-tag" title="Shiny">✦<span class="tag-txt"> Shiny</span></span>' : ''}
         ${m.stars ? `<span class="star-tag" title="Trùng sinh ${m.stars} lần">★${m.stars}</span>` : ''}
       </span>
@@ -1211,7 +1176,7 @@ function squadCard(m, idx, active, prev) {
 
 function boxCard(m, prev, showBoxPrefix = false) {
   const changed = prev.size && prev.get(m.uid) !== JSON.stringify(m);
-  const canFuse = getAvailableNecrozmaFusions(m).length > 0;
+  const canFuse = getAvailableFusions(m).length > 0;
   const typesHtml = (m.types || []).length
     ? `<span class="mon-types">${m.types.map((t) => typeIcon(t)).join('')}</span>`
     : '';
@@ -1253,6 +1218,8 @@ let openGroup = 'team';
 let openMove = null;
 let openMegaPreviewKey = null;
 let detailMoveInfoMap = new Map();
+// Bảng đổi chiêu (Thẻ Đổi Chiêu Thức): giữ trạng thái qua các lần vẽ lại hộp chi tiết.
+const moveSwap = { uid: null, open: false, from: null, to: null, busy: false, msg: '', tone: '' };
 
 function currentGroupUids() {
   if (openGroup === 'team') return (lastProfile?.team || []).map((m) => m.uid);
@@ -1385,8 +1352,9 @@ function renderDetail() {
     const inner = `${extra}${dot}<span>${esc(info.name)}${suffix}</span>${rightBadge}`;
     return `<li><button type="button" class="mv" data-mv="${esc(key)}" aria-expanded="false">${inner}</button></li>`;
   };
+  const swappedIds = new Set(Object.values(m.moveOverrides || {}).map((x) => String(x).toLowerCase()));
   const moves = Array.isArray(m.moves)
-    ? m.moves.map((mv) => moveLi(mv))
+    ? m.moves.map((mv) => moveLi(mv, '', swappedIds.has(String(mv?.id || '').toLowerCase()) ? '<small class="mv-swapped">đã đổi</small>' : ''))
     : (m.levelMoves || []).map((mv) => moveLi({ id: mv, name: titleMove(mv) }));
   const reward = m.reward || (m.rewardMove ? { id: m.rewardMove, name: BIKIP[m.rewardMove]?.n || titleMove(m.rewardMove), type: BIKIP[m.rewardMove]?.t, power: BIKIP[m.rewardMove]?.p } : null);
   for (const mv of (m.tactical || []).slice(0, 1)) moves.push(moveLi({ ...mv, type: '', power: 0 }, '', '', { isTactical: true }));
@@ -1521,7 +1489,7 @@ function renderDetail() {
     ? `<button type="button" class="mega-back-btn" data-mega-preview="">← Dạng gốc</button>`
     : '';
 
-  const fusionOpts = getAvailableNecrozmaFusions(m);
+  const fusionOpts = getAvailableFusions(m);
   const fusionHtml = fusionOpts.length ? `<div class="fuse-card">
     <div class="mega-sec-head">
       <h3>Dung hợp Vĩnh viễn <span class="fuse-pill">Đủ điều kiện</span></h3>
@@ -1529,14 +1497,14 @@ function renderDetail() {
     <p class="fuse-desc">Bạn đang sở hữu đủ nguyên liệu để hợp nhất. <b>2 Pokémon gốc sẽ biến mất</b> và thế chỗ trực tiếp bởi dạng dung hợp này.</p>
     <div class="fuse-list">${fusionOpts.map((f) => {
       const fTypes = f.types.map((t) => typeIcon(t)).join('');
-      const fArt = monArt({ dexId: 800, formKey: f.formKey, isShiny: m.isShiny });
+      const fArt = monArt({ dexId: f.coreDexId, formKey: f.formKey, isShiny: m.isShiny });
       return `<div class="fuse-opt-row">
         <img class="mega-opt-img" alt="" ${fArt}>
         <div class="fuse-opt-info">
           <div class="fuse-opt-title"><b>${esc(f.targetName)}</b><span class="evo-types">${fTypes}</span></div>
-          <small>Cần: Necrozma + ${esc(f.partnerName)} (chưa dung hợp)</small>
+          <small>Cần: ${esc(f.coreName)} + ${esc(f.partnerName)} (chưa dung hợp)</small>
         </div>
-        <button type="button" class="fuse-btn" data-fuse-key="${esc(f.fuseKey)}" data-fuse-uid="${esc(m.uid)}" data-fuse-label="${esc(f.targetName)}" data-fuse-partner="${esc(f.partnerName)}"${fuseBusy ? ' disabled' : ''}>✦ Dung hợp</button>
+        <button type="button" class="fuse-btn" data-fuse-key="${esc(f.fuseKey)}" data-fuse-uid="${esc(m.uid)}"${fuseBusy ? ' disabled' : ''}>✦ Dung hợp</button>
       </div>`;
     }).join('')}</div>
     <div id="fuseMsg" class="mega-msg"></div>
@@ -1573,23 +1541,11 @@ function renderDetail() {
       ${moves.length ? `<div class="d-moves-sec">
         <div class="detail-sec-head">
           <h3>4 chiêu <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:400">· bấm xem hiệu ứng</span></h3>
-          <button type="button" class="ghost btn-sm" data-toggle-movelib>Đổi chiêu (Thẻ · 10 xu)</button>
+          ${Array.isArray(m.moves) && m.moves.length ? `<button type="button" class="ghost btn-sm" data-toggle-movelib aria-expanded="${moveSwap.open ? 'true' : 'false'}">${moveSwap.open ? 'Đóng đổi chiêu' : 'Đổi chiêu'}</button>` : ''}
         </div>
         <ul class="mlist">${moves.join('')}</ul>
         <div class="mdesc" hidden></div>
-        <div id="moveLibPanel" class="move-lib-panel" hidden>
-          <div class="move-lib-head">
-            <b>Thư viện chiêu thức của ${esc(m.name)}</b>
-            <small class="muted">Chỉ chứa chiêu riêng của loài (trừ Bí kíp) · Đổi 1 chiêu cần 1 Thẻ Đổi Chiêu (10 xu)</small>
-          </div>
-          <div class="move-lib-grid">
-            ${getMoveLibraryForMon(m).map((mvId) => {
-              const info = resolveMoveInfo({ id: mvId, name: titleMove(mvId) });
-              return `<button type="button" class="move-lib-chip" data-pick-lib-move="${esc(mvId)}">${info.type ? typeIcon(info.type) : ''}<span>${esc(info.name)}</span>${info.power ? `<em>${info.power}</em>` : ''}</button>`;
-            }).join('')}
-          </div>
-          <p id="moveLibMsg" class="msg"></p>
-        </div>
+        ${Array.isArray(m.moves) && m.moves.length ? renderMoveSwapPanel(m) : ''}
       </div>` : ''}${fifth}
     </div>`;
   showMoveDesc(openMove);
@@ -1630,7 +1586,11 @@ function showMoveDesc(key) {
 }
 
 function openDetail(uid, group = 'team') {
-  if (uid !== openUid) { openMove = null; openMegaPreviewKey = null; }
+  if (uid !== openUid) {
+    openMove = null;
+    openMegaPreviewKey = null;
+    Object.assign(moveSwap, { uid, open: false, from: null, to: null, msg: '', tone: '' });
+  }
   openUid = uid;
   openGroup = group;
   renderDetail();
@@ -1647,10 +1607,11 @@ let megaBusy = false;
 let bikipBusy = false;
 let fuseBusy = false;
 
-async function submitFusionAction(monUid, fuseKey, targetName, partnerName) {
-  if (fuseBusy || !monUid || !fuseKey) return;
+async function submitFusionAction(monUid, fuseKey) {
+  const recipe = PORTAL_FUSION_RECIPES.find((r) => r.fuseKey === fuseKey);
+  if (fuseBusy || !monUid || !recipe) return;
   const okConfirm = window.confirm(
-    `Xác nhận Dung hợp thành ${targetName}?\n\nLưu ý: Necrozma và ${partnerName} gốc sẽ biến mất hoàn toàn và được thay thế bởi ${targetName}.`,
+    `Xác nhận Dung hợp thành ${recipe.targetName}?\n\nLưu ý: ${recipe.coreName} và ${recipe.partnerName} gốc sẽ biến mất hoàn toàn và được thay thế bởi ${recipe.targetName}.`,
   );
   if (!okConfirm) return;
   fuseBusy = true;
@@ -1661,33 +1622,30 @@ async function submitFusionAction(monUid, fuseKey, targetName, partnerName) {
       el.className = 'mega-msg' + (tone ? ` is-${tone}` : '');
     }
   };
-  setFuseMsg(`Đang dung hợp thành ${targetName}…`, 'wait');
+  setFuseMsg(`Đang dung hợp thành ${recipe.targetName}…`, 'wait');
   try {
     if (isLocalAdminTest() && lastProfile) {
       const team = Array.isArray(lastProfile.team) ? lastProfile.team : [];
       const box = Array.isArray(lastProfile.box) ? lastProfile.box : [];
-      const isDusk = fuseKey === '0:fuse_800_dusk_mane';
-      const targetFormKey = isDusk ? '800:dusk_mane' : '800:dawn_wings';
-      const partnerDex = isDusk ? 791 : 792;
       const clicked = [...team, ...box].find((x) => x && x.uid === monUid);
       const clickedDex = Number(clicked?.dexId) || 0;
-      const necro = clickedDex === 800 ? clicked : [...team, ...box].find((x) => x && x.uid !== monUid && !x.formKey && Number(x.dexId) === 800);
-      const partner = clickedDex === partnerDex ? clicked : [...team, ...box].find((x) => x && x.uid !== monUid && !x.formKey && Number(x.dexId) === partnerDex);
-      if (!necro || !partner) {
-        setFuseMsg(`Không tìm thấy đủ Necrozma và ${partnerName} chưa dung hợp.`, 'err');
+      const coreMon = clickedDex === recipe.coreDexId ? clicked : [...team, ...box].find((x) => x && x.uid !== monUid && !x.formKey && Number(x.dexId) === recipe.coreDexId);
+      const partnerMon = clickedDex === recipe.partnerDexId ? clicked : [...team, ...box].find((x) => x && x.uid !== monUid && !x.formKey && Number(x.dexId) === recipe.partnerDexId);
+      if (!coreMon || !partnerMon) {
+        setFuseMsg(`Không tìm thấy đủ ${recipe.coreName} và ${recipe.partnerName} chưa dung hợp.`, 'err');
         return;
       }
-      const necroInTeam = team.includes(necro);
-      const partnerInTeam = team.includes(partner);
-      const keep = (necroInTeam || !partnerInTeam) ? necro : partner;
-      const drop = keep === necro ? partner : necro;
-      keep.dexId = 800;
-      keep.formKey = targetFormKey;
-      keep.name = targetName;
-      keep.types = isDusk ? ['psychic', 'steel'] : ['psychic', 'ghost'];
-      keep.level = Math.max(Number(necro.level) || 1, Number(partner.level) || 1);
-      keep.stars = Math.max(Number(necro.stars) || 0, Number(partner.stars) || 0);
-      keep.isShiny = Boolean(necro.isShiny || partner.isShiny);
+      const coreInTeam = team.includes(coreMon);
+      const partnerInTeam = team.includes(partnerMon);
+      const keep = (coreInTeam || !partnerInTeam) ? coreMon : partnerMon;
+      const drop = keep === coreMon ? partnerMon : coreMon;
+      keep.dexId = recipe.coreDexId;
+      keep.formKey = recipe.formKey;
+      keep.name = recipe.targetName;
+      keep.types = [...recipe.types];
+      keep.level = Math.max(Number(coreMon.level) || 1, Number(partnerMon.level) || 1);
+      keep.stars = Math.max(Number(coreMon.stars) || 0, Number(partnerMon.stars) || 0);
+      keep.isShiny = Boolean(coreMon.isShiny || partnerMon.isShiny);
       keep.evoChain = [];
       const tDrop = team.indexOf(drop);
       if (tDrop >= 0) team.splice(tDrop, 1);
@@ -1695,7 +1653,7 @@ async function submitFusionAction(monUid, fuseKey, targetName, partnerName) {
       if (bDrop >= 0) box.splice(bDrop, 1);
       openUid = keep.uid;
       render(lastProfile);
-      setFuseMsg(`Dung hợp thành công! Đã nhận ${targetName}.`, 'ok');
+      setFuseMsg(`Dung hợp thành công! Đã nhận ${recipe.targetName}.`, 'ok');
       return;
     }
     const { data: actionId, error } = await sb.rpc('request_mega_pref', { p_mon_uid: monUid, p_mega_key: fuseKey });
@@ -1709,7 +1667,7 @@ async function submitFusionAction(monUid, fuseKey, targetName, partnerName) {
       await loadProfile(myId);
     } else if (finalRow.status === 'done') {
       await loadProfile(myId);
-      setFuseMsg(finalRow.message || `Dung hợp thành công thành ${targetName}!`, 'ok');
+      setFuseMsg(finalRow.message || `Dung hợp thành công thành ${recipe.targetName}!`, 'ok');
     } else {
       setFuseMsg(finalRow.message || 'Không thể dung hợp lúc này.', 'err');
     }
@@ -1731,6 +1689,94 @@ async function pollPortalAction(table, actionId, timeoutMs = 15000) {
     if (row && row.status !== 'pending') return row;
   }
   return null;
+}
+
+// ---- Đổi chiêu bằng Thẻ Đổi Chiêu Thức: chọn chiêu cần thay → chọn chiêu mới → máy live lưu vào mon.moveOverrides.
+function getMoveCardCount() {
+  if (isLocalAdminTest()) return Math.max(0, Number(localStorage.getItem(LOCAL_ADMIN_CARDS_KEY) || 0));
+  return n0(lastProfile?.items?.moveRelearnCards ?? lastProfile?.moveCards ?? 0);
+}
+
+function useMoveCard() {
+  if (!isLocalAdminTest()) return; // bản thật: máy chủ cửa hàng trừ thẻ khi bật backend
+  try { localStorage.setItem(LOCAL_ADMIN_CARDS_KEY, String(Math.max(0, getMoveCardCount() - 1))); } catch { /* ignore */ }
+}
+
+const moveSwapKeyPart = (id) => String(id || '').trim().toLowerCase().replace(/-/g, '_');
+
+function renderMoveSwapPanel(m) {
+  const cards = getMoveCardCount();
+  const current = (m.moves || []).map((mv) => resolveMoveInfo(mv)).filter((x) => x.id);
+  const lib = getMoveLibraryForMon(m);
+  const from = current.some((x) => x.id === moveSwap.from) ? moveSwap.from : null;
+  const to = lib.includes(moveSwap.to) ? moveSwap.to : null;
+  const busy = moveSwap.busy;
+  const hasOverrides = m.moveOverrides && Object.keys(m.moveOverrides).length > 0;
+  const chip = (info, attr, on) => `<button type="button" class="move-lib-chip${on ? ' is-on' : ''}" ${attr}${busy ? ' disabled' : ''} aria-pressed="${on ? 'true' : 'false'}">${info.type ? typeIcon(info.type) : ''}<span>${esc(info.name)}</span>${info.power ? `<em>${info.power}</em>` : ''}</button>`;
+  const fromName = from ? current.find((x) => x.id === from)?.name : '';
+  const toName = to ? resolveMoveInfo({ id: to }).name : '';
+  let actionBtn;
+  if (from && to && cards <= 0) {
+    actionBtn = '<button type="button" class="primary btn-sm" data-move-swap-buy>Mua Thẻ Đổi Chiêu (10 xu)</button>';
+  } else {
+    const label = busy ? 'Đang đổi…' : (!from ? 'Chọn chiêu muốn thay' : (!to ? 'Chọn chiêu mới' : `Đổi ${fromName} → ${toName} · 1 thẻ`));
+    actionBtn = `<button type="button" class="primary btn-sm" data-move-swap-go${!from || !to || busy ? ' disabled' : ''}>${esc(label)}</button>`;
+  }
+  const toneCls = moveSwap.tone === 'ok' ? ' ok' : (moveSwap.tone === 'wait' ? ' is-wait' : '');
+  return `<div id="moveLibPanel" class="move-lib-panel"${moveSwap.open ? '' : ' hidden'}>
+    <div class="move-lib-head">
+      <b>Đổi chiêu cho ${esc(m.name)}</b>
+      <span class="move-card-count">Thẻ đổi chiêu: <b class="tnum">${fmtNum(cards)}</b></span>
+    </div>
+    <div class="move-swap-step"><span>1</span>Chọn chiêu muốn thay</div>
+    <div class="move-lib-grid is-from">${current.map((info) => chip(info, `data-swap-from="${esc(info.id)}"`, info.id === from)).join('')}</div>
+    <div class="move-swap-step"><span>2</span>Chọn chiêu mới <small>thư viện chiêu riêng của loài · ${lib.length} chiêu</small></div>
+    ${lib.length
+      ? `<div class="move-lib-grid is-lib">${lib.map((id) => chip(resolveMoveInfo({ id }), `data-pick-lib-move="${esc(id)}"`, id === to)).join('')}</div>`
+      : '<p class="move-swap-empty">Chưa có chiêu tấn công nào khác trong thư viện của loài này (hoặc máy live chưa đồng bộ thư viện chiêu).</p>'}
+    <div class="move-swap-actions">
+      ${actionBtn}
+      ${hasOverrides ? `<button type="button" class="ghost btn-sm" data-move-swap-reset${busy ? ' disabled' : ''}>Khôi phục chiêu gốc</button>` : ''}
+    </div>
+    <p id="moveLibMsg" class="msg${toneCls}" role="status">${esc(moveSwap.msg)}</p>
+  </div>`;
+}
+
+async function submitMoveSwap(monUid, megaKey, { consumeCard = false } = {}) {
+  if (moveSwap.busy || !monUid || !megaKey) return;
+  moveSwap.busy = true;
+  moveSwap.msg = 'Đang gửi yêu cầu đổi chiêu lên máy live…';
+  moveSwap.tone = 'wait';
+  if (openUid === monUid) renderDetail();
+  try {
+    const { data: actionId, error } = await sb.rpc('request_mega_pref', { p_mon_uid: monUid, p_mega_key: megaKey });
+    if (error) {
+      moveSwap.msg = errText(error);
+      moveSwap.tone = 'err';
+      return;
+    }
+    const row = await pollPortalAction('player_mega_actions', actionId);
+    if (!row) {
+      moveSwap.msg = 'Đã gửi! Máy live chưa phản hồi — bộ chiêu sẽ cập nhật khi máy live xử lý (thẻ chỉ bị trừ khi đổi thành công).';
+      moveSwap.tone = 'wait';
+    } else if (row.status === 'done') {
+      if (consumeCard) useMoveCard();
+      moveSwap.from = null;
+      moveSwap.to = null;
+      moveSwap.msg = row.message || 'Đã đổi chiêu!';
+      moveSwap.tone = 'ok';
+      await loadProfile(myId);
+    } else {
+      moveSwap.msg = row.message || 'Không đổi được chiêu (thẻ không bị trừ).';
+      moveSwap.tone = 'err';
+    }
+  } catch (err) {
+    moveSwap.msg = errText(err);
+    moveSwap.tone = 'err';
+  } finally {
+    moveSwap.busy = false;
+    if (openUid === monUid) renderDetail();
+  }
 }
 
 async function submitMegaPref(monUid, megaKey) {
@@ -1915,47 +1961,58 @@ $('monDialog').addEventListener('click', (e) => {
   if (megaBtn && openUid) return submitMegaPref(openUid, megaBtn.dataset.megaKey);
   const fuseBtn = e.target.closest('[data-fuse-key]');
   if (fuseBtn && openUid) {
-    return submitFusionAction(
-      fuseBtn.dataset.fuseUid || openUid,
-      fuseBtn.dataset.fuseKey,
-      fuseBtn.dataset.fuseLabel || 'Dạng dung hợp',
-      fuseBtn.dataset.fusePartner || 'đối tác',
-    );
+    return submitFusionAction(fuseBtn.dataset.fuseUid || openUid, fuseBtn.dataset.fuseKey);
   }
   const bkPickBtn = e.target.closest('[data-bikip-pick]');
   if (bkPickBtn && openUid) return submitBikipPref(openUid, bkPickBtn.dataset.bikipPick);
   if (e.target.closest('[data-nat-reroll]')) {
     closeDetail();
     switchProfileTab('shop');
-    const msgEl = $('shopMsg');
-    if (msgEl) setMsg(msgEl, 'Dùng "Đá Đổi Tính Cách Ngẫu Nhiên (10 xu)" để thay đổi tính cách Pokémon.', true);
+    openShopItem('nature_stone');
     return;
   }
   if (e.target.closest('[data-toggle-movelib]')) {
-    const panel = $('moveLibPanel');
-    if (panel) panel.hidden = !panel.hidden;
+    moveSwap.uid = openUid;
+    moveSwap.open = !moveSwap.open;
+    if (!moveSwap.open) Object.assign(moveSwap, { from: null, to: null, msg: '', tone: '' });
+    renderDetail();
+    return;
+  }
+  const fromBtn = e.target.closest('[data-swap-from]');
+  if (fromBtn) {
+    const id = fromBtn.dataset.swapFrom;
+    moveSwap.from = moveSwap.from === id ? null : id;
+    moveSwap.msg = '';
+    renderDetail();
     return;
   }
   const libBtn = e.target.closest('[data-pick-lib-move]');
   if (libBtn) {
-    const mvId = libBtn.dataset.pickLibMove;
-    const msgEl = $('moveLibMsg');
-    const moveCards = isLocalAdminTest()
-      ? Number(localStorage.getItem(LOCAL_ADMIN_CARDS_KEY) || 0)
-      : n0(lastProfile?.items?.moveRelearnCards ?? lastProfile?.moveCards ?? 0);
-    const mvName = resolveMoveInfo({ id: mvId, name: titleMove(mvId) }).name;
-    if (msgEl) {
-      if (moveCards <= 0) {
-        setMsg(msgEl, `Để đổi sang "${mvName}", bạn cần có Thẻ Đổi Chiêu Thức (10 xu/chiêu) trong Cửa hàng.`);
-      } else {
-        if (isLocalAdminTest()) {
-          localStorage.setItem(LOCAL_ADMIN_CARDS_KEY, String(moveCards - 1));
-          setMsg(msgEl, `[ADMIN TEST] Đã dùng 1 Thẻ Đổi Chiêu để đổi sang "${mvName}" (còn ${moveCards - 1} Thẻ).`, true);
-        } else {
-          setMsg(msgEl, `Đã chọn chiêu "${mvName}" (còn ${moveCards} Thẻ). Tính năng ghi đổi chiêu vào đội hình live sẽ kích hoạt khi bật backend Cửa hàng.`, true);
-        }
-      }
+    const id = libBtn.dataset.pickLibMove;
+    moveSwap.to = moveSwap.to === id ? null : id;
+    moveSwap.msg = moveSwap.from ? '' : 'Chọn chiêu muốn thay ở bước 1 trước nhé.';
+    moveSwap.tone = '';
+    renderDetail();
+    return;
+  }
+  if (e.target.closest('[data-move-swap-buy]')) {
+    closeDetail();
+    switchProfileTab('shop');
+    openShopItem('move_relearn');
+    return;
+  }
+  if (e.target.closest('[data-move-swap-go]') && openUid && moveSwap.from && moveSwap.to) {
+    if (getMoveCardCount() <= 0) {
+      moveSwap.msg = 'Bạn cần 1 Thẻ Đổi Chiêu Thức (mua trong Cửa hàng).';
+      moveSwap.tone = 'err';
+      renderDetail();
+      return;
     }
+    void submitMoveSwap(openUid, `0:mvswap_${moveSwapKeyPart(moveSwap.from)}__to__${moveSwapKeyPart(moveSwap.to)}`, { consumeCard: true });
+    return;
+  }
+  if (e.target.closest('[data-move-swap-reset]') && openUid) {
+    void submitMoveSwap(openUid, '0:mvswap_reset');
     return;
   }
   const mv = e.target.closest('.mv[data-mv]');
@@ -2871,14 +2928,14 @@ const TOPUP_PACKAGES = [
 const MARKET_FEE_COINS = 20;
 const MARKET_MIN_PRICE = 21;
 const SHOP_ITEMS = [
-  { id: 'exp_candy_5', name: 'Kẹo EXP Lớn (+5.000 EXP)', cost: 45, tag: 'Nâng cấp', desc: 'Cộng ngay +5.000 EXP cho 1 Pokémon trong đội hình.' },
-  { id: 'mega_stone_3h', name: 'Đá Mega (Thuê 3h onl live)', cost: 50, tag: 'Mega', desc: 'Tính theo giờ online live TikTok thực tế (3h/gói). Không thể mua thêm khi chưa hết thời gian.' },
-  { id: 'nature_stone', name: 'Đá Đổi Tính Cách Ngẫu Nhiên', cost: 10, tag: 'Tính cách', desc: 'Đổi ngẫu nhiên 1 trong 25 tính cách chuẩn Pokémon (+10% / -10% chỉ số).' },
-  { id: 'bikip_chest', name: 'Rương Mảnh Bí Kíp Ngẫu Nhiên', cost: 30, tag: 'Bí kíp', actionLabel: 'Mở rương', chestModal: true, desc: 'Mở ra ngẫu nhiên 3 mảnh bí kíp bất kỳ với hiệu ứng mở hòm.' },
-  { id: 'move_relearn', name: 'Thẻ Đổi Chiêu Thức', cost: 10, tag: 'Chiến thuật', desc: 'Đổi 1 chiêu trong thư viện chiêu thức riêng của Pokémon (trừ Bí kíp · 10 xu/chiêu).' },
-  { id: 'expand_box', name: 'Mở rộng +1 Box (Vĩnh viễn)', cost: 150, tag: 'Tiện ích', desc: 'Tăng thêm 1 Box chứa Pokémon sưu tầm trên web & live.' },
-  { id: 'pkm_trade_market', name: 'Sàn trao đổi Pokémon', cost: MARKET_FEE_COINS, priceLabel: 'Phí sàn 20 xu', tag: 'Trao đổi', actionLabel: 'Vào sàn', marketType: 'pokemon', desc: 'Đăng bán Pokémon từ Box lên sàn và tự đặt giá (giá bán bắt buộc > 20 xu, phí sàn 20 xu).' },
-  { id: 'bikip_trade_market', name: 'Sàn trao đổi Mảnh Bí Kíp', cost: MARKET_FEE_COINS, priceLabel: 'Phí sàn 20 xu', tag: 'Trao đổi', actionLabel: 'Vào sàn', marketType: 'bikip', desc: 'Đăng bán mảnh bí kíp đang có lên sàn và tự đặt giá (giá bán bắt buộc > 20 xu, phí sàn 20 xu).' },
+  { id: 'exp_candy_5', img: 'assets/shop/exp-candy.webp', tone: 'cyan', name: 'Kẹo EXP Lớn (+5.000 EXP)', cost: 45, tag: 'Nâng cấp', desc: 'Cộng ngay +5.000 EXP cho 1 Pokémon trong đội hình.' },
+  { id: 'mega_stone_3h', img: 'assets/shop/mega-stone.webp', tone: 'violet', name: 'Đá Mega (Thuê 3h onl live)', cost: 50, tag: 'Mega', desc: 'Tính theo giờ online live TikTok thực tế (3h/gói). Không thể mua thêm khi chưa hết thời gian.' },
+  { id: 'nature_stone', img: 'assets/shop/nature-stone.webp', tone: 'emerald', name: 'Đá Đổi Tính Cách Ngẫu Nhiên', cost: 10, tag: 'Tính cách', desc: 'Đổi ngẫu nhiên 1 trong 25 tính cách chuẩn Pokémon (+10% / -10% chỉ số).' },
+  { id: 'bikip_chest', img: 'assets/shop/bikip-chest.webp', tone: 'gold', name: 'Rương Mảnh Bí Kíp Ngẫu Nhiên', cost: 30, tag: 'Bí kíp', actionLabel: 'Mở rương', chestModal: true, desc: 'Mở ra ngẫu nhiên 3 mảnh bí kíp bất kỳ với hiệu ứng mở hòm.' },
+  { id: 'move_relearn', img: 'assets/shop/move-card.webp', tone: 'blue', name: 'Thẻ Đổi Chiêu Thức', cost: 10, tag: 'Chiến thuật', desc: 'Đổi 1 chiêu trong thư viện chiêu thức riêng của Pokémon (trừ Bí kíp · 10 xu/chiêu).' },
+  { id: 'expand_box', art: 'box', tone: 'indigo', name: 'Mở rộng +1 Box (Vĩnh viễn)', cost: 150, tag: 'Tiện ích', desc: 'Tăng thêm 1 Box chứa Pokémon sưu tầm trên web & live.' },
+  { id: 'pkm_trade_market', art: 'trade', tone: 'emerald', name: 'Sàn trao đổi Pokémon', cost: MARKET_FEE_COINS, priceLabel: 'Phí sàn 20 xu', tag: 'Trao đổi', actionLabel: 'Vào sàn', marketType: 'pokemon', desc: 'Đăng bán Pokémon từ Box lên sàn và tự đặt giá (giá bán bắt buộc > 20 xu, phí sàn 20 xu).' },
+  { id: 'bikip_trade_market', img: 'assets/shop/bikip-shard.webp', tone: 'gold', name: 'Sàn trao đổi Mảnh Bí Kíp', cost: MARKET_FEE_COINS, priceLabel: 'Phí sàn 20 xu', tag: 'Trao đổi', actionLabel: 'Vào sàn', marketType: 'bikip', desc: 'Đăng bán mảnh bí kíp đang có lên sàn và tự đặt giá (giá bán bắt buộc > 20 xu, phí sàn 20 xu).' },
 ];
 
 let currentCoins = 0;
@@ -2978,28 +3035,248 @@ function fmtHoursLeft(sec) {
   return h > 0 ? `${h}g ${m}p` : `${m}p`;
 }
 
+// Hình vẽ SVG cho các món chưa có ảnh render (hộp Box & sàn trao đổi Pokémon).
+const SHOP_ART_SVG = {
+  box: `<svg class="shop-art-svg" viewBox="0 0 160 160" aria-hidden="true">
+    <defs>
+      <linearGradient id="sbTop" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#93c5fd"/><stop offset="1" stop-color="#3b82f6"/></linearGradient>
+      <linearGradient id="sbFront" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1e3a8a"/><stop offset="1" stop-color="#0b1538"/></linearGradient>
+      <linearGradient id="sbSide" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#172554"/><stop offset="1" stop-color="#070d24"/></linearGradient>
+      <filter id="sbGlow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3"/></filter>
+    </defs>
+    <path d="M22 52 80 28l58 24-58 24z" fill="url(#sbTop)" opacity=".95"/>
+    <path d="M22 52v58l58 26V76z" fill="url(#sbFront)" stroke="#60a5fa" stroke-width="2"/>
+    <path d="M138 52v58l-58 26V76z" fill="url(#sbSide)" stroke="#60a5fa" stroke-width="2"/>
+    <path d="M22 52 80 28l58 24-58 24z" fill="none" stroke="#bfdbfe" stroke-width="2"/>
+    <path d="M22 74 80 99l58-25" fill="none" stroke="#38bdf8" stroke-width="3" filter="url(#sbGlow)"/>
+    <path d="M22 74 80 99l58-25" fill="none" stroke="#e0f2fe" stroke-width="1.4"/>
+    <g transform="translate(51 99) skewY(24)"><circle r="13" fill="none" stroke="#7dd3fc" stroke-width="3"/><path d="M-13 0h26" stroke="#7dd3fc" stroke-width="3"/><circle r="4.5" fill="#0b1538" stroke="#e0f2fe" stroke-width="2.4"/></g>
+    <g transform="translate(110 101) skewY(-24)"><rect x="-15" y="-15" width="30" height="30" rx="7" fill="#0ea5e9" opacity=".35" filter="url(#sbGlow)"/><path d="M0-9v18M-9 0h18" stroke="#e0f2fe" stroke-width="4.5" stroke-linecap="round"/></g>
+  </svg>`,
+  trade: `<svg class="shop-art-svg" viewBox="0 0 160 160" aria-hidden="true">
+    <defs>
+      <radialGradient id="stRed" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fca5a5"/><stop offset=".55" stop-color="#dc2626"/><stop offset="1" stop-color="#7f1d1d"/></radialGradient>
+      <radialGradient id="stBlue" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#93c5fd"/><stop offset=".55" stop-color="#2563eb"/><stop offset="1" stop-color="#1e3a8a"/></radialGradient>
+      <radialGradient id="stWhite" cx=".4" cy=".2" r=".9"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#94a3b8"/></radialGradient>
+      <linearGradient id="stArrow" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7dd3fc"/><stop offset="1" stop-color="#2563eb"/></linearGradient>
+      <filter id="stGlow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.4"/></filter>
+    </defs>
+    <path d="M44 40A56 56 0 0 1 128 46" fill="none" stroke="#38bdf8" stroke-width="9" stroke-linecap="round" filter="url(#stGlow)" opacity=".7"/>
+    <path d="M44 40A56 56 0 0 1 128 46" fill="none" stroke="url(#stArrow)" stroke-width="7" stroke-linecap="round"/>
+    <path d="m120 30 14 18-22 4z" fill="#38bdf8"/>
+    <path d="M116 124A56 56 0 0 1 32 118" fill="none" stroke="#38bdf8" stroke-width="9" stroke-linecap="round" filter="url(#stGlow)" opacity=".7"/>
+    <path d="M116 124A56 56 0 0 1 32 118" fill="none" stroke="url(#stArrow)" stroke-width="7" stroke-linecap="round"/>
+    <path d="m40 134-14-18 22-4z" fill="#2563eb"/>
+    <g transform="translate(50 86)">
+      <circle r="27" fill="url(#stWhite)"/><path d="M-27 0a27 27 0 0 1 54 0z" fill="url(#stRed)"/>
+      <path d="M-27 0h54" stroke="#0f172a" stroke-width="4"/><circle r="27" fill="none" stroke="#0f172a" stroke-width="2.4"/>
+      <circle r="8" fill="#f8fafc" stroke="#0f172a" stroke-width="3.4"/>
+    </g>
+    <g transform="translate(110 80)">
+      <circle r="27" fill="url(#stWhite)"/><path d="M-27 0a27 27 0 0 1 54 0z" fill="url(#stBlue)"/>
+      <path d="M-27 0h54" stroke="#0f172a" stroke-width="4"/><circle r="27" fill="none" stroke="#0f172a" stroke-width="2.4"/>
+      <circle r="8" fill="#f8fafc" stroke="#0f172a" stroke-width="3.4"/>
+    </g>
+  </svg>`,
+};
+
+const SHOP_COIN_SVG = '<svg class="shop-coin" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="#f59e0b" stroke="#b45309" stroke-width="1.4"/><circle cx="10" cy="10" r="5" fill="none" stroke="#fef3c7" stroke-width="1.2"/><circle cx="7.4" cy="6.8" r="1.4" fill="#fffbeb" opacity=".8"/></svg>';
+
+function shopArtHtml(it) {
+  if (it.img) return `<img class="shop-art-img" src="${esc(it.img)}" alt="" loading="lazy" decoding="async" draggable="false">`;
+  return SHOP_ART_SVG[it.art] || '';
+}
+
+// Số lượng mua tối đa mỗi lần. 0 = không mua theo số lượng (sàn: chỉ vào sàn; phí tính khi đăng bán).
+const SHOP_MAX_QTY = { mega_stone_3h: 1, bikip_chest: 5, expand_box: 10 };
+const shopMaxQty = (it) => (it.marketType ? 0 : (SHOP_MAX_QTY[it.id] ?? 99));
+const shopSel = { id: null, qty: 1, msg: '', ok: false };
+
 function renderShop() {
   const grid = $('shopGrid');
   if (!grid) return;
   const megaRemSec = getMegaRentalRemainingSec(lastProfile);
   grid.innerHTML = SHOP_ITEMS.map((it) => {
     const isMegaLocked = it.id === 'mega_stone_3h' && megaRemSec > 0;
-    const priceText = it.priceLabel || `${fmtNum(it.cost)} xu`;
-    const btnText = isMegaLocked ? `Còn ${fmtHoursLeft(megaRemSec)}` : (it.actionLabel || 'Đổi ngay');
     return `
-    <div class="shop-card">
-      <div>
-        <span class="shop-tag">${esc(it.tag)}</span>
-        <div class="shop-name">${esc(it.name)}</div>
-        <p class="shop-desc">${esc(it.desc)}</p>
-      </div>
-      <div class="shop-foot">
-        <strong class="shop-price tnum"><svg class="coin-svg-sm" viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><circle cx="10" cy="10" r="7.5" fill="#f59e0b" stroke="#b45309" stroke-width="1.5"/><circle cx="10" cy="10" r="4.5" fill="none" stroke="#fef3c7" stroke-width="1.2"/></svg> ${esc(priceText)}</strong>
-        <button type="button" class="ghost btn-sm" data-shop-buy="${esc(it.id)}"${isMegaLocked ? ' disabled title="Chỉ được mua gói mới khi hết 3h thuê hiện tại"' : ''}>${esc(btnText)}</button>
-      </div>
-    </div>`;
+    <button type="button" class="shop-card tone-${esc(it.tone || 'cyan')}" data-shop-item="${esc(it.id)}" aria-haspopup="dialog">
+      <span class="shop-tag">${esc(it.tag)}</span>
+      <span class="shop-art" aria-hidden="true">
+        <span class="shop-art-halo"></span>
+        <span class="shop-art-ring"></span>
+        ${shopArtHtml(it)}
+      </span>
+      <span class="shop-name">${esc(it.name)}</span>
+      <span class="shop-price tnum">${SHOP_COIN_SVG}<span>${fmtNum(it.cost)} xu</span>${it.marketType ? '<small>/ lần đăng</small>' : ''}</span>
+      ${isMegaLocked ? `<span class="shop-state">Còn ${esc(fmtHoursLeft(megaRemSec))}</span>` : ''}
+    </button>`;
   }).join('');
 }
+
+function openShopItem(id) {
+  const it = SHOP_ITEMS.find((x) => x.id === id);
+  const dlg = $('shopItemDialog');
+  if (!it || !dlg) return;
+  Object.assign(shopSel, { id, qty: 1, msg: '', ok: false });
+  renderShopItemDialog();
+  if (!dlg.open) dlg.showModal();
+}
+
+function renderShopItemDialog() {
+  const host = $('shopItemDetail');
+  const it = SHOP_ITEMS.find((x) => x.id === shopSel.id);
+  if (!host || !it) return;
+  const max = shopMaxQty(it);
+  const megaRem = it.id === 'mega_stone_3h' ? getMegaRentalRemainingSec(lastProfile) : 0;
+  const qtyHtml = max > 1 ? `
+      <div class="sid-row">
+        <span class="sid-label">Số lượng</span>
+        <div class="sid-stepper">
+          <button type="button" data-sid-step="-1" aria-label="Giảm">−</button>
+          <input id="sidQty" type="number" inputmode="numeric" min="1" max="${max}" value="${shopSel.qty}" aria-label="Số lượng">
+          <button type="button" data-sid-step="1" aria-label="Tăng">+</button>
+        </div>
+      </div>
+      <div class="sid-chips">${[1, 5, 10, max].filter((n, i, a) => n <= max && a.indexOf(n) === i).map((n) => `<button type="button" class="sid-chip" data-sid-set="${n}">${n === max && n > 10 ? 'Tối đa' : `×${n}`}</button>`).join('')}</div>` : '';
+  const noteHtml = it.marketType
+    ? '<p class="sid-note">Vào sàn miễn phí. Phí 20 xu chỉ tính mỗi lần bạn đăng bán; giá bán phải lớn hơn 20 xu.</p>'
+    : (max === 1 ? `<p class="sid-note">${megaRem > 0 ? `Gói hiện tại còn ${esc(fmtHoursLeft(megaRem))} — chỉ mua được gói mới khi hết giờ.` : 'Mỗi lần mua 1 gói (3 giờ online live).'}</p>` : '');
+  host.innerHTML = `
+    <div class="sid tone-${esc(it.tone || 'cyan')}">
+      <button type="button" class="sid-close" data-sid-close aria-label="Đóng">
+        <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+      <div class="sid-hero">
+        <span class="shop-art sid-art" aria-hidden="true">
+          <span class="shop-art-halo"></span>
+          <span class="shop-art-ring"></span>
+          ${shopArtHtml(it)}
+        </span>
+        <div class="sid-hero-text">
+          <span class="shop-tag">${esc(it.tag)}</span>
+          <h2 class="sid-name">${esc(it.name)}</h2>
+          <span class="shop-price tnum">${SHOP_COIN_SVG}<span>${fmtNum(it.cost)} xu</span><small>${it.marketType ? '/ lần đăng bán' : '/ 1 vật phẩm'}</small></span>
+        </div>
+      </div>
+      <p class="sid-desc">${esc(it.desc)}</p>
+      ${qtyHtml}
+      ${noteHtml}
+      <div class="sid-sum" id="sidSum"></div>
+      <div class="sid-actions">
+        <button type="button" class="sid-buy" id="sidBuy" data-sid-buy></button>
+      </div>
+      <p class="msg sid-msg" id="sidMsg" role="status"></p>
+    </div>`;
+  updateShopItemTotals();
+}
+
+function updateShopItemTotals() {
+  const it = SHOP_ITEMS.find((x) => x.id === shopSel.id);
+  if (!it) return;
+  const max = shopMaxQty(it);
+  shopSel.qty = max > 1 ? Math.max(1, Math.min(max, Math.floor(Number(shopSel.qty) || 1))) : 1;
+  const qty = shopSel.qty;
+  const total = it.cost * qty;
+  const input = $('sidQty');
+  if (input && Number(input.value) !== qty && document.activeElement !== input) input.value = String(qty);
+  document.querySelectorAll('[data-sid-step]').forEach((b) => {
+    b.disabled = Number(b.dataset.sidStep) < 0 ? qty <= 1 : qty >= max;
+  });
+  document.querySelectorAll('[data-sid-set]').forEach((b) => b.classList.toggle('is-on', Number(b.dataset.sidSet) === qty));
+  const megaLocked = it.id === 'mega_stone_3h' && getMegaRentalRemainingSec(lastProfile) > 0;
+  const lacking = !it.marketType && currentCoins < total;
+  const sum = $('sidSum');
+  if (sum) {
+    sum.innerHTML = it.marketType
+      ? `<span>Số dư</span><b class="tnum">${fmtNum(currentCoins)} xu</b>`
+      : `<span>Tổng cộng</span><b class="tnum">${SHOP_COIN_SVG}${fmtNum(total)} xu</b>
+         <span class="sid-bal${lacking ? ' is-low' : ''}">Số dư ${fmtNum(currentCoins)} xu${lacking ? ` · thiếu ${fmtNum(total - currentCoins)} xu` : ''}</span>`;
+  }
+  const buy = $('sidBuy');
+  if (buy) {
+    buy.disabled = megaLocked;
+    buy.classList.toggle('is-topup', lacking && !megaLocked);
+    buy.textContent = it.marketType
+      ? (it.actionLabel || 'Vào sàn')
+      : (megaLocked ? 'Đang thuê' : (lacking ? 'Nạp thêm xu' : `Mua${qty > 1 ? ` ×${qty}` : ''} · ${fmtNum(total)} xu`));
+  }
+  const msg = $('sidMsg');
+  if (msg) setMsg(msg, shopSel.msg, shopSel.ok);
+}
+
+function buyShopItem() {
+  const it = SHOP_ITEMS.find((x) => x.id === shopSel.id);
+  const dlg = $('shopItemDialog');
+  if (!it) return;
+  const qty = shopSel.qty;
+  const total = it.cost * qty;
+  const say = (text, ok = false) => { shopSel.msg = text; shopSel.ok = ok; updateShopItemTotals(); };
+  if (it.marketType) {
+    dlg?.close();
+    openMarketDialog(it.marketType);
+    return;
+  }
+  if (it.id === 'mega_stone_3h' && getMegaRentalRemainingSec(lastProfile) > 0) {
+    say('Đá Mega vẫn còn giờ thuê — chỉ mua được gói mới khi hết giờ.');
+    return;
+  }
+  if (currentCoins < total) {
+    dlg?.close();
+    switchProfileTab('topup');
+    return;
+  }
+  if (it.chestModal) {
+    dlg?.close();
+    openChestDialog();
+    playChestAnimation(false, qty);
+    return;
+  }
+  if (isLocalAdminTest()) {
+    spendLocalAdminCoins(total);
+    if (it.id === 'move_relearn') {
+      try { localStorage.setItem(LOCAL_ADMIN_CARDS_KEY, String(getMoveCardCount() + qty)); } catch { /* ignore */ }
+    }
+    say(`[ADMIN TEST] Đã mua ${qty} × ${it.name} (-${fmtNum(total)} xu).${it.id === 'move_relearn' ? ` Bạn có ${fmtNum(getMoveCardCount())} thẻ đổi chiêu.` : ''}`, true);
+    renderShop();
+    return;
+  }
+  say(`Đơn mua ${qty} × ${it.name} (${fmtNum(total)} xu) sẽ được xác thực qua backend khi bật Cửa hàng trực tuyến.`, true);
+}
+
+$('shopItemDialog')?.addEventListener('click', (e) => {
+  const dlg = $('shopItemDialog');
+  if (e.target === dlg || e.target.closest('[data-sid-close]')) {
+    dlg.close();
+    return;
+  }
+  const step = e.target.closest('[data-sid-step]');
+  if (step) {
+    shopSel.qty += Number(step.dataset.sidStep) || 0;
+    shopSel.msg = '';
+    updateShopItemTotals();
+    return;
+  }
+  const set = e.target.closest('[data-sid-set]');
+  if (set) {
+    shopSel.qty = Number(set.dataset.sidSet) || 1;
+    shopSel.msg = '';
+    updateShopItemTotals();
+    return;
+  }
+  if (e.target.closest('[data-sid-buy]')) buyShopItem();
+});
+$('shopItemDialog')?.addEventListener('input', (e) => {
+  if (e.target?.id !== 'sidQty') return;
+  const v = Math.floor(Number(e.target.value));
+  if (Number.isFinite(v) && v >= 1) {
+    shopSel.qty = v;
+    shopSel.msg = '';
+    updateShopItemTotals();
+  }
+});
+$('shopItemDialog')?.addEventListener('change', (e) => {
+  if (e.target?.id === 'sidQty') e.target.value = String(shopSel.qty);
+});
 
 function buildVietQrUrl(amountVnd, content) {
   return `https://img.vietqr.io/image/${TOPUP_BANK.bankId}-${TOPUP_BANK.accountNo}-compact2.png?amount=${encodeURIComponent(amountVnd)}&addInfo=${encodeURIComponent(content)}&accountName=${encodeURIComponent(TOPUP_BANK.accountName)}`;
@@ -3120,39 +3397,8 @@ document.addEventListener('click', (e) => {
     }).catch(() => {});
     return;
   }
-  const shopBtn = e.target.closest('[data-shop-buy]');
-  if (shopBtn) {
-    const item = SHOP_ITEMS.find((x) => x.id === shopBtn.dataset.shopBuy);
-    const msgEl = $('shopMsg');
-    if (!item || !msgEl) return;
-    if (item.marketType) {
-      openMarketDialog(item.marketType);
-      return;
-    }
-    if (item.chestModal) {
-      openChestDialog();
-      return;
-    }
-    if (item.id === 'mega_stone_3h') {
-      const rem = getMegaRentalRemainingSec(lastProfile);
-      if (rem > 0) {
-        setMsg(msgEl, `Đá Mega hiện vẫn còn ${fmtHoursLeft(rem)} online live TikTok — không thể mua thêm cho đến khi hết giờ!`);
-        return;
-      }
-    }
-    if (currentCoins < item.cost) {
-      setMsg(msgEl, `Bạn cần ${item.cost} xu để đổi "${item.name}" (hiện có ${currentCoins} xu). Hãy vào mục Nạp để nạp thêm nhé!`);
-    } else if (isLocalAdminTest()) {
-      spendLocalAdminCoins(item.cost);
-      if (item.id === 'move_relearn') {
-        const curCards = Number(localStorage.getItem(LOCAL_ADMIN_CARDS_KEY) || 0);
-        localStorage.setItem(LOCAL_ADMIN_CARDS_KEY, String(curCards + 1));
-      }
-      setMsg(msgEl, `[ADMIN TEST] Đã đổi "${item.name}" (-${fmtNum(item.cost)} xu). Số dư còn: ${fmtNum(currentCoins)} xu.`, true);
-    } else {
-      setMsg(msgEl, `Giao dịch "${item.name}" sẽ được xác thực qua backend khi bật tính năng Cửa hàng trực tuyến.`, true);
-    }
-  }
+  const shopCard = e.target.closest('[data-shop-item]');
+  if (shopCard) openShopItem(shopCard.dataset.shopItem);
 });
 
 // ---- Sàn trao đổi Pokémon & Sàn trao đổi Mảnh Bí Kíp (Chợ dạng lưới gian hàng · Phí sàn 20 xu, giá > 20 xu)
@@ -3508,7 +3754,7 @@ function renderChestDialog(drops = [], phase = 'idle', msg = '') {
   const host = $('chestDetail');
   if (!host) return;
   const dropsHtml = drops.length ? `
-    <div class="chest-drops">
+    <div class="chest-drops${drops.length > 3 ? ' is-multi' : ''}">
       ${drops.map((d, idx) => `
         <div class="chest-card${d.legendary ? ' is-legend' : ''}" style="--cdelay:${idx * 170}ms">
           ${d.legendary ? '<span class="chest-leg-tag">Huyền thoại</span>' : ''}
@@ -3546,25 +3792,28 @@ function renderChestDialog(drops = [], phase = 'idle', msg = '') {
   `;
 }
 
-function playChestAnimation(isDemo) {
+function playChestAnimation(isDemo, qty = 1) {
   if (chestBusy) return;
-  if (!isDemo && currentCoins < 30) {
-    renderChestDialog([], 'idle', `Bạn cần 30 xu để mở rương thật (hiện có ${currentCoins} xu). Hãy bấm "Xem thử hiệu ứng" hoặc vào Nạp xu!`);
+  const count = Math.max(1, Math.min(5, Math.floor(Number(qty) || 1)));
+  const cost = 30 * count;
+  if (!isDemo && currentCoins < cost) {
+    renderChestDialog([], 'idle', `Bạn cần ${cost} xu để mở ${count} rương (hiện có ${currentCoins} xu). Hãy bấm "Xem thử hiệu ứng" hoặc vào Nạp xu!`);
     return;
   }
   if (!isDemo && isLocalAdminTest()) {
-    spendLocalAdminCoins(30);
+    spendLocalAdminCoins(cost);
   }
   chestBusy = true;
-  renderChestDialog([], 'shaking', 'Đang mở rương bí kíp...');
+  renderChestDialog([], 'shaking', count > 1 ? `Đang mở ${count} rương bí kíp...` : 'Đang mở rương bí kíp...');
   setTimeout(() => {
-    const drops = rollThreeBikipShards();
+    const drops = [];
+    for (let i = 0; i < count; i++) drops.push(...rollThreeBikipShards());
     chestBusy = false;
     const note = isDemo
       ? 'Bản xem thử hiệu ứng: mở ra 3 mảnh bí kíp ngẫu nhiên!'
       : (isLocalAdminTest()
-        ? `[ADMIN TEST] Đã mở rương (-30 xu, còn ${fmtNum(currentCoins)} xu) và nhận 3 mảnh bí kíp!`
-        : 'Giao dịch mở rương 30 xu sẽ ghi mảnh vào kho qua backend khi bật Cửa hàng trực tuyến.');
+        ? `[ADMIN TEST] Đã mở ${count} rương (-${cost} xu, còn ${fmtNum(currentCoins)} xu) và nhận ${drops.length} mảnh bí kíp!`
+        : `Giao dịch mở ${count} rương (${cost} xu) sẽ ghi mảnh vào kho qua backend khi bật Cửa hàng trực tuyến.`);
     renderChestDialog(drops, 'opened', note);
   }, 850);
 }
