@@ -25,6 +25,7 @@ const TYPE_COLOR = {
   fighting: '#ce4069', poison: '#ab6ac8', ground: '#d97746', flying: '#8fa8dd', psychic: '#f97176', bug: '#90c12c',
   rock: '#c7b78b', ghost: '#5269ac', dragon: '#0a6dc4', dark: '#5a5366', steel: '#5a8ea1', fairy: '#ec8fe6',
 };
+const TYPE_CHART = window.PKM_TYPE_CHART || {};
 const typeIcon = (t) => (TYPE_VI[t]
   ? `<img class="ticon" src="assets/types/POKEMON_TYPE_${t.toUpperCase()}_BORDERED.png" alt="" title="${TYPE_VI[t]}" draggable="false">`
   : `<i style="background:${TYPE_COLOR[t] || '#777'}"></i>`);
@@ -1902,6 +1903,41 @@ let cxAbEntries = [];
 let cxMvEntries = [];
 let cxBkEntries = [];
 let cxMegaEntries = [];
+let cxDexEntries = null;
+let cxDexLoading = null;
+
+function loadPokedex() {
+  if (cxDexEntries || cxDexLoading) return cxDexLoading;
+  cxDexLoading = fetch('assets/pokedex.json?v=20261214dex1')
+    .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
+    .then((rows) => {
+      cxDexEntries = rows.map((sp) => ({ ...sp, searchBlob: normSearch(`${sp.id} ${sp.name} ${(sp.types || []).map((t) => TYPE_VI[t] || t).join(' ')}`) }));
+      $('cxCntDex').textContent = `(${cxDexEntries.length})`;
+      if (cxTab === 'pokedex') renderCodex();
+    })
+    .catch(() => { if (cxTab === 'pokedex') $('codexList').innerHTML = '<div class="empty-filter">Không tải được Pokédex. Hãy thử tải lại trang.</div>'; });
+  return cxDexLoading;
+}
+
+function typeMultiplier(attack, defense) {
+  const rule = TYPE_CHART[attack] || {};
+  if (rule.zero?.includes(defense)) return 0;
+  if (rule.double?.includes(defense)) return 2;
+  if (rule.half?.includes(defense)) return 0.5;
+  return 1;
+}
+
+function renderTypeChart() {
+  const types = Object.keys(TYPE_VI);
+  const attack = $('cxAtkType').value || 'normal';
+  const defense = $('cxDefType').value || 'normal';
+  const effect = typeMultiplier(attack, defense);
+  $('codexTotalPill').textContent = '18 hệ';
+  $('codexSummary').innerHTML = `${typeIcon(attack)} <b>${esc(TYPE_VI[attack])}</b> tấn công ${typeIcon(defense)} <b>${esc(TYPE_VI[defense])}</b> <strong class="type-result type-${String(effect).replace('.', '-')}">×${effect}</strong>`;
+  $('codexMoreWrap').hidden = true;
+  $('codexList').classList.remove('compact-grid', 'dex-grid');
+  $('codexList').innerHTML = `<div class="type-chart-scroll"><table class="type-chart" aria-label="Bảng khắc hệ: hàng tấn công, cột phòng thủ"><thead><tr><th>Đánh ↓ / Thủ →</th>${types.map((t) => `<th title="${esc(TYPE_VI[t])}">${typeIcon(t)}</th>`).join('')}</tr></thead><tbody>${types.map((atk) => `<tr><th>${typeIcon(atk)}<span>${esc(TYPE_VI[atk])}</span></th>${types.map((def) => { const n = typeMultiplier(atk, def); return `<td class="type-cell type-${String(n).replace('.', '-')}${atk === attack && def === defense ? ' is-selected' : ''}" title="${esc(TYPE_VI[atk])} → ${esc(TYPE_VI[def])}: ×${n}">${n === 1 ? '·' : `×${n}`}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div><p class="type-legend"><b>×2</b> rất hiệu quả · <b>×0.5</b> giảm sát thương · <b>×0</b> vô hiệu. Hai hệ phòng thủ nhân hai hệ số với nhau.</p>`;
+}
 
 function initCodexData() {
   if (cxInited) return;
@@ -1989,6 +2025,9 @@ function initCodexData() {
     $('cxMvType').innerHTML = '<option value="all">Tất cả hệ</option>'
       + types.map((t) => `<option value="${esc(t)}">${esc(TYPE_VI[t])}</option>`).join('');
   }
+  const typeOptions = Object.entries(TYPE_VI).map(([id, name]) => `<option value="${id}">${esc(name)}</option>`).join('');
+  $('cxAtkType').innerHTML = typeOptions;
+  $('cxDefType').innerHTML = typeOptions;
 }
 
 function renderCodex() {
@@ -2000,11 +2039,24 @@ function renderCodex() {
   const pillEl = $('codexTotalPill');
   if (!listEl) return;
 
+  $('cxSearchWrap').hidden = cxTab === 'types';
   if ($('cxAbCat')) $('cxAbCat').hidden = cxTab !== 'abilities';
-  if ($('cxMvType')) $('cxMvType').hidden = cxTab === 'abilities';
+  if ($('cxMvType')) $('cxMvType').hidden = !['moves', 'bikip', 'mega'].includes(cxTab);
   if ($('cxMvRole')) $('cxMvRole').hidden = cxTab !== 'moves';
   if ($('cxBkFilter')) $('cxBkFilter').hidden = cxTab !== 'bikip';
   if ($('cxMegaGroup')) $('cxMegaGroup').hidden = cxTab !== 'mega';
+  $('cxDexFilter').hidden = cxTab !== 'pokedex';
+  $('cxAtkType').hidden = cxTab !== 'types';
+  $('cxDefType').hidden = cxTab !== 'types';
+
+  if (cxTab === 'types') return renderTypeChart();
+  if (cxTab === 'pokedex' && !cxDexEntries) {
+    listEl.innerHTML = '<div class="empty-filter">Đang tải Pokédex…</div>';
+    sumEl.textContent = '';
+    moreWrap.hidden = true;
+    void loadPokedex();
+    return;
+  }
 
   let items = [];
   if (cxTab === 'abilities') {
@@ -2039,6 +2091,19 @@ function renderCodex() {
       return true;
     });
     if (pillEl) pillEl.textContent = `${cxMegaEntries.length} dạng tiến hóa`;
+  } else if (cxTab === 'pokedex') {
+    const caught = new Set([
+      ...(lastProfile?.caughtDexIds || []),
+      ...(lastProfile?.team || []).map((m) => m.dexId),
+      ...(lastProfile?.box || []).map((m) => m.dexId),
+    ].map(Number));
+    const filter = $('cxDexFilter').value || 'all';
+    items = cxDexEntries.filter((sp) => {
+      const isCaught = caught.has(sp.id);
+      return (filter === 'all' || (filter === 'caught' && isCaught) || (filter === 'unknown' && !isCaught))
+        && (!q || sp.searchBlob.includes(q));
+    });
+    if (pillEl) pillEl.textContent = `${caught.size}/${cxDexEntries.length} đã bắt`;
   } else {
     const tp = $('cxMvType')?.value || 'all';
     const bkMode = $('cxBkFilter')?.value || 'all';
@@ -2068,43 +2133,38 @@ function renderCodex() {
     return;
   }
 
+  listEl.classList.toggle('compact-grid', cxTab === 'abilities' || cxTab === 'moves');
+  listEl.classList.toggle('dex-grid', cxTab === 'pokedex');
   if (cxTab === 'abilities') {
     listEl.innerHTML = shown.map((ab) => {
-      const sample = ab.knownNames.length ? ` · VD: ${ab.knownNames.join(', ')}` : '';
-      return `<div class="codex-card">
-        <div class="cx-head">
-          <span class="ab-ico" aria-hidden="true">${esc(ab.icon)}</span>
-          <div class="cx-head-main">
-            <div class="cx-title">${esc(ab.nameVi)}</div>
-            <div class="cx-sub">${esc(ab.nameEn)}</div>
-          </div>
-          <span class="ab-cat">${esc(ABILITY_CAT_VI[ab.cat] || ab.cat)}</span>
-        </div>
-        <p class="cx-desc">${esc(ab.desc)}</p>
-        <div class="cx-foot"><span>${ab.dexCount} loài gốc${ab.formCount ? ` · ${ab.formCount} dạng đặc biệt` : ''}${esc(sample)}</span></div>
-      </div>`;
+      return `<button type="button" class="codex-tile" data-cx-ability="${esc(ab.id)}" aria-label="Xem đặc tính ${esc(ab.nameVi)}">
+        <span class="tile-icon" aria-hidden="true">${esc(ab.icon)}</span>
+        <b>${esc(ab.nameVi)}</b>
+        <small>${esc(ABILITY_CAT_VI[ab.cat] || ab.cat)}</small>
+      </button>`;
     }).join('');
   } else if (cxTab === 'moves') {
     listEl.innerHTML = shown.map((mv) => {
-      const tags = (mv.tags || []).slice(0, 5).map((tg) => {
-        const cls = tg.includes('Bí kíp') ? 'mtag is-bk' : (tg.startsWith('Hồi') ? 'mtag is-cd' : 'mtag');
-        return `<span class="${cls}">${esc(tg)}</span>`;
-      }).join('');
-      const mainBody = mv.e || mv.te || mv.be || '';
-      const altBody = (mv.e && mv.te) ? `<div class="cx-alt"><b>Ô Hỗ trợ:</b> ${esc(mv.te)}</div>` : '';
-      const bkBody = (mv.isBk && mv.be && mv.be !== mv.e) ? `<div class="cx-alt"><b>Bản Bí kíp:</b> ${esc(mv.be)}</div>` : '';
-      return `<div class="codex-card${mv.isBk ? ' is-click' : ''}"${mv.isBk ? ` data-cx-bk="${esc(mv.id)}"` : ''}>
-        <div class="cx-head">
-          ${mv.t ? typeIcon(mv.t) : ''}
-          <div class="cx-head-main">
-            <div class="cx-title">${mv.isBk ? '★ ' : ''}${esc(mv.n)}</div>
-            <div class="cx-sub">${esc(TYPE_VI[mv.t] || mv.t)} · ${mv.c === 'physical' ? 'Vật lý' : mv.c === 'status' ? 'Hỗ trợ' : 'Đặc biệt'}${mv.p ? ` · Sức mạnh ${mv.p}` : ''} · <code>${esc(mv.id)}</code></div>
-          </div>
-        </div>
-        ${tags ? `<div class="mtags">${tags}</div>` : ''}
-        <p class="cx-desc">${esc(mainBody)}</p>
-        ${altBody}${bkBody}
-      </div>`;
+      return `<button type="button" class="codex-tile" data-cx-move="${esc(mv.id)}" aria-label="Xem chiêu ${esc(mv.n)}">
+        <span class="tile-icon" aria-hidden="true">${mv.t ? typeIcon(mv.t) : '✦'}</span>
+        <b>${mv.isBk ? '★ ' : ''}${esc(mv.n)}</b>
+        <small>${esc(TYPE_VI[mv.t] || mv.t)}${mv.p ? ` · ${mv.p} lực` : ''}</small>
+      </button>`;
+    }).join('');
+  } else if (cxTab === 'pokedex') {
+    const caught = new Set([
+      ...(lastProfile?.caughtDexIds || []),
+      ...(lastProfile?.team || []).map((m) => m.dexId),
+      ...(lastProfile?.box || []).map((m) => m.dexId),
+    ].map(Number));
+    listEl.innerHTML = shown.map((sp) => {
+      const isCaught = caught.has(sp.id);
+      return `<button type="button" class="dex-card${isCaught ? ' is-caught' : ' is-unknown'}" data-cx-dex="${sp.id}" aria-label="Pokédex #${sp.id}${isCaught ? ` ${esc(sp.name)}` : ', chưa bắt'}">
+        <span class="dex-num">#${String(sp.id).padStart(4, '0')}</span>
+        <img class="dex-art" alt="" loading="lazy" decoding="async" ${monArt({ dexId: sp.id })}>
+        <b>${isCaught ? esc(sp.name) : '???'}</b>
+        <span class="dex-types">${isCaught ? (sp.types || []).map(typeIcon).join('') : 'Chưa bắt'}</span>
+      </button>`;
     }).join('');
   } else if (cxTab === 'mega') {
     listEl.innerHTML = shown.map((mg) => {

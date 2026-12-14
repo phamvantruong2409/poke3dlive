@@ -356,20 +356,22 @@
         <section class="panel-sec">
           <div class="sec-bar codex-sec-bar">
             <div class="sec-title-wrap">
-              <h2 class="sec">Từ điển Đặc tính, Chiêu, Bí kíp &amp; Mega <span id="codexTotalPill" class="count-pill"></span></h2>
-              <span class="sec-sub">Đồng bộ trực tiếp từ dữ liệu chiến đấu trong game</span>
+              <h2 class="sec">Tra cứu Pokémon <span id="codexTotalPill" class="count-pill"></span></h2>
+              <span class="sec-sub">Chọn ô để xem chi tiết</span>
             </div>
             <div class="codex-subtabs" role="tablist" aria-label="Chọn mục tra cứu">
               <button type="button" class="fchip on" data-cx-tab="abilities">Đặc tính <span id="cxCntAb"></span></button>
               <button type="button" class="fchip" data-cx-tab="moves">Chiêu thức <span id="cxCntMv"></span></button>
               <button type="button" class="fchip" data-cx-tab="bikip">Bí kíp <span id="cxCntBk"></span></button>
               <button type="button" class="fchip" data-cx-tab="mega">Mega / Primal <span id="cxCntMg"></span></button>
+              <button type="button" class="fchip" data-cx-tab="types">Khắc hệ</button>
+              <button type="button" class="fchip" data-cx-tab="pokedex">Pokédex <span id="cxCntDex"></span></button>
             </div>
           </div>
           <div id="codexTools" class="sec-tools codex-tools">
-            <div class="search-wrap">
+            <div id="cxSearchWrap" class="search-wrap">
               <svg class="search-ico" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><circle cx="7" cy="7" r="4.8" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="m10.8 10.8 3 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-              <input id="cxSearch" class="tool-search" type="search" placeholder="Tìm đặc tính, chiêu thức, bí kíp hoặc Mega/Primal…">
+              <input id="cxSearch" class="tool-search" type="search" placeholder="Tìm trong mục này…" aria-label="Tìm trong mục tra cứu">
             </div>
             <select id="cxAbCat" class="tool-select" aria-label="Nhóm đặc tính">
               <option value="all">Tất cả nhóm đặc tính</option>
@@ -400,6 +402,13 @@
               <option value="transform">Biến hình đặc biệt</option>
               <option value="type_change">Đổi hệ khi tiến hóa</option>
             </select>
+            <select id="cxDexFilter" class="tool-select" aria-label="Lọc Pokédex" hidden>
+              <option value="all">Tất cả Pokémon</option>
+              <option value="caught">Đã bắt</option>
+              <option value="unknown">Chưa bắt</option>
+            </select>
+            <select id="cxAtkType" class="tool-select" aria-label="Hệ tấn công" hidden></select>
+            <select id="cxDefType" class="tool-select" aria-label="Hệ phòng thủ" hidden></select>
           </div>
           <div id="codexSummary" class="codex-summary"></div>
           <div id="codexList" class="codex-grid"></div>
@@ -420,6 +429,7 @@
 
     <dialog id="monDialog" class="detail"><div id="monDetail"></div></dialog>
     <dialog id="bkDialog" class="detail"><div id="bkDetail"></div></dialog>
+    <dialog id="codexDialog" class="detail"><div id="codexDetail"></div></dialog>
 
     <section id="viewLoading" class="card center loading-card">
       <div class="spinner" aria-hidden="true"></div>
@@ -435,6 +445,7 @@
   <script src="move-effects-catalog.js?v=20261214sync1"></script>
   <script src="bikip-catalog.js?v=20261214sync1"></script>
   <script src="mega-forms-catalog.js?v=20261213mega1"></script>
+  <script src="type-chart.js?v=20261214dex1"></script>
   <script type="module" src="app.js?v=20261214online1"></script>
 </body>
 </html>
