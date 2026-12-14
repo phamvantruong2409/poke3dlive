@@ -925,6 +925,7 @@ function renderProfile(tiktokId, row) {
   const team = d.team || [];
   const box = d.box || [];
   const allMons = [...team, ...box];
+  activeFusionMons = allMons;
   const bikips = bikipItems(d.bikip);
   const unlockedCount = bikips.filter((x) => x.unlocked).length;
 
@@ -1118,8 +1119,61 @@ function bikipItems(bk) {
   }));
 }
 
+let activeFusionMons = [];
+
+function getAvailableNecrozmaFusions(mon, list = activeFusionMons) {
+  if (!mon || mon.formKey) return [];
+  const src = Array.isArray(list) ? list : [];
+  const dex = Number(mon.dexId) || 0;
+  if (dex !== 800 && dex !== 791 && dex !== 792) return [];
+  const hasBase = (id) => src.some((x) => x && x.uid !== mon.uid && !x.formKey && Number(x.dexId) === id);
+  const out = [];
+  if (dex === 800) {
+    if (hasBase(791)) {
+      out.push({
+        fuseKey: '0:fuse_800_dusk_mane',
+        formKey: '800:dusk_mane',
+        targetName: 'Dusk Mane Necrozma',
+        partnerDexId: 791,
+        partnerName: 'Solgaleo',
+        types: ['psychic', 'steel'],
+      });
+    }
+    if (hasBase(792)) {
+      out.push({
+        fuseKey: '0:fuse_800_dawn_wings',
+        formKey: '800:dawn_wings',
+        targetName: 'Dawn Wings Necrozma',
+        partnerDexId: 792,
+        partnerName: 'Lunala',
+        types: ['psychic', 'ghost'],
+      });
+    }
+  } else if (dex === 791 && hasBase(800)) {
+    out.push({
+      fuseKey: '0:fuse_800_dusk_mane',
+      formKey: '800:dusk_mane',
+      targetName: 'Dusk Mane Necrozma',
+      partnerDexId: 800,
+      partnerName: 'Necrozma',
+      types: ['psychic', 'steel'],
+    });
+  } else if (dex === 792 && hasBase(800)) {
+    out.push({
+      fuseKey: '0:fuse_800_dawn_wings',
+      formKey: '800:dawn_wings',
+      targetName: 'Dawn Wings Necrozma',
+      partnerDexId: 800,
+      partnerName: 'Necrozma',
+      types: ['psychic', 'ghost'],
+    });
+  }
+  return out;
+}
+
 function squadCard(m, idx, active, prev) {
   const changed = prev.size && prev.get(m.uid) !== JSON.stringify(m);
+  const canFuse = getAvailableNecrozmaFusions(m).length > 0;
   const typesHtml = (m.types || []).length
     ? `<span class="mon-types">${m.types.map((t) => typeIcon(t)).join('')}</span>`
     : '';
@@ -1130,10 +1184,11 @@ function squadCard(m, idx, active, prev) {
   const rawSlot = Number(m.slot) || idx + 1;
   const slotNum = String(rawSlot).padStart(2, '0');
   return `
-  <button type="button" class="squad-card${active ? ' active' : ''}${changed ? ' flash' : ''}" data-uid="${esc(m.uid)}" data-group="team">
+  <button type="button" class="squad-card${active ? ' active' : ''}${changed ? ' flash' : ''}${canFuse ? ' has-fuse' : ''}" data-uid="${esc(m.uid)}" data-group="team">
     <div class="sq-head">
       ${active ? '<span class="sq-active-badge">★ Ra sân</span>' : `<span class="sq-slot">#${slotNum}</span>`}
       <span class="sq-badges">
+        ${canFuse ? '<span class="fuse-ready-badge" title="Có thể dung hợp với Solgaleo/Lunala">✦ Dung hợp</span>' : ''}
         ${m.isShiny ? '<span class="shiny-tag" title="Shiny">✦<span class="tag-txt"> Shiny</span></span>' : ''}
         ${m.stars ? `<span class="star-tag" title="Trùng sinh ${m.stars} lần">★${m.stars}</span>` : ''}
       </span>
@@ -1156,6 +1211,7 @@ function squadCard(m, idx, active, prev) {
 
 function boxCard(m, prev, showBoxPrefix = false) {
   const changed = prev.size && prev.get(m.uid) !== JSON.stringify(m);
+  const canFuse = getAvailableNecrozmaFusions(m).length > 0;
   const typesHtml = (m.types || []).length
     ? `<span class="mon-types">${m.types.map((t) => typeIcon(t)).join('')}</span>`
     : '';
@@ -1167,8 +1223,9 @@ function boxCard(m, prev, showBoxPrefix = false) {
   const slotBadge = showBoxPrefix ? `B${bNum}·${localNum}` : `#${localNum}`;
   const isSrc = swapMode && swapSource?.slot === globalSlot;
   return `
-  <button type="button" class="mon${changed ? ' flash' : ''}${isSrc ? ' is-swap-src' : ''}" data-uid="${esc(m.uid)}" data-slot="${globalSlot}" data-name="${esc(m.name)}" data-group="box">
+  <button type="button" class="mon${changed ? ' flash' : ''}${isSrc ? ' is-swap-src' : ''}${canFuse ? ' has-fuse' : ''}" data-uid="${esc(m.uid)}" data-slot="${globalSlot}" data-name="${esc(m.name)}" data-group="box">
     <span class="mon-slot-badge" title="${esc(slotPlaceLabel(globalSlot))} (ô tổng #${globalSlot})">${slotBadge}</span>
+    ${canFuse ? '<span class="fuse-ready-badge box-pos" title="Có thể dung hợp">✦ Dung hợp</span>' : ''}
     ${m.isShiny ? '<span class="shiny-tag" title="Shiny">✦<span class="tag-txt"> Shiny</span></span>' : ''}${m.stars ? `<span class="star-tag" title="Trùng sinh ${m.stars} lần">★${m.stars}</span>` : ''}
     <div class="mon-stage"><img class="mon-img" loading="lazy" alt="" ${monArt(m)}></div>
     <span class="mon-name">${esc(m.name)}</span>
@@ -1464,6 +1521,27 @@ function renderDetail() {
     ? `<button type="button" class="mega-back-btn" data-mega-preview="">← Dạng gốc</button>`
     : '';
 
+  const fusionOpts = getAvailableNecrozmaFusions(m);
+  const fusionHtml = fusionOpts.length ? `<div class="fuse-card">
+    <div class="mega-sec-head">
+      <h3>Dung hợp Vĩnh viễn <span class="fuse-pill">Đủ điều kiện</span></h3>
+    </div>
+    <p class="fuse-desc">Bạn đang sở hữu đủ nguyên liệu để hợp nhất. <b>2 Pokémon gốc sẽ biến mất</b> và thế chỗ trực tiếp bởi dạng dung hợp này.</p>
+    <div class="fuse-list">${fusionOpts.map((f) => {
+      const fTypes = f.types.map((t) => typeIcon(t)).join('');
+      const fArt = monArt({ dexId: 800, formKey: f.formKey, isShiny: m.isShiny });
+      return `<div class="fuse-opt-row">
+        <img class="mega-opt-img" alt="" ${fArt}>
+        <div class="fuse-opt-info">
+          <div class="fuse-opt-title"><b>${esc(f.targetName)}</b><span class="evo-types">${fTypes}</span></div>
+          <small>Cần: Necrozma + ${esc(f.partnerName)} (chưa dung hợp)</small>
+        </div>
+        <button type="button" class="fuse-btn" data-fuse-key="${esc(f.fuseKey)}" data-fuse-uid="${esc(m.uid)}" data-fuse-label="${esc(f.targetName)}" data-fuse-partner="${esc(f.partnerName)}"${fuseBusy ? ' disabled' : ''}>✦ Dung hợp</button>
+      </div>`;
+    }).join('')}</div>
+    <div id="fuseMsg" class="mega-msg"></div>
+  </div>` : '';
+
   $('monDetail').innerHTML = `
     <div class="d-toolbar">
       <div class="d-toolbar-left">${navHtml}${backBtn}</div>
@@ -1490,6 +1568,7 @@ function renderDetail() {
         <div class="detail-sec-head"><h3>${esc(statHeading)}</h3>${statMeta ? `<span class="detail-sec-meta">${esc(statMeta)}</span>` : ''}</div>
         <div class="slist">${stats}</div>
       </div>
+      ${fusionHtml}
       ${megaHtml}
       ${moves.length ? `<div class="d-moves-sec">
         <div class="detail-sec-head">
@@ -1566,6 +1645,78 @@ function closeDetail() {
 
 let megaBusy = false;
 let bikipBusy = false;
+let fuseBusy = false;
+
+async function submitFusionAction(monUid, fuseKey, targetName, partnerName) {
+  if (fuseBusy || !monUid || !fuseKey) return;
+  const okConfirm = window.confirm(
+    `Xác nhận Dung hợp thành ${targetName}?\n\nLưu ý: Necrozma và ${partnerName} gốc sẽ biến mất hoàn toàn và được thay thế bởi ${targetName}.`,
+  );
+  if (!okConfirm) return;
+  fuseBusy = true;
+  const setFuseMsg = (txt, tone = '') => {
+    const el = $('fuseMsg');
+    if (el) {
+      el.textContent = txt;
+      el.className = 'mega-msg' + (tone ? ` is-${tone}` : '');
+    }
+  };
+  setFuseMsg(`Đang dung hợp thành ${targetName}…`, 'wait');
+  try {
+    if (isLocalAdminTest() && lastProfile) {
+      const team = Array.isArray(lastProfile.team) ? lastProfile.team : [];
+      const box = Array.isArray(lastProfile.box) ? lastProfile.box : [];
+      const isDusk = fuseKey === '0:fuse_800_dusk_mane';
+      const targetFormKey = isDusk ? '800:dusk_mane' : '800:dawn_wings';
+      const partnerDex = isDusk ? 791 : 792;
+      const clicked = [...team, ...box].find((x) => x && x.uid === monUid);
+      const clickedDex = Number(clicked?.dexId) || 0;
+      const necro = clickedDex === 800 ? clicked : [...team, ...box].find((x) => x && x.uid !== monUid && !x.formKey && Number(x.dexId) === 800);
+      const partner = clickedDex === partnerDex ? clicked : [...team, ...box].find((x) => x && x.uid !== monUid && !x.formKey && Number(x.dexId) === partnerDex);
+      if (!necro || !partner) {
+        setFuseMsg(`Không tìm thấy đủ Necrozma và ${partnerName} chưa dung hợp.`, 'err');
+        return;
+      }
+      const necroInTeam = team.includes(necro);
+      const partnerInTeam = team.includes(partner);
+      const keep = (necroInTeam || !partnerInTeam) ? necro : partner;
+      const drop = keep === necro ? partner : necro;
+      keep.dexId = 800;
+      keep.formKey = targetFormKey;
+      keep.name = targetName;
+      keep.types = isDusk ? ['psychic', 'steel'] : ['psychic', 'ghost'];
+      keep.level = Math.max(Number(necro.level) || 1, Number(partner.level) || 1);
+      keep.stars = Math.max(Number(necro.stars) || 0, Number(partner.stars) || 0);
+      keep.isShiny = Boolean(necro.isShiny || partner.isShiny);
+      keep.evoChain = [];
+      const tDrop = team.indexOf(drop);
+      if (tDrop >= 0) team.splice(tDrop, 1);
+      const bDrop = box.indexOf(drop);
+      if (bDrop >= 0) box.splice(bDrop, 1);
+      openUid = keep.uid;
+      render(lastProfile);
+      setFuseMsg(`Dung hợp thành công! Đã nhận ${targetName}.`, 'ok');
+      return;
+    }
+    const { data: actionId, error } = await sb.rpc('request_mega_pref', { p_mon_uid: monUid, p_mega_key: fuseKey });
+    if (error) {
+      setFuseMsg(errText(error), 'err');
+      return;
+    }
+    const finalRow = await pollPortalAction('player_mega_actions', actionId);
+    if (!finalRow) {
+      setFuseMsg('Đã gửi yêu cầu dung hợp! Máy live sẽ cập nhật trong vài giây.', 'ok');
+      await loadProfile(myId);
+    } else if (finalRow.status === 'done') {
+      await loadProfile(myId);
+      setFuseMsg(finalRow.message || `Dung hợp thành công thành ${targetName}!`, 'ok');
+    } else {
+      setFuseMsg(finalRow.message || 'Không thể dung hợp lúc này.', 'err');
+    }
+  } finally {
+    fuseBusy = false;
+  }
+}
 
 async function pollPortalAction(table, actionId, timeoutMs = 15000) {
   const deadline = Date.now() + timeoutMs;
@@ -1762,6 +1913,15 @@ $('monDialog').addEventListener('click', (e) => {
   }
   const megaBtn = e.target.closest('[data-mega-key]');
   if (megaBtn && openUid) return submitMegaPref(openUid, megaBtn.dataset.megaKey);
+  const fuseBtn = e.target.closest('[data-fuse-key]');
+  if (fuseBtn && openUid) {
+    return submitFusionAction(
+      fuseBtn.dataset.fuseUid || openUid,
+      fuseBtn.dataset.fuseKey,
+      fuseBtn.dataset.fuseLabel || 'Dạng dung hợp',
+      fuseBtn.dataset.fusePartner || 'đối tác',
+    );
+  }
   const bkPickBtn = e.target.closest('[data-bikip-pick]');
   if (bkPickBtn && openUid) return submitBikipPref(openUid, bkPickBtn.dataset.bikipPick);
   if (e.target.closest('[data-nat-reroll]')) {
