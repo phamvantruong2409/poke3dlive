@@ -1646,6 +1646,8 @@ async function submitFusionAction(monUid, fuseKey) {
       keep.level = Math.max(Number(coreMon.level) || 1, Number(partnerMon.level) || 1);
       keep.stars = Math.max(Number(coreMon.stars) || 0, Number(partnerMon.stars) || 0);
       keep.isShiny = Boolean(coreMon.isShiny || partnerMon.isShiny);
+      const natPool = ACTIVE_NATURES.length ? ACTIVE_NATURES : POKEMON_NATURES;
+      keep.nature = (natPool[Math.floor(Math.random() * natPool.length)] || natPool[0]).id;
       keep.evoChain = [];
       const tDrop = team.indexOf(drop);
       if (tDrop >= 0) team.splice(tDrop, 1);
@@ -2932,7 +2934,7 @@ const SHOP_ITEMS = [
   { id: 'mega_stone_3h', img: 'assets/shop/mega-stone.webp', tone: 'violet', name: 'Đá Mega (Thuê 3h onl live)', cost: 50, tag: 'Mega', desc: 'Tính theo giờ online live TikTok thực tế (3h/gói). Không thể mua thêm khi chưa hết thời gian.' },
   { id: 'nature_stone', img: 'assets/shop/nature-stone.webp', tone: 'emerald', name: 'Đá Đổi Tính Cách Ngẫu Nhiên', cost: 10, tag: 'Tính cách', desc: 'Đổi ngẫu nhiên 1 trong 25 tính cách chuẩn Pokémon (+10% / -10% chỉ số).' },
   { id: 'bikip_chest', img: 'assets/shop/bikip-chest.webp', tone: 'gold', name: 'Rương Mảnh Bí Kíp Ngẫu Nhiên', cost: 30, tag: 'Bí kíp', actionLabel: 'Mở rương', chestModal: true, desc: 'Mở ra ngẫu nhiên 3 mảnh bí kíp bất kỳ với hiệu ứng mở hòm.' },
-  { id: 'move_relearn', img: 'assets/shop/move-card.webp', tone: 'blue', name: 'Thẻ Đổi Chiêu Thức', cost: 10, tag: 'Chiến thuật', desc: 'Đổi 1 chiêu trong thư viện chiêu thức riêng của Pokémon (trừ Bí kíp · 10 xu/chiêu).' },
+  { id: 'move_relearn', img: 'assets/shop/move-card.webp', tone: 'blue', name: 'Thẻ Đổi Chiêu Thức', cost: 10, tag: 'Chiến thuật', desc: 'Mỗi thẻ thay 1 trong 3 chiêu tấn công của Pokémon bằng 1 chiêu khác trong thư viện chiêu riêng của loài (không gồm Bí kíp). Dùng thẻ trong chi tiết Pokémon → Đổi chiêu. Đổi lỗi thì không mất thẻ.' },
   { id: 'expand_box', art: 'box', tone: 'indigo', name: 'Mở rộng +1 Box (Vĩnh viễn)', cost: 150, tag: 'Tiện ích', desc: 'Tăng thêm 1 Box chứa Pokémon sưu tầm trên web & live.' },
   { id: 'pkm_trade_market', art: 'trade', tone: 'emerald', name: 'Sàn trao đổi Pokémon', cost: MARKET_FEE_COINS, priceLabel: 'Phí sàn 20 xu', tag: 'Trao đổi', actionLabel: 'Vào sàn', marketType: 'pokemon', desc: 'Đăng bán Pokémon từ Box lên sàn và tự đặt giá (giá bán bắt buộc > 20 xu, phí sàn 20 xu).' },
   { id: 'bikip_trade_market', img: 'assets/shop/bikip-shard.webp', tone: 'gold', name: 'Sàn trao đổi Mảnh Bí Kíp', cost: MARKET_FEE_COINS, priceLabel: 'Phí sàn 20 xu', tag: 'Trao đổi', actionLabel: 'Vào sàn', marketType: 'bikip', desc: 'Đăng bán mảnh bí kíp đang có lên sàn và tự đặt giá (giá bán bắt buộc > 20 xu, phí sàn 20 xu).' },
@@ -3108,7 +3110,7 @@ function renderShop() {
       </span>
       <span class="shop-name">${esc(it.name)}</span>
       <span class="shop-price tnum">${SHOP_COIN_SVG}<span>${fmtNum(it.cost)} xu</span>${it.marketType ? '<small>/ lần đăng</small>' : ''}</span>
-      ${isMegaLocked ? `<span class="shop-state">Còn ${esc(fmtHoursLeft(megaRemSec))}</span>` : ''}
+      ${isMegaLocked ? `<span class="shop-state">Đang thuê · ${esc(fmtHoursLeft(megaRemSec))}</span>` : ''}
     </button>`;
   }).join('');
 }
