@@ -241,6 +241,41 @@ function monArt(m) {
   const fallback = `${SPRITE_BASE}/official-artwork/${shiny ? 'shiny/' : ''}${file.replace('female/', '')}.png`;
   return `src="${src}" onerror="this.onerror=null;this.src='${fallback}'"`;
 }
+// Hộp xác nhận theo giao diện game (thay window.confirm: trình duyệt tự chèn tên trang web, không chỉnh được).
+// rows: [[nhãn, giá trị]...]. Trả true nếu bấm đồng ý; đóng / Huỷ / đổi tài khoản giữa chừng → false.
+function askConfirm({ img = '', title, rows = [], note = '', ok = 'Đồng ý' }) {
+  let dlg = $('confirmDialog');
+  if (!dlg) {
+    dlg = document.createElement('dialog');
+    dlg.id = 'confirmDialog';
+    dlg.className = 'detail confirm-dialog';
+    dlg.setAttribute('aria-labelledby', 'confirmTitle');
+    document.body.appendChild(dlg);
+  }
+  if (dlg.open) return Promise.resolve(false);
+  const who = myId;
+  dlg.innerHTML = `
+    ${img ? `<div class="cf-stage"><img ${img} alt=""></div>` : ''}
+    <h3 id="confirmTitle">${esc(title)}</h3>
+    ${rows.length ? `<dl class="cf-rows">${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
+    ${note ? `<p class="cf-note">${esc(note)}</p>` : ''}
+    <div class="cf-btns">
+      <button type="button" class="ghost" data-cf="no">Huỷ</button>
+      <button type="button" class="primary" data-cf="yes">${esc(ok)}</button>
+    </div>`;
+  return new Promise((resolve) => {
+    let yes = false;
+    dlg.onclick = (e) => {
+      const b = e.target.closest('[data-cf]');
+      if (!b && e.target !== dlg) return;
+      yes = b?.dataset.cf === 'yes';
+      dlg.close();
+    };
+    dlg.addEventListener('close', () => resolve(yes && who === myId), { once: true });
+    dlg.showModal();
+  });
+}
+
 const bikipIcon = (move) => `bikip/${encodeURIComponent(move)}.webp`;
 
 function show(view) {
@@ -372,6 +407,10 @@ const ERR_VI = {
   mon_listed: 'Pokémon này đang rao bán trên chợ — thu hồi về rồi mới dùng vật phẩm được.',
   mon_max_level: 'Pokémon này đã Lv.100.',
   no_profile: 'Chưa có hồ sơ trong game — hãy vào live chơi trước.',
+  checkin_done: 'Hôm nay bạn đã điểm danh rồi.',
+  invalid_ball_pref: 'Bóng không hợp lệ, hãy tải lại trang.',
+  checkin_closed: 'Hôm nay không có quà điểm danh (sự kiện từ 16/12 đến 25/12).',
+  checkin_not_ready: 'Máy chủ chưa sẵn sàng — thử lại sau ít phút.',
   item_locked: 'Vật phẩm này đang tạm khóa.',
   id_taken: 'ID này đã có người đăng ký.',
   invalid_tiktok_id: 'ID TikTok không hợp lệ.',
@@ -428,13 +467,17 @@ async function route() {
     $('who').hidden = false;
     $('whoName').textContent = '@' + acc.tiktok_id;
     show('viewProfile');
-    if (myId !== acc.tiktok_id) resetMarket();
+    if (myId !== acc.tiktok_id) {
+      resetMarket();
+      for (const id of ['bagDialog', 'checkinDialog']) if ($(id)?.open) $(id).close();
+    }
     myId = acc.tiktok_id;
     myUserId = uid;
     switchProfileTab('home');
     await loadProfile(acc.tiktok_id);
     startProfileWatch(acc.tiktok_id, uid);
     await loadWallet();
+    void loadCheckin();
     startWalletWatch(acc.tiktok_id);
     startBoardWatch();
     return;
@@ -494,6 +537,7 @@ function applyWallet() {
   syncCoinDisplay(lastProfile);
   if (!$('tabShop')?.hidden) renderShop();
   if (!$('tabTopup')?.hidden) renderTopup();
+  refreshBag();
   if ($('shopItemDialog')?.open) updateShopItemTotals();
   if (moveSwap.open && openUid && $('monDialog')?.open && !moveSwap.busy) renderDetail();
 }
@@ -1026,6 +1070,8 @@ function renderProfile(tiktokId, row) {
   $('emptyMsg').hidden = Boolean(d);
   $('viewProfile').classList.toggle('no-data', !d);
   if (!d) {
+    lastProfile = null;
+    refreshBag();
     for (const id of ['pKpis', 'pBalls', 'pBikip', 'bikipCount', 'teamCount', 'teamSummary', 'boxCount', 'boxSummary', 'pRank', 'pTeam', 'pBox', 'pRankNow', 'boxTabs', 'meBadgeTeam', 'meBadgeBox', 'meBadgeBikip', 'meBadgeRank']) {
       if ($(id)) $(id).innerHTML = '';
     }
@@ -1135,6 +1181,7 @@ function renderProfile(tiktokId, row) {
   renderBoxList(box, prev);
 
   lastProfile = d;
+  refreshBag();
   if (openUid) renderDetail();
   if ($('tabCodex') && !$('tabCodex').hidden) renderCodex();
 }
@@ -1671,6 +1718,7 @@ function renderDetail() {
           ? `<button type="button" class="d-item-btn" data-use-item="${id}"${itemUse.busy ? ' disabled' : ''}><img src="${SHOP_ITEMS.find((x) => x.id === id)?.img || ''}" alt=""><span>${useTxt}</span><b>còn ${fmtNum(have)}</b></button>`
           : `<button type="button" class="d-item-btn is-buy" data-open-shop-item="${id}"><img src="${SHOP_ITEMS.find((x) => x.id === id)?.img || ''}" alt=""><span>${buyTxt}</span><b>${fmtNum(SHOP_ITEMS.find((x) => x.id === id)?.cost || 0)} xu</b></button>`);
         return `<div class="d-items">
+          ${m.level < 100 && walletItemCount('exp_candy_1') > 0 ? `<button type="button" class="d-item-btn" data-use-item="exp_candy_1"${itemUse.busy ? ' disabled' : ''}><img src="${MON_ITEMS.exp_candy_1.img}" alt=""><span>Kẹo +1.000 EXP</span><b>còn ${fmtNum(walletItemCount('exp_candy_1'))}</b></button>` : ''}
           ${m.level < 100 ? btn('exp_candy_5', candy, 'Kẹo +5.000 EXP', 'Mua Kẹo EXP') : ''}
           ${btn('nature_stone', stone, 'Đổi tính cách', 'Mua Đá đổi TC')}
         </div>${itemUse.uid === m.uid && itemUse.msg ? `<p class="d-item-msg is-${esc(itemUse.tone || 'wait')}" role="status">${esc(itemUse.msg)}</p>` : ''}`;
@@ -1754,10 +1802,13 @@ let fuseBusy = false;
 async function submitFusionAction(monUid, fuseKey) {
   const recipe = PORTAL_FUSION_RECIPES.find((r) => r.fuseKey === fuseKey);
   if (fuseBusy || !monUid || !recipe) return;
-  const okConfirm = window.confirm(
-    `Xác nhận Dung hợp thành ${recipe.targetName}?\n\nLưu ý: ${recipe.coreName} và ${recipe.partnerName} gốc sẽ biến mất hoàn toàn và được thay thế bởi ${recipe.targetName}.`,
-  );
-  if (!okConfirm) return;
+  const okConfirm = await askConfirm({
+    img: monArt({ dexId: recipe.coreDexId, formKey: recipe.formKey }),
+    title: `Dung hợp thành ${recipe.targetName}?`,
+    note: `${recipe.coreName} và ${recipe.partnerName} gốc sẽ biến mất hoàn toàn và được thay thế bởi ${recipe.targetName}.`,
+    ok: 'Dung hợp',
+  });
+  if (!okConfirm || fuseBusy) return;
   fuseBusy = true;
   const setFuseMsg = (txt, tone = '') => {
     const el = $('fuseMsg');
@@ -1881,10 +1932,22 @@ async function useWalletItem(item, monUid = '-') {
 
 async function useItemOnMon(item, monUid) {
   if (itemUse.busy || !monUid) return;
-  const label = item === 'exp_candy_5' ? '1 Kẹo EXP (+5.000 EXP)' : '1 Đá Đổi Tính Cách (đổi ngẫu nhiên)';
-  if (!window.confirm(`Dùng ${label} cho Pokémon này?`)) return;
-  Object.assign(itemUse, { uid: monUid, busy: true, msg: 'Đang dùng…', tone: 'wait' });
+  const info = MON_ITEMS[item];
+  if (!info) return;
+  const okConfirm = await askConfirm({
+    img: `src="${esc(info.img)}"`,
+    title: info.ask,
+    rows: [
+      ['Pokémon', findMon(monUid)?.name || 'Pokémon này'],
+      ['Tác dụng', info.effect],
+      ['Trong túi', `${fmtNum(walletItemCount(item))} cái`],
+    ],
+    ok: 'Dùng ngay',
+  });
+  if (!okConfirm || itemUse.busy) return;
+  Object.assign(itemUse, { uid: monUid, item, busy: true, msg: 'Đang dùng…', tone: 'wait' });
   if (openUid === monUid) renderDetail();
+  refreshBag();
   try {
     const r = await useWalletItem(item, monUid);
     Object.assign(itemUse, { msg: r.message, tone: r.ok ? 'ok' : (r.ok === null ? 'wait' : 'err') });
@@ -1893,6 +1956,7 @@ async function useItemOnMon(item, monUid) {
   } finally {
     itemUse.busy = false;
     if (openUid === monUid) renderDetail();
+    refreshBag();
   }
 }
 
@@ -2311,6 +2375,7 @@ function switchProfileTab(name) {
     team: 'tabTeam',
     bikip: 'tabBikip',
     shop: 'tabShop',
+    bag: 'tabBag',
     board: 'tabBoard',
     topup: 'tabTopup',
     invoice: 'tabInvoice',
@@ -2325,6 +2390,7 @@ function switchProfileTab(name) {
   if (target === 'board') renderBoard(lastBoard);
   if (target === 'codex') renderCodex();
   if (target === 'shop') renderShop();
+  if (target === 'bag') refreshBag();
   if (target === 'topup') renderTopup();
   if (target !== 'invoice') {
     clearInterval(invTimerHandle);
@@ -3217,6 +3283,12 @@ function visibleTopupPackages() {
 }
 const MARKET_FEE_COINS = 20;
 const MARKET_MIN_PRICE = 21;
+// Vật phẩm dùng cho 1 Pokémon.
+const MON_ITEMS = {
+  exp_candy_5: { ask: 'Dùng 1 Kẹo EXP Lớn?', effect: '+5.000 EXP', img: 'assets/shop/exp-candy.webp', exp: true },
+  exp_candy_1: { ask: 'Dùng 1 Kẹo EXP Nhỏ?', effect: '+1.000 EXP', img: 'assets/shop/exp-candy.webp', exp: true },
+  nature_stone: { ask: 'Dùng 1 Đá Đổi Tính Cách?', effect: 'Đổi tính cách ngẫu nhiên', img: 'assets/shop/nature-stone.webp' },
+};
 const SHOP_ITEMS = [
   { id: 'exp_candy_5', img: 'assets/shop/exp-candy.webp', tone: 'cyan', name: 'Kẹo EXP Lớn (+5.000 EXP)', cost: 45, tag: 'Nâng cấp', desc: 'Cộng ngay +5.000 EXP cho 1 Pokémon trong đội hình.' },
   { id: 'mega_stone_3h', img: 'assets/shop/mega-stone.webp', tone: 'violet', name: 'Đá Mega (Thuê 3h onl live)', cost: 50, tag: 'Mega', locked: true, desc: 'Tính theo giờ online live TikTok thực tế (3h/gói). Không thể mua thêm khi chưa hết thời gian.' },
@@ -4157,9 +4229,13 @@ function getMarketInventory(type) {
 
 const bikipAlreadyUnlocked = (move) => bikipItems(lastProfile?.bikip).some((b) => b.move === move && b.unlocked);
 
+// Thẻ chi tiết đã ghi đủ giá / người bán / phí → bấm Mua hoặc Thu hồi là làm luôn, không hỏi lại.
+// Bỏ qua cú chạm đúp lúc thẻ vừa mở (ngón tay còn trên ô hàng, dễ trúng nút Mua).
+let marketPickAt = 0;
+const marketTapTooFast = () => Date.now() - marketPickAt < 400;
+
 async function marketBuy(listing) {
   if (marketBusy || listing.isMine) return;
-  if (!window.confirm(`Mua "${listing.name}" của @${listing.seller} với ${fmtNum(listing.price)} xu?`)) return;
   marketBusy = true;
   Object.assign(marketState, { error: '', okMsg: 'Đang mua…' });
   renderMarketDialog();
@@ -4184,8 +4260,9 @@ async function marketBuy(listing) {
 
 async function marketCancel(listing) {
   if (marketBusy) return;
-  if (!window.confirm(`Thu hồi "${listing.name}", không bán nữa? Phí đăng ${MARKET_FEE_COINS} xu đã trả sẽ không được hoàn.`)) return;
   marketBusy = true;
+  Object.assign(marketState, { error: '', okMsg: 'Đang thu hồi…' });
+  renderMarketDialog();
   try {
     const { error } = await sb.rpc('market_cancel', { p_id: listing.id });
     if (error) throw error;
@@ -4493,6 +4570,7 @@ $('marketDialog')?.addEventListener('click', (e) => {
   // (gian hàng mở được cả trong danh sách "Của tôi")
   if (openBtn) {
     marketState.pickId = openBtn.dataset.mktOpen;
+    marketPickAt = Date.now();
     marketState.error = '';
     marketState.okMsg = '';
     renderMarketDialog();
@@ -4508,6 +4586,7 @@ $('marketDialog')?.addEventListener('click', (e) => {
   }
   const buyBtn = e.target.closest('[data-mkt-buy]');
   if (buyBtn) {
+    if (marketTapTooFast()) return;
     const listing = getAllMarketListings(marketState.type).find((x) => x.id === buyBtn.dataset.mktBuy);
     if (!listing) return;
     if (currentCoins < listing.price) {
@@ -4546,6 +4625,7 @@ $('marketDialog')?.addEventListener('click', (e) => {
   }
   const cancelBtn = e.target.closest('[data-mkt-cancel]');
   if (cancelBtn) {
+    if (marketTapTooFast()) return;
     const listing = [...marketRemote.active, ...marketRemote.mine].find((x) => x.id === cancelBtn.dataset.mktCancel);
     if (listing) void marketCancel(listing);
   }
@@ -4662,8 +4742,330 @@ $('chestDialog')?.addEventListener('click', (e) => {
   else if (e.target.closest('#btnChestDemo')) playChestAnimation(true);
 });
 
+// ---- Túi đồ: vật phẩm ở ví máy chủ (mua, quà điểm danh) + bóng bắt Boss trong hồ sơ game
+// Bóng: cùng thứ tự với BALL_ORDER trong live-bridge/simple-pokemon-rules.mjs.
+const BALLS = [
+  { id: 'master', img: 'assets/shop/master-ball.svg', name: 'Master Ball' },
+  { id: 'premier', img: 'assets/shop/premier-ball.svg', name: 'Premier Ball' },
+  { id: 'ultra', img: 'assets/shop/ultra-ball.svg', name: 'Ultra Ball' },
+  { id: 'poke', img: 'assets/shop/poke-ball.svg', name: 'Bóng thường' },
+];
+const BAG_ITEMS = [
+  { id: 'exp_candy_5', img: 'assets/shop/exp-candy.webp', tone: 'cyan', tag: 'Nâng cấp', name: 'Kẹo EXP Lớn', desc: 'Cộng 5.000 EXP cho 1 Pokémon.' },
+  { id: 'exp_candy_1', img: 'assets/shop/exp-candy.webp', tone: 'cyan', tag: 'Nâng cấp', name: 'Kẹo EXP Nhỏ', desc: 'Cộng 1.000 EXP cho 1 Pokémon.' },
+  { id: 'nature_stone', img: 'assets/shop/nature-stone.webp', tone: 'emerald', tag: 'Tính cách', name: 'Đá Đổi Tính Cách', desc: 'Đổi ngẫu nhiên sang 1 tính cách khác.' },
+  { id: 'move_relearn', img: 'assets/shop/move-card.webp', tone: 'blue', tag: 'Chiến thuật', name: 'Thẻ Đổi Chiêu Thức', desc: 'Thay 1 trong 4 chiêu bằng chiêu khác trong bộ skill của loài.' },
+  { id: 'bikip_chest', img: 'assets/shop/bikip-chest.webp', tone: 'gold', tag: 'Bí kíp', name: 'Rương Mảnh Bí Kíp', desc: 'Mở ra 3 mảnh bí kíp ngẫu nhiên. Đủ mảnh thì bí kíp tự mở khóa.' },
+];
+const bagCount = (it) => walletItemCount(it.id);
+const ballCount = (id) => Math.max(0, n0(lastProfile?.balls?.[id]));
+let bagOpenId = '';
+let bagView = 'ball';
+
+// Bóng chọn để ném khi chat "bắt": hiện ngay lúc bấm, máy chủ lưu sau (bấm liên tiếp chỉ gửi lần cuối).
+const ballSave = { id: '', draft: '', busy: false, msg: '', ok: false };
+
+// Bóng đang chọn; hết thì về bóng thường. '' = chưa từng chọn (game tự ném bóng mạnh trước).
+function ballPick() {
+  if (ballSave.id !== myId) Object.assign(ballSave, { id: myId, draft: '', msg: '', ok: false });
+  const pick = ballSave.draft || lastProfile?.ballPref?.order?.[0] || '';
+  if (!BALLS.some((b) => b.id === pick)) return '';
+  return pick === 'poke' || ballCount(pick) > 0 ? pick : 'poke';
+}
+
+// Máy chủ lưu dạng { order, off }: bóng chọn đứng đầu, các bóng đặc biệt khác không ném.
+const ballPrefFor = (pick) => ({
+  order: [pick, ...BALLS.map((b) => b.id).filter((k) => k !== pick)],
+  off: BALLS.map((b) => b.id).filter((k) => k !== pick && k !== 'poke'),
+});
+
+async function saveBallPick(pick) {
+  const id = myId;
+  Object.assign(ballSave, { id, draft: pick, msg: '', ok: false });
+  refreshBag();
+  if (ballSave.busy) return;
+  ballSave.busy = true;
+  let sent = '';
+  let error = null;
+  try {
+    while (!error && ballSave.id === id && myId === id && sent !== ballSave.draft) {
+      sent = ballSave.draft;
+      const pref = ballPrefFor(sent);
+      ({ error } = await sb.rpc('set_ball_pref', { p_order: pref.order, p_off: pref.off }));
+    }
+  } catch (err) {
+    error = err;
+  } finally {
+    ballSave.busy = false;
+  }
+  if (ballSave.id !== id || myId !== id) return;
+  if (!error && lastProfile) lastProfile.ballPref = ballPrefFor(sent);
+  const missing = error && (error.code === 'PGRST202' || /set_ball_pref/.test(error.message || ''));
+  Object.assign(ballSave, { draft: '', ok: !error, msg: !error ? 'Đã lưu.' : missing ? 'Chọn bóng chưa mở trên máy chủ.' : errText(error) });
+  refreshBag();
+}
+
+function renderBallList() {
+  const pick = ballPick();
+  $('bagBalls').innerHTML = `
+    <p class="ball-help">Chọn 1 loại bóng. Mỗi lần chat <b>bat</b>, <b>nem</b> hoặc <b>quang</b> lúc bắt Boss, game ném 1 quả và số bóng ở đây tự trừ. Hết bóng đã chọn thì game ném Bóng thường, muốn ném loại khác hãy vào đây chọn lại.${pick ? '' : ' <b>Bạn chưa chọn: game đang tự ném bóng mạnh nhất trước.</b>'}</p>
+    <ul class="ball-list">
+      ${BALLS.map((b) => {
+        const poke = b.id === 'poke';
+        const have = ballCount(b.id);
+        const on = b.id === pick;
+        const empty = !poke && !have;
+        return `
+      <li class="ball-row${on ? ' is-on' : ''}${empty ? ' is-empty' : ''}">
+        <img src="${b.img}" alt="" width="46" height="46">
+        <span class="ball-info">
+          <b>${esc(b.name)}</b>
+          <span>${poke ? 'Vĩnh viễn · mỗi Boss 1 lượt' : empty ? 'Đã hết' : 'Ném 1 quả mất 1 quả'}</span>
+        </span>
+        <span class="ball-qty tnum"${poke ? ' aria-label="Vĩnh viễn"' : ''}>${poke ? '∞' : `×${fmtNum(have)}`}</span>
+        <button type="button" class="ball-pick" data-ball-pick="${b.id}" aria-pressed="${on}"${on || empty ? ' disabled' : ''}>${on ? 'Đang chọn' : empty ? 'Đã hết' : 'Chọn'}</button>
+      </li>`;
+      }).join('')}
+    </ul>
+    <p class="ball-msg${ballSave.ok ? ' is-ok' : ''}" role="status">${esc(ballSave.draft ? 'Đang lưu…' : ballSave.msg)}</p>`;
+}
+
+function refreshBag() {
+  const owned = BAG_ITEMS.filter((it) => bagCount(it) > 0);
+  const itemTotal = owned.reduce((s, it) => s + bagCount(it), 0);
+  const ballTotal = BALLS.reduce((s, b) => s + ballCount(b.id), 0);
+  const total = itemTotal + ballTotal;
+  if ($('hubBagCount')) {
+    $('hubBagCount').hidden = !total;
+    $('hubBagCount').textContent = total > 99 ? '99+' : String(total);
+  }
+  const grid = $('bagGrid');
+  if (grid && !$('tabBag').hidden) {
+    $('bagBallCount').textContent = fmtNum(ballTotal);
+    $('bagItemCount').textContent = fmtNum(itemTotal);
+    document.querySelectorAll('[data-bag-view]').forEach((b) => {
+      b.classList.toggle('on', b.dataset.bagView === bagView);
+      b.setAttribute('aria-selected', String(b.dataset.bagView === bagView));
+    });
+    $('bagBalls').hidden = bagView !== 'ball';
+    grid.hidden = bagView !== 'item';
+    renderBallList();
+    grid.classList.toggle('is-empty', !owned.length);
+    grid.innerHTML = owned.length ? owned.map((it) => `
+      <button type="button" class="shop-card tone-${it.tone}" data-bag-item="${it.id}" aria-haspopup="dialog">
+        <span class="shop-tag">${esc(it.tag)}</span>
+        <span class="shop-art" aria-hidden="true"><span class="shop-art-halo"></span><span class="shop-art-ring"></span>${shopArtHtml(it)}</span>
+        <span class="shop-name">${esc(it.name)}</span>
+        <span class="bag-count tnum">×${fmtNum(bagCount(it))}</span>
+      </button>`).join('') : `
+      <div class="bag-empty">
+        <strong>Chưa có vật phẩm nào</strong>
+        <p>Đồ mua ở Cửa hàng và quà bạn nhận được sẽ nằm ở đây.</p>
+        <button type="button" class="primary" data-bag-shop>Vào Cửa hàng</button>
+      </div>`;
+  }
+  if ($('bagDialog')?.open) renderBagDialog();
+}
+
+function renderBagDialog() {
+  const host = $('bagDetail');
+  const it = BAG_ITEMS.find((x) => x.id === bagOpenId);
+  if (!host || !it) return;
+  const have = bagCount(it);
+  const use = MON_ITEMS[it.id];
+  const pickMon = have > 0 && (use || it.id === 'move_relearn');
+  const mons = pickMon ? [...(lastProfile?.team || []), ...(lastProfile?.box || [])].filter(Boolean) : [];
+  const top = host.querySelector('.bag-mons')?.scrollTop || 0;
+  host.innerHTML = `
+    <div class="sid tone-${it.tone}">
+      <button type="button" class="sid-close" data-bag-close aria-label="Đóng">
+        <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+      <div class="sid-hero">
+        <span class="shop-art sid-art" aria-hidden="true"><span class="shop-art-halo"></span><span class="shop-art-ring"></span>${shopArtHtml(it)}</span>
+        <div class="sid-hero-text">
+          <span class="shop-tag">${esc(it.tag)}</span>
+          <h2 class="sid-name">${esc(it.name)}</h2>
+          <span class="sid-owned">Đang có: <b class="tnum">${fmtNum(have)}</b></span>
+        </div>
+      </div>
+      <p class="sid-desc">${esc(it.desc)}</p>
+      ${use && itemUse.msg && itemUse.item === it.id ? `<p class="d-item-msg is-${esc(itemUse.tone || 'wait')}" role="status">${esc(itemUse.msg)}</p>` : ''}
+      ${pickMon ? `
+        <div class="bag-pick">Chọn Pokémon để dùng</div>
+        ${mons.length ? `<div class="bag-mons">${mons.map((m) => {
+          const maxed = Boolean(use?.exp) && n0(m.level) >= 100;
+          return `<button type="button" class="mkt-cell${m.isShiny ? ' is-rare' : ''}" data-bag-mon="${esc(m.uid)}"${maxed || itemUse.busy ? ' disabled' : ''}>
+            <img ${monArt(m)} alt="" loading="lazy"><b>${esc(m.name)}</b><span class="mkt-cell-sub">${maxed ? 'Đã Lv.100' : `Lv.${n0(m.level)}`}</span></button>`;
+        }).join('')}</div>` : '<p class="sid-note">Bạn chưa có Pokémon nào.</p>'}` : ''}
+      ${it.id === 'bikip_chest' && have > 0 ? '<div class="sid-actions"><button type="button" class="sid-buy" data-bag-chest>Mở rương</button></div>' : ''}
+    </div>`;
+  const list = host.querySelector('.bag-mons');
+  if (list) list.scrollTop = top;
+}
+
+function openBagItem(id) {
+  bagOpenId = id;
+  if (!itemUse.busy) Object.assign(itemUse, { msg: '', tone: '' });
+  renderBagDialog();
+  if (!$('bagDialog').open) $('bagDialog').showModal();
+}
+
+$('tabBag')?.addEventListener('click', (e) => {
+  const v = e.target.closest('[data-bag-view]');
+  if (v) { bagView = v.dataset.bagView; refreshBag(); return; }
+  const pick = e.target.closest('[data-ball-pick]')?.dataset.ballPick;
+  if (pick) void saveBallPick(pick);
+});
+
+$('bagGrid')?.addEventListener('click', (e) => {
+  if (e.target.closest('[data-bag-shop]')) { switchProfileTab('shop'); return; }
+  const b = e.target.closest('[data-bag-item]');
+  if (b) openBagItem(b.dataset.bagItem);
+});
+
+$('bagDialog')?.addEventListener('click', (e) => {
+  if (e.target === $('bagDialog') || e.target.closest('[data-bag-close]')) { $('bagDialog').close(); return; }
+  if (e.target.closest('[data-bag-chest]')) {
+    $('bagDialog').close();
+    openChestDialog();
+    void openRealChest();
+    return;
+  }
+  const b = e.target.closest('[data-bag-mon]');
+  if (!b) return;
+  const uid = b.dataset.bagMon;
+  if (bagOpenId === 'move_relearn') {
+    $('bagDialog').close();
+    openDetail(uid, (lastProfile?.team || []).some((m) => m?.uid === uid) ? 'team' : 'box');
+    Object.assign(moveSwap, { uid, open: true, from: null, to: null, msg: '', tone: '' });
+    renderDetail();
+    $('monDialog').querySelector('.d-moves-sec')?.scrollIntoView({ block: 'nearest' });
+    return;
+  }
+  void useItemOnMon(bagOpenId, uid);
+});
+
+// ---- Điểm danh Giáng Sinh 16/12 → 25/12: quà và ngày do máy chủ quyết định (supabase/portal-checkin.sql), web chỉ hiển thị.
+const CHECKIN_DAYS = [
+  { day: '2026-12-16', tag: 'Ball', img: 'ultra-ball.svg', name: 'Ultra Ball', qty: 1 },
+  { day: '2026-12-17', tag: 'Nâng cấp', img: 'exp-candy.webp', name: 'Kẹo EXP Nhỏ', sub: '+1.000 EXP', qty: 1 },
+  { day: '2026-12-18', tag: 'Tính cách', img: 'nature-stone.webp', name: 'Đá Đổi Tính Cách', qty: 1 },
+  { day: '2026-12-19', tag: 'Bí kíp', img: 'bikip-shard.webp', name: 'Mảnh Bí Kíp', sub: 'Ngẫu nhiên', qty: 1 },
+  { day: '2026-12-20', tag: 'Mốc giữa', big: true, img: 'premier-ball.svg', name: 'Premier Ball', qty: 1 },
+  { day: '2026-12-21', tag: 'Nâng cấp', img: 'exp-candy.webp', name: 'Kẹo EXP Nhỏ', sub: '+1.000 EXP', qty: 1 },
+  { day: '2026-12-22', tag: 'Ball', img: 'ultra-ball.svg', name: 'Ultra Ball', qty: 2 },
+  { day: '2026-12-23', tag: 'Chiến thuật', img: 'move-card.webp', name: 'Thẻ Đổi Chiêu Thức', qty: 1 },
+  { day: '2026-12-24', tag: 'Bí kíp', img: 'bikip-shard.webp', name: 'Mảnh Bí Kíp', sub: 'Ngẫu nhiên', qty: 1 },
+  { day: '2026-12-25', tag: 'Mốc chốt', big: true, img: 'bikip-chest.webp', extra: 'premier-ball.svg', name: 'Rương Mảnh Bí Kíp', sub: '+ 1 Premier Ball', qty: 1 },
+];
+const checkin = { id: '', today: '', claimed: [], loaded: false, busy: false, msg: '', ok: false };
+const ddmm = (day) => `${day.slice(8)}/${day.slice(5, 7)}`;
+const checkinToday = () => (checkin.loaded ? CHECKIN_DAYS.find((x) => x.day === checkin.today) || null : null);
+const canCheckin = () => Boolean(checkinToday()) && !checkin.claimed.includes(checkin.today);
+
+async function loadCheckin() {
+  if (!window.PKM_EVENT_ON || !myId) return;
+  const id = myId;
+  if (checkin.id !== id) Object.assign(checkin, { id, today: '', claimed: [], loaded: false, msg: '', ok: false });
+  const { data, error } = await sb.rpc('checkin_status');
+  if (id !== myId) return;
+  if (error) {
+    const missing = error.code === 'PGRST202' || /checkin_status/.test(error.message || '');
+    Object.assign(checkin, { ok: false, msg: missing ? 'Điểm danh chưa mở trên máy chủ.' : errText(error) });
+  } else {
+    if (!checkin.loaded) checkin.msg = '';
+    Object.assign(checkin, { today: String(data?.today || ''), claimed: Array.isArray(data?.claimed) ? data.claimed : [], loaded: true });
+  }
+  refreshCheckin();
+}
+
+function refreshCheckin() {
+  if ($('checkinDot')) $('checkinDot').hidden = !canCheckin();
+  if ($('checkinDialog')?.open) renderCheckin();
+}
+
+function renderCheckin() {
+  const cur = checkinToday();
+  const ready = canCheckin();
+  const label = checkin.busy ? 'Đang nhận quà…'
+    : ready ? `Nhận ${cur.name} ×${cur.qty}`
+      : cur ? 'Hôm nay đã điểm danh'
+        : !checkin.loaded ? (checkin.msg ? 'Chưa điểm danh được' : 'Đang tải…')
+          : checkin.today < CHECKIN_DAYS[0].day ? `Bắt đầu từ ${ddmm(CHECKIN_DAYS[0].day)}` : 'Sự kiện đã kết thúc';
+  const top = $('checkinDialog').scrollTop;
+  $('checkinDetail').innerHTML = `
+    <div class="ck-head">
+      <div>
+        <h2>Điểm Danh Giáng Sinh</h2>
+        <p>Mỗi ngày 1 lần, không nhận bù · Đã nhận <b class="tnum">${checkin.claimed.length}/${CHECKIN_DAYS.length}</b></p>
+      </div>
+      <button type="button" class="ghost btn-sm" data-ck-close aria-label="Đóng">✕</button>
+    </div>
+    <div class="ck-grid">
+      ${CHECKIN_DAYS.map((x) => {
+        const done = checkin.claimed.includes(x.day);
+        const isToday = checkin.loaded && x.day === checkin.today;
+        const missed = checkin.loaded && !done && x.day < checkin.today;
+        const state = done ? 'is-done' : isToday ? 'is-today' : missed ? 'is-missed' : '';
+        return `
+        <div class="ck-card ${x.big ? 'is-big' : ''} ${state}"${isToday && !done ? ' data-ck-claim' : ''}>
+          <span class="ck-tag">${esc(x.tag)}</span>
+          <span class="ck-day tnum">${ddmm(x.day)}</span>
+          <span class="ck-art" aria-hidden="true">
+            ${x.qty > 1 ? `<img class="is-pair" src="assets/shop/${x.img}" alt="">` : ''}
+            <img src="assets/shop/${x.img}" alt="">
+            ${x.extra ? `<img class="is-extra" src="assets/shop/${x.extra}" alt="">` : ''}
+          </span>
+          <b class="ck-name">${esc(x.name)}</b>
+          <span class="ck-sub">${esc(x.sub || '')}</span>
+          <span class="ck-qty tnum">×${x.qty}</span>
+          ${done ? '<span class="ck-stamp">✓ Đã nhận</span>' : missed ? '<span class="ck-stamp is-miss">Đã lỡ</span>' : ''}
+        </div>`;
+      }).join('')}
+    </div>
+    ${checkin.msg ? `<p class="ck-msg${checkin.ok ? ' is-ok' : ''}" role="status">${esc(checkin.msg)}</p>` : ''}
+    <div class="ck-actions">
+      <button type="button" class="ck-claim" data-ck-claim${ready && !checkin.busy ? '' : ' disabled'}>${esc(label)}</button>
+      <button type="button" class="ghost" data-ck-bag>Túi đồ</button>
+    </div>`;
+  $('checkinDialog').scrollTop = top;
+}
+
+async function claimCheckin() {
+  if (checkin.busy || !canCheckin()) return;
+  Object.assign(checkin, { busy: true, msg: '', ok: false });
+  renderCheckin();
+  try {
+    const { data, error } = await sb.rpc('checkin_claim');
+    if (error) throw error;
+    Object.assign(checkin, { ok: true, msg: data?.message || 'Điểm danh thành công!' });
+  } catch (err) {
+    Object.assign(checkin, { ok: false, msg: errText(err) });
+  } finally {
+    checkin.busy = false;
+    await Promise.all([loadCheckin(), loadWallet(), myId ? loadProfile(myId) : null]);
+    refreshCheckin();
+    $('checkinDetail').querySelector('.ck-msg')?.scrollIntoView({ block: 'nearest' });
+  }
+}
+
+document.querySelectorAll('[data-open-checkin]').forEach((b) => b.addEventListener('click', () => {
+  checkin.msg = '';
+  renderCheckin();
+  if (!$('checkinDialog').open) $('checkinDialog').showModal();
+  void loadCheckin();
+}));
+$('checkinDialog')?.addEventListener('click', (e) => {
+  if (e.target === $('checkinDialog') || e.target.closest('[data-ck-close]')) $('checkinDialog').close();
+  else if (e.target.closest('[data-ck-claim]')) void claimCheckin();
+  else if (e.target.closest('[data-ck-bag]')) { $('checkinDialog').close(); switchProfileTab('bag'); }
+});
+
 // Slider banner su kien tren Trang chu
 (function initEventBanner() {
+  // Hết sự kiện Giáng Sinh → bỏ banner, nút điểm danh.
+  if (!window.PKM_EVENT_ON) document.querySelectorAll('[data-event-only]').forEach((el) => el.remove());
   const slides = Array.from(document.querySelectorAll('#hubEvSlides .hub-ev-slide'));
   const dots = Array.from(document.querySelectorAll('#hubEvDots .ev-dot'));
   if (!slides.length || !dots.length) return;
@@ -4673,9 +5075,8 @@ $('chestDialog')?.addEventListener('click', (e) => {
     slides.forEach((s, i) => s.classList.toggle('is-active', i === cur));
     dots.forEach((d, i) => d.classList.toggle('is-active', i === cur));
   };
-  dots.forEach((d) => {
-    d.addEventListener('click', () => setSlide(Number(d.dataset.evIdx || 0)));
-  });
+  dots.forEach((d, i) => d.addEventListener('click', () => setSlide(i)));
+  setSlide(0);
   if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     setInterval(() => {
       if (!$('tabHome')?.hidden && !document.hidden) setSlide(cur + 1);
@@ -4690,6 +5091,9 @@ sb.auth.onAuthStateChange((event, session) => {
   if (uid && myUserId && uid !== myUserId && !$('viewProfile').hidden) setTimeout(route, 0);
 });
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && myId && !$('viewProfile').hidden) void checkProfileUpdate(myId);
+  if (!document.hidden && myId && !$('viewProfile').hidden) {
+    void checkProfileUpdate(myId);
+    void loadCheckin(); // qua ngày mới thì hiện quà mới
+  }
 });
 route();

@@ -12,8 +12,13 @@
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
+  <script>
+    // Sự kiện Giáng Sinh 2026 (giờ Việt Nam): đổi nền + mở điểm danh; hết hạn tự trở về giao diện thường.
+    window.PKM_EVENT_ON = Date.now() < Date.parse('2026-12-26T00:00:00+07:00');
+    if (window.PKM_EVENT_ON) document.documentElement.classList.add('ev-noel');
+  </script>
   <link rel="stylesheet" href="style.css?v=20261214live1">
-  <link rel="stylesheet" href="lobby-v2.css?v=20261215web2">
+  <link rel="stylesheet" href="lobby-v2.css?v=20261215ball2">
 </head>
 <body>
   <div class="bg-grid" aria-hidden="true"></div>
@@ -216,6 +221,14 @@
           </div>
 
           <div class="hub-ev-slides" id="hubEvSlides">
+            <button type="button" class="hub-ev-slide is-noel" data-open-checkin data-event-only>
+              <div class="hub-ev-info">
+                <span class="hub-ev-tag is-noel">16/12 – 25/12</span>
+                <strong class="hub-ev-title">Điểm Danh Giáng Sinh</strong>
+                <span class="hub-ev-sub">Mỗi ngày 1 món quà, ngày cuối nhận Rương Mảnh Bí Kíp</span>
+              </div>
+            </button>
+
             <button type="button" class="hub-ev-slide is-active" data-go-tab="board" style="--ev-bg: url('assets/bg/battle-event-mewtwo.jpg');">
               <div class="hub-ev-info">
                 <span class="hub-ev-tag">SỰ KIỆN TUẦN</span>
@@ -248,6 +261,7 @@
             <button type="button" class="ev-dot is-active" data-ev-idx="0" aria-label="Sự kiện 1"></button>
             <button type="button" class="ev-dot" data-ev-idx="1" aria-label="Sự kiện 2"></button>
             <button type="button" class="ev-dot" data-ev-idx="2" aria-label="Sự kiện 3"></button>
+            <button type="button" class="ev-dot" data-ev-idx="3" data-event-only aria-label="Sự kiện 4"></button>
           </div>
         </div>
 
@@ -320,11 +334,19 @@
           </button>
         </div>
 
-        <!-- Phần 3: Nút Tra cứu ở đáy -->
+        <!-- Phần 3: Điểm danh · Túi đồ · Tra cứu ở đáy -->
         <div class="hub-codex-bar">
-          <button type="button" class="hub-codex-btn" data-go-tab="codex">
+          <button type="button" class="hub-codex-btn is-checkin" data-open-checkin data-event-only>
+            <svg viewBox="0 0 18 18" width="16" height="16" aria-hidden="true"><path d="M3 7.2h12v8H3zM2.2 4.6h13.6v2.6H2.2zM9 4.6v10.6M9 4.6C7.6 1.4 4 2 5 4.6M9 4.6c1.4-3.2 5-2.6 4 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>
+            <span>Điểm danh</span><i class="hub-dot" id="checkinDot" hidden title="Có quà chưa nhận"></i>
+          </button>
+          <button type="button" class="hub-codex-btn" data-go-tab="bag">
+            <svg viewBox="0 0 18 18" width="16" height="16" aria-hidden="true"><path d="M4 7.4A4 4 0 0 1 8 3.6h2a4 4 0 0 1 4 3.8v6.4a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 13.8V7.4ZM6.8 3.6V2.4h4.4v1.2M6.4 10.4h5.2v5.2H6.4zM7.4 7h3.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>
+            <span>Túi đồ</span><b class="hub-count tnum" id="hubBagCount" hidden></b>
+          </button>
+          <button type="button" class="hub-codex-btn" data-go-tab="codex" title="Tra cứu Pokédex · Chiêu thức · Đặc tính · Khắc hệ">
             <svg viewBox="0 0 18 18" width="16" height="16" aria-hidden="true"><path d="M3.2 4A1.6 1.6 0 0 1 4.8 2.4h3.5v12.4H4.8a1.6 1.6 0 0 0-1.6 1.4V4Zm11.6 0a1.6 1.6 0 0 0-1.6-1.6H9.7v12.4h3.5a1.6 1.6 0 0 1 1.6 1.4V4Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
-            <span>Tra cứu Pokédex · Chiêu thức · Đặc tính · Khắc hệ</span>
+            <span>Tra cứu</span>
           </button>
         </div>
       </div>
@@ -474,6 +496,27 @@
           </div>
           <div id="pBikip" class="bikips"></div>
         </section>
+      </div>
+
+      <!-- Túi đồ: vật phẩm đã mua / nhận quà + bóng bắt Boss -->
+      <div id="tabBag" class="shop-page" hidden>
+        <nav class="shop-crumb" aria-label="Đường dẫn">
+          <button type="button" class="shop-crumb-back" data-go-tab="home">
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Trang chủ
+          </button>
+          <span class="shop-crumb-sep" aria-hidden="true"></span>
+          <span class="shop-crumb-cur">Túi đồ</span>
+        </nav>
+        <header class="bag-head">
+          <h2>Túi đồ</h2>
+        </header>
+        <div class="me-subtabs" role="tablist" aria-label="Ngăn túi đồ">
+          <button type="button" class="me-subtab on" data-bag-view="ball" role="tab" aria-selected="true"><span>Bóng</span><b id="bagBallCount" class="tnum">0</b></button>
+          <button type="button" class="me-subtab" data-bag-view="item" role="tab" aria-selected="false"><span>Vật phẩm</span><b id="bagItemCount" class="tnum">0</b></button>
+        </div>
+        <div id="bagBalls"></div>
+        <div id="bagGrid" class="shop-grid" hidden></div>
       </div>
 
       <!-- 4. Cửa hàng -->
@@ -706,6 +749,9 @@
     <dialog id="chestDialog" class="detail"><div id="chestDetail"></div></dialog>
     <dialog id="shopItemDialog" class="detail shop-item-dialog" aria-label="Chi tiết vật phẩm"><div id="shopItemDetail"></div></dialog>
 
+    <dialog id="bagDialog" class="detail shop-item-dialog" aria-label="Dùng vật phẩm"><div id="bagDetail"></div></dialog>
+    <dialog id="checkinDialog" class="detail checkin-dialog" aria-label="Điểm danh Giáng Sinh"><div id="checkinDetail"></div></dialog>
+
     <section id="viewMaintenance" class="card center maint-card" hidden>
       <div class="maint-ico" aria-hidden="true">
         <svg viewBox="0 0 24 24" width="34" height="34"><path d="M12 2.8 2.8 19.2A1.5 1.5 0 0 0 4.1 21.5h15.8a1.5 1.5 0 0 0 1.3-2.3L12 2.8ZM12 9v5.2m0 3.2h.01" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -731,6 +777,6 @@
   <script src="bikip-catalog.js?v=20261214sync2"></script>
   <script src="mega-forms-catalog.js?v=20261214fusion2"></script>
   <script src="type-chart.js?v=20261214dex1"></script>
-  <script type="module" src="app.js?v=20261215web2"></script>
+  <script type="module" src="app.js?v=20261215ball2"></script>
 </body>
 </html>
