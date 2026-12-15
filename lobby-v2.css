@@ -1953,6 +1953,20 @@ button:focus-visible {
 .mkt-pop-detail .mkt-bar-chips, .mkt-pop-detail .mkt-nat { justify-content: center; margin: 0; }
 .mkt-pop-seller { font-size: 12px; color: #94a3b8; }
 .mkt-pop-seller b { color: #93c5fd; }
+.mkt-pop-seller b.is-mine { color: #6ee7b7; }
+.mkt-recall {
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(52, 211, 153, 0.6);
+  background: rgba(52, 211, 153, 0.16);
+  color: #d1fae5;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+.mkt-recall:not(:disabled):hover { background: rgba(52, 211, 153, 0.28); }
+.mkt-recall:disabled { opacity: 0.55; cursor: wait; }
+.mkt-recall-note { font-size: 11.5px; line-height: 1.4; color: #94a3b8; }
 .mkt-pop-time { font-size: 11.5px; font-weight: 700; color: #fcd34d; }
 .mkt-pop-qty { font-size: 12px; color: #cbd5e1; }
 .mkt-pop-qty b { color: #fff; }

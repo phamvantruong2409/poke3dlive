@@ -317,6 +317,7 @@ let lastProfile = null;
 let lastProfileStamp = '';
 let lastProfileId = '';
 let myId = '';
+let myUserId = '';
 let boardChannel = null;
 let boardTimer = null;
 let lastBoard = null;
@@ -356,7 +357,7 @@ const ERR_VI = {
   no_shard: 'Không còn mảnh bí kíp để bán (bí kíp đã mở khóa không bán mảnh được).',
   invalid_price: 'Giá phải lớn hơn 20 xu.',
   listing_gone: 'Gian hàng không còn (đã bán, đã thu hồi hoặc hết hạn).',
-  own_listing: 'Không thể mua hàng của chính bạn.',
+  own_listing: 'Đây là món bạn đang rao bán — không tự mua được, chỉ thu hồi về kho.',
   box_full: 'Túi và các Box đang mở đã đầy — dọn chỗ hoặc mở thêm Box rồi mua.',
   bikip_owned: 'Bạn đã mở khóa bí kíp này rồi.',
   box_full_return: 'Túi và các Box đang mở đã đầy — dọn 1 chỗ trống rồi thu hồi Pokémon.',
@@ -427,7 +428,9 @@ async function route() {
     $('who').hidden = false;
     $('whoName').textContent = '@' + acc.tiktok_id;
     show('viewProfile');
+    if (myId !== acc.tiktok_id) resetMarket();
     myId = acc.tiktok_id;
+    myUserId = uid;
     switchProfileTab('home');
     await loadProfile(acc.tiktok_id);
     startProfileWatch(acc.tiktok_id, uid);
@@ -4034,13 +4037,23 @@ function marketRowView(r) {
     buyer: r.buyer_tid || '',
     expiresAt: Date.parse(r.expires_at || '') || 0,
     createdAt: Date.parse(r.created_at || '') || 0,
-    isMine: Boolean(myId) && r.seller_tid === myId,
-    isBought: Boolean(myId) && r.buyer_tid === myId,
+    // Tính theo tài khoản đang đăng nhập ngay lúc vẽ, không chốt lúc tải (đổi tài khoản vẫn đúng).
+    get isMine() { return Boolean(myId) && r.seller_tid === myId; },
+    get isBought() { return Boolean(myId) && r.buyer_tid === myId; },
   };
+}
+
+// Đổi tài khoản → bỏ hết dữ liệu chợ của tài khoản trước (kể cả lượt tải đang dở).
+let marketLoadSeq = 0;
+function resetMarket() {
+  marketLoadSeq += 1;
+  Object.assign(marketRemote, { active: [], mine: [], loaded: false, loading: false, error: '' });
+  if ($('marketDialog')?.open) $('marketDialog').close();
 }
 
 async function loadMarketRemote() {
   if (!sb || !walletReady || !myId || marketRemote.loading) return;
+  const seq = marketLoadSeq;
   marketRemote.loading = true;
   try {
     // Việc định kỳ của chợ (trả hàng quá hạn...) — chạy cả khi tắt live.
@@ -4055,6 +4068,7 @@ async function loadMarketRemote() {
       sb.from('market_listings').select('*').or(`seller_tid.eq."${myId}",buyer_tid.eq."${myId}"`)
         .order('created_at', { ascending: false }).limit(80),
     ]);
+    if (seq !== marketLoadSeq) return;
     if (act.error) throw act.error;
     if (mine.error) throw mine.error;
     marketRemote.active = (act.data || []).map(marketRowView);
@@ -4062,11 +4076,12 @@ async function loadMarketRemote() {
     marketRemote.loaded = true;
     marketRemote.error = '';
   } catch (err) {
+    if (seq !== marketLoadSeq) return;
     marketRemote.error = /market_listings|PGRST205|42P01/.test(`${err?.message || ''} ${err?.code || ''}`)
       ? 'Chợ chưa bật trên máy chủ (cần chạy supabase/portal-market.sql).'
       : errText(err);
   } finally {
-    marketRemote.loading = false;
+    if (seq === marketLoadSeq) marketRemote.loading = false;
   }
   if ($('marketDialog')?.open) renderMarketDialog();
 }
@@ -4143,7 +4158,7 @@ function getMarketInventory(type) {
 const bikipAlreadyUnlocked = (move) => bikipItems(lastProfile?.bikip).some((b) => b.move === move && b.unlocked);
 
 async function marketBuy(listing) {
-  if (marketBusy) return;
+  if (marketBusy || listing.isMine) return;
   if (!window.confirm(`Mua "${listing.name}" của @${listing.seller} với ${fmtNum(listing.price)} xu?`)) return;
   marketBusy = true;
   Object.assign(marketState, { error: '', okMsg: 'Đang mua…' });
@@ -4169,12 +4184,12 @@ async function marketBuy(listing) {
 
 async function marketCancel(listing) {
   if (marketBusy) return;
-  if (!window.confirm(`Thu hồi "${listing.name}" về kho? Phí đăng ${MARKET_FEE_COINS} xu không được hoàn.`)) return;
+  if (!window.confirm(`Thu hồi "${listing.name}", không bán nữa? Phí đăng ${MARKET_FEE_COINS} xu đã trả sẽ không được hoàn.`)) return;
   marketBusy = true;
   try {
     const { error } = await sb.rpc('market_cancel', { p_id: listing.id });
     if (error) throw error;
-    Object.assign(marketState, { pickId: '', error: '', okMsg: `Đã thu hồi "${listing.name}" về ${listing.type === 'pokemon' ? 'Box' : 'kho'}.` });
+    Object.assign(marketState, { pickId: '', error: '', okMsg: `Đã thu hồi "${listing.name}" về ${listing.type === 'pokemon' ? 'Box' : 'kho'}. Phí đăng ${MARKET_FEE_COINS} xu không hoàn.` });
   } catch (err) {
     Object.assign(marketState, { error: errText(err), okMsg: '' });
   } finally {
@@ -4303,7 +4318,7 @@ function renderMarketDialog() {
           const tag = l.status && l.status !== 'active'
             ? `<i class="mkt-cell-tag is-status is-${esc(l.status)}">${esc(l.isBought && l.status !== 'rejected' ? 'Đã mua' : (MARKET_STATUS_VI[l.status] || l.status).replace('Chờ máy live nhận', 'Chờ'))}</i>`
             : l.isMine
-            ? '<i class="mkt-cell-tag is-mine">Tôi</i>'
+            ? '<i class="mkt-cell-tag is-mine">Của tôi</i>'
             : (l.isShiny ? '<i class="mkt-cell-tag is-rare" title="Shiny">✦</i>'
               : (l.legendary ? '<i class="mkt-cell-tag is-rare" title="Huyền thoại">★</i>' : ''));
           return `
@@ -4329,13 +4344,14 @@ function renderMarketDialog() {
         <strong class="mkt-pop-name">${esc(picked.name)}${picked.isShiny ? ' <em>✦ Shiny</em>' : (picked.legendary ? ' <em>★ Huyền thoại</em>' : '')}</strong>
         <div class="mkt-pop-detail">${picked.type === 'bikip' ? marketBikipDetailHtml(picked.move) : marketDetailHtml(picked.sub)}</div>
         ${picked.type === 'bikip' ? `<div class="mkt-pop-qty">Số lượng: <b>${Math.max(1, n0(picked.qty))} mảnh</b></div>` : ''}
-        <div class="mkt-pop-seller">Người bán: <b>${esc(picked.sellerName || picked.seller)}</b>${picked.sellerName && picked.sellerName !== picked.seller ? ` <span class="muted">@${esc(picked.seller)}</span>` : ''}</div>
+        <div class="mkt-pop-seller">${picked.isMine ? `<b class="is-mine">${picked.type === 'pokemon' ? 'Pokémon' : 'Mảnh bí kíp'} của bạn${picked.status === 'active' ? ' · đang rao bán' : ''}</b>` : `Người bán: <b>${esc(picked.sellerName || picked.seller)}</b>`}${!picked.isMine && picked.sellerName && picked.sellerName !== picked.seller ? ` <span class="muted">@${esc(picked.seller)}</span>` : ''}</div>
         <div class="mkt-pop-time${picked.status === 'active' ? '' : ' is-status'}">${esc(marketStatusLine(picked))}</div>
         <div class="mkt-pop-price tnum">${coinSvg} ${fmtNum(picked.price)} xu</div>
         ${popMsg ? `<p class="msg${marketState.okMsg ? ' ok' : ''}" role="alert">${esc(popMsg)}</p>` : ''}
         ${picked.status !== 'active' ? ''
           : picked.isMine
-            ? `<button type="button" class="ghost btn-block" data-mkt-cancel="${esc(picked.id)}"${marketBusy ? ' disabled' : ''}>Thu hồi về kho</button>`
+            ? `<button type="button" class="btn-block mkt-recall" data-mkt-cancel="${esc(picked.id)}"${marketBusy ? ' disabled' : ''}>Thu hồi, không bán nữa</button>
+              <div class="mkt-recall-note">Phí đăng ${MARKET_FEE_COINS} xu đã trả khi đăng bán, thu hồi không được hoàn.</div>`
             : (picked.type === 'bikip' && bikipAlreadyUnlocked(picked.move)
               ? '<button type="button" class="ghost btn-block" disabled>Bạn đã mở khóa bí kíp này</button>'
               : `<button type="button" class="primary btn-block" data-mkt-buy="${esc(picked.id)}"${marketBusy ? ' disabled' : ''}>Mua ngay · ${fmtNum(picked.price)} xu</button>`)}
@@ -4667,8 +4683,11 @@ $('chestDialog')?.addEventListener('click', (e) => {
   }
 })();
 
-sb.auth.onAuthStateChange((event) => {
+sb.auth.onAuthStateChange((event, session) => {
   if (event === 'SIGNED_OUT') route();
+  // Tab khác vừa đăng nhập tài khoản khác → tab này chuyển theo, không hiện hồ sơ / chợ của tài khoản cũ.
+  const uid = session?.user?.id;
+  if (uid && myUserId && uid !== myUserId && !$('viewProfile').hidden) setTimeout(route, 0);
 });
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden && myId && !$('viewProfile').hidden) void checkProfileUpdate(myId);
