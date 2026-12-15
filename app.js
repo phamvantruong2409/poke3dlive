@@ -1110,8 +1110,6 @@ function renderProfile(tiktokId, row) {
   }
   $('pName').textContent = displayName;
   $('pHandle').textContent = '@' + tiktokId;
-  if ($('hubPlayerName')) $('hubPlayerName').textContent = displayName;
-  if ($('hubPlayerMeta')) $('hubPlayerMeta').textContent = `@${tiktokId}`;
   syncCoinDisplay(d);
   renderRankHead(row, d);
   $('pUpdated').textContent = row?.updated_at
@@ -1125,9 +1123,6 @@ function renderProfile(tiktokId, row) {
     for (const id of ['pKpis', 'pBalls', 'pBikip', 'bikipCount', 'teamCount', 'teamSummary', 'boxCount', 'boxSummary', 'pRank', 'pTeam', 'pBox', 'pRankNow', 'boxTabs', 'meBadgeTeam', 'meBadgeBox', 'meBadgeBikip', 'meBadgeRank']) {
       if ($(id)) $(id).innerHTML = '';
     }
-    if ($('hubRankPoints')) $('hubRankPoints').textContent = '—';
-    if ($('hubRecord')) $('hubRecord').textContent = '—';
-    if ($('hubMonTotal')) $('hubMonTotal').textContent = '0';
     if ($('boxTabs')) $('boxTabs').hidden = true;
     if ($('btnSwapMode')) $('btnSwapMode').hidden = true;
     if ($('swapBar')) $('swapBar').hidden = true;
@@ -1146,9 +1141,6 @@ function renderProfile(tiktokId, row) {
 
   // Cap nhat chi so tom tat tren Trang chu Hub
   const rk = currentRank(d);
-  if ($('hubRankPoints')) $('hubRankPoints').textContent = `${fmtNum(rk.points)} đ`;
-  if ($('hubRecord')) $('hubRecord').textContent = `${fmtNum(n0(d.wins))}T · ${fmtNum(n0(d.losses))}B`;
-  if ($('hubMonTotal')) $('hubMonTotal').textContent = fmtNum(allMons.length + (d.cup?.mons?.length || 0));
   if ($('hubBadgeProfile')) $('hubBadgeProfile').textContent = `${fmtNum(rk.points)} đ`;
   if ($('hubBadgeTeam')) $('hubBadgeTeam').textContent = `${team.length} · ${box.length} Box`;
   if ($('hubBadgeBikip')) $('hubBadgeBikip').textContent = `${unlockedCount}/${bikips.length}`;
@@ -3595,7 +3587,6 @@ function spendLocalAdminCoins(amount) {
   currentCoins -= amount;
   try { localStorage.setItem(LOCAL_ADMIN_COINS_KEY, String(currentCoins)); } catch { /* ignore */ }
   if ($('topCoinCount')) $('topCoinCount').textContent = fmtNum(currentCoins);
-  if ($('hubCoins')) $('hubCoins').textContent = fmtNum(currentCoins);
   return true;
 }
 
@@ -3619,7 +3610,6 @@ function syncCoinDisplay(d) {
     currentCoins = n0(d?.coins ?? d?.xu ?? d?.wallet?.coins ?? 0);
   }
   if ($('topCoinCount')) $('topCoinCount').textContent = fmtNum(currentCoins);
-  if ($('hubCoins')) $('hubCoins').textContent = fmtNum(currentCoins);
   if ($('topupBalance')) $('topupBalance').textContent = fmtNum(currentCoins);
   // Đã dùng ưu đãi ủng hộ đầu → trang chủ hiển thị mức thường
   const firstUsed = hasUsedFirstTopup(d);
@@ -4269,7 +4259,6 @@ document.addEventListener('click', (e) => {
     currentCoins += n0(activeInvoice.totalCoins);
     try { localStorage.setItem(LOCAL_ADMIN_COINS_KEY, String(currentCoins)); } catch { /* ignore */ }
     if ($('topCoinCount')) $('topCoinCount').textContent = fmtNum(currentCoins);
-    if ($('hubCoins')) $('hubCoins').textContent = fmtNum(currentCoins);
     markInvoicePaid(activeInvoice, { coins: activeInvoice.totalCoins, amount: activeInvoice.priceVnd, paidAt: Date.now() });
     return;
   }

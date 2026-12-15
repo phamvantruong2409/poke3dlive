@@ -302,74 +302,6 @@ body.is-hub-home #viewProfile {
   -webkit-user-select: none;
 }
 
-/* Top compact player overlay inside banner */
-.hub-ev-player {
-  position: absolute;
-  top: 8px;
-  left: 8px;
-  right: 8px;
-  z-index: 4;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 6px 10px;
-  border-radius: 12px;
-  background: rgba(6, 10, 22, 0.72);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border: 1px solid rgba(148, 163, 184, 0.24);
-}
-.hub-ev-user {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 0;
-}
-.hub-avatar-dot {
-  width: 26px;
-  height: 26px;
-  border-radius: 8px;
-  background: rgba(56, 189, 248, 0.18);
-  border: 1px solid rgba(56, 189, 248, 0.55);
-  color: #bae6fd;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-.hub-ev-user strong {
-  font-family: var(--font-display);
-  color: #ffffff;
-  font-size: 13.5px;
-  font-weight: 700;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.hub-mini-handle {
-  color: #93c5fd;
-  font-size: 11px;
-  white-space: nowrap;
-}
-.hub-ev-stats {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
-}
-.ev-stat {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 3px;
-  padding: 2px 7px;
-  border-radius: 8px;
-  background: rgba(15, 23, 42, 0.78);
-  border: 1px solid rgba(148, 163, 184, 0.20);
-}
-.ev-stat small { font-size: 10px; color: #cbd5e1; }
-.ev-stat b { font-family: var(--font-display); font-size: 12px; color: #ffffff; }
-
 /* Slides */
 .hub-ev-slides {
   position: relative;
@@ -382,7 +314,7 @@ body.is-hub-home #viewProfile {
   width: 100%;
   height: 100%;
   border: none;
-  padding: 56px 16px 26px;
+  padding: 16px 16px 26px;
   background: transparent;
   display: flex;
   align-items: flex-end;
@@ -1846,7 +1778,7 @@ button:focus-visible {
 }
 
 @media (min-width: 720px) {
-  .hub-ev-slide { padding: 60px 24px 28px; }
+  .hub-ev-slide { padding: 20px 24px 28px; }
   .hub-ev-art { width: 170px; height: 170px; }
   .hub-card { padding: 12px 14px; min-height: 70px; }
   .hub-card-ico { width: 38px; height: 38px; border-radius: 11px; }
@@ -1855,9 +1787,6 @@ button:focus-visible {
 }
 
 @media (max-width: 719px) {
-  .hub-ev-stats { gap: 4px; }
-  .ev-stat { padding: 2px 5px; }
-  .hub-mini-handle { display: none; }
   .hub-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 7px;
@@ -3003,7 +2932,7 @@ dialog.checkin-dialog { width: min(620px, calc(100vw - 16px)); max-height: 94dvh
 .hub-ev-slide > .ch-art, .hub-ev-slide > .ch-title, .hub-ev-slide > .ch-foot { z-index: 1; }
 .ch-art { position: absolute; inset: 0; background: url("assets/event/champions.webp") center 15% / cover no-repeat; }
 .ch-art::after { content: ""; position: absolute; inset: auto 0 0; height: 34%; background: linear-gradient(180deg, rgba(4, 8, 20, 0), rgba(4, 8, 20, 0.82) 70%); }
-.hub-ev-slide .ch-title { position: absolute; top: 57px; left: 0; right: 0; text-align: center; font-size: min(9.8cqw, 6.7cqh); }
+.hub-ev-slide .ch-title { position: absolute; top: clamp(16px, 4.5cqh, 28px); left: 0; right: 0; text-align: center; font-size: min(9.8cqw, 6.7cqh); }
 .ch-foot { position: absolute; left: 12px; right: 12px; bottom: 24px; display: flex; flex-direction: column; align-items: center; gap: 7px; }
 .ch-date { font-size: 13px; font-weight: 700; color: #fff; text-shadow: 0 1px 6px rgba(2, 6, 23, 0.95); white-space: nowrap; }
 .ch-cta {
@@ -3024,7 +2953,7 @@ dialog.checkin-dialog { width: min(620px, calc(100vw - 16px)); max-height: 94dvh
   .ch-art {
     inset: auto;
     left: 72cqw;
-    top: calc(50% + 22px);
+    top: 50%;
     height: min(140cqh, 150cqw);
     aspect-ratio: 704 / 940;
     transform: translate(-51%, -51%);
@@ -3034,14 +2963,14 @@ dialog.checkin-dialog { width: min(620px, calc(100vw - 16px)); max-height: 94dvh
   }
   .ch-art::after { content: none; }
   .hub-ev-slide.is-champions::after { background: linear-gradient(90deg, rgba(5, 9, 24, 0.88) 20%, rgba(5, 9, 24, 0.3) 100%); }
-  .hub-ev-slide .ch-title { top: auto; bottom: calc(50% - 18px); left: 5cqw; right: auto; text-align: left; font-size: min(7.2cqw, 15cqh); }
-  .ch-foot { top: calc(50% + 30px); bottom: auto; left: 5cqw; right: auto; align-items: flex-start; }
+  .hub-ev-slide .ch-title { top: auto; bottom: calc(50% + 6px); left: 5cqw; right: auto; text-align: left; font-size: min(7.2cqw, 15cqh); }
+  .ch-foot { top: calc(50% + 6px); bottom: auto; left: 5cqw; right: auto; align-items: flex-start; }
 }
 
 .hn-head {
   position: absolute;
   z-index: 2;
-  top: 54px;
+  top: 14px;
   left: 8px;
   right: 8px;
   display: flex;
@@ -3053,7 +2982,7 @@ dialog.checkin-dialog { width: min(620px, calc(100vw - 16px)); max-height: 94dvh
 }
 .hn-head b { font-family: var(--font-display); font-size: clamp(16px, 2.6cqw, 24px); font-weight: 800; color: #fde68a; }
 .hn-head small { font-size: clamp(12px, 1.6cqw, 15px); font-weight: 600; color: #e2e8f0; }
-.hn-body { position: absolute; inset: 78px 0 0; display: flex; flex-direction: column; align-items: center; }
+.hn-body { position: absolute; inset: 42px 0 0; display: flex; flex-direction: column; align-items: center; }
 /* Sàn tuyết + hộp quà ở đáy tranh (khung dọc) */
 .hn-body::before {
   content: "";
@@ -3107,7 +3036,7 @@ dialog.checkin-dialog { width: min(620px, calc(100vw - 16px)); max-height: 94dvh
 .hn-text small { font-size: 12px; font-weight: 600; color: #fcd34d; white-space: nowrap; }
 .hn-sub { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 12px; }
 @container (min-aspect-ratio: 17/20) {
-  .hn-body { inset: 78px 10px 18px; flex-direction: row; justify-content: center; gap: clamp(8px, 9cqw, 120px); }
+  .hn-body { inset: 42px 10px 18px; flex-direction: row; justify-content: center; gap: clamp(8px, 9cqw, 120px); }
   .hn-body::before { content: none; }
   .hn-champ { --w: min(42cqw, 51cqh); }
   .hn-panel { flex: 0 1 440px; width: auto; min-width: 0; margin: 0; padding: 9px 12px; background-size: 100% 100%; border: 0; }
@@ -3150,14 +3079,14 @@ dialog.checkin-dialog { width: min(620px, calc(100vw - 16px)); max-height: 94dvh
 /* Điện thoại xoay ngang */
 @container (min-width: 521px) and (max-height: 265px) {
   .hn-head { display: none; }
-  .hn-body { inset: 50px 10px 4px; }
+  .hn-body { inset: 10px 10px 18px; }
   .hn-champ { --w: min(42cqw, 54cqh); }
   .hn-panel { padding: 5px 18px; }
   .hn-row { gap: 10px; padding: 2px 0; }
   .hn-medal { width: 38px; height: 36px; }
   .hn-row .av { width: 36px; height: 36px; }
   .hn-text b { font-size: 14px; }
-  .ch-foot { top: calc(50% + 20px); }
+  .ch-foot { top: calc(50% + 4px); }
   .ch-date { display: none; }
 }
 
