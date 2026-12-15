@@ -510,19 +510,19 @@ async function route() {
     show('viewProfile');
     if (myId !== acc.tiktok_id) {
       resetMarket();
+      resetOptimisticState();
       for (const id of ['bagDialog', 'checkinDialog', 'monItemDialog']) if ($(id)?.open) $(id).close();
     }
     myId = acc.tiktok_id;
     myUserId = uid;
     syncOnlinePresence({ tiktokId: acc.tiktok_id, tab: 'home' });
     switchProfileTab('home');
-    await loadProfile(acc.tiktok_id);
     startProfileWatch(acc.tiktok_id, uid);
-    await loadWallet();
-    void loadCheckin();
-    void loadChampion();
     startWalletWatch(acc.tiktok_id);
     startBoardWatch();
+    void loadCheckin();
+    void loadChampion();
+    await Promise.allSettled([loadProfile(acc.tiktok_id), loadWallet()]);
     return;
   }
   const { data: rc } = await sb.from('player_reclaims').select('*').eq('user_id', uid).maybeSingle();
@@ -555,23 +555,53 @@ let walletReady = false;
 let walletChannel = null;
 let walletTimer = null;
 let topupLedger = [];
+let walletActionQueue = Promise.resolve();
+let walletOptimisticPending = 0;
 
-async function loadWallet() {
+function needTopupLedger() {
+  return Boolean(
+    ($('tabTopup') && !$('tabTopup').hidden)
+    || ($('tabInvoice') && !$('tabInvoice').hidden)
+    || (activeInvoice && activeInvoice.status !== 'PAID')
+  );
+}
+
+async function loadTopupLedger() {
+  const id = myId;
+  if (!id || !walletReady) return;
+  const led = await sb.from('wallet_ledger')
+    .select('order_number,delta_coins,amount_vnd,created_at')
+    .eq('tiktok_id', id).eq('reason', 'topup').order('created_at', { ascending: false }).limit(20);
+  if (id !== myId) return;
+  if (!led.error) {
+    topupLedger = Array.isArray(led.data) ? led.data : [];
+    if (!$('tabTopup')?.hidden) renderTopup();
+    checkActiveInvoicePaid(lastProfile);
+  }
+}
+
+async function loadWallet({ withLedger = false, force = false } = {}) {
   const id = myId;
   if (!id) return;
-  const { data, error } = await sb.from('player_wallets')
+  if (walletOptimisticPending > 0 && !force) return;
+  const wantLedger = withLedger || needTopupLedger();
+  const wReq = sb.from('player_wallets')
     .select('coins,items,first_topup_done,topup_count,updated_at').eq('tiktok_id', id).maybeSingle();
+  const ledReq = wantLedger
+    ? sb.from('wallet_ledger')
+      .select('order_number,delta_coins,amount_vnd,created_at')
+      .eq('tiktok_id', id).eq('reason', 'topup').order('created_at', { ascending: false }).limit(20)
+    : null;
+  const [{ data, error }, led] = ledReq ? await Promise.all([wReq, ledReq]) : [await wReq, null];
   if (id !== myId) return;
+  if (walletOptimisticPending > 0 && !force) return;
   if (error) {
     walletReady = false;
     return;
   }
   walletReady = true;
   wallet = data || { coins: 0, items: {}, first_topup_done: false, topup_count: 0 };
-  const led = await sb.from('wallet_ledger')
-    .select('order_number,delta_coins,amount_vnd,created_at')
-    .eq('tiktok_id', id).eq('reason', 'topup').order('created_at', { ascending: false }).limit(20);
-  topupLedger = Array.isArray(led.data) ? led.data : [];
+  if (led && !led.error) topupLedger = Array.isArray(led.data) ? led.data : [];
   applyWallet();
 }
 
@@ -591,10 +621,12 @@ function applyWallet() {
 
 function startWalletWatch(tiktokId) {
   walletChannel = sb.channel('wallet-' + tiktokId)
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'player_wallets', filter: `tiktok_id=eq.${tiktokId}` }, () => { void loadWallet(); })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'player_wallets', filter: `tiktok_id=eq.${tiktokId}` }, () => {
+      if (walletOptimisticPending === 0) void loadWallet();
+    })
     .subscribe();
   walletTimer = setInterval(() => {
-    if (!document.hidden) void loadWallet();
+    if (!document.hidden && walletOptimisticPending === 0) void loadWallet();
   }, 30000);
 }
 
@@ -739,6 +771,7 @@ $('btnLogout').addEventListener('click', async () => {
   pendingTakenId = '';
   resetFilters();
   await sb.auth.signOut();
+  resetOptimisticState();
   lastProfile = null;
   wallet = null;
   walletReady = false;
@@ -798,14 +831,67 @@ function startReclaimWatch(userId) {
 
 // ----------------------------------------------------------------------------- hồ sơ
 // Hồ sơ trên máy chủ web là bản chính: làm gì trên web cũng đổi ngay ở đây, live chỉ làm theo.
-async function loadProfile(tiktokId) {
+let optimisticInFlight = 0;
+let deferredProfileRow = null;
+let lastProfileRow = null;
+const profileDirty = { me: false, team: false, bikip: false };
+let boxSwapQueue = Promise.resolve();
+let prefQueue = Promise.resolve();
+let expQueuePending = 0;
+let expQueueError = '';
+let expQueueUid = '';
+
+function resetOptimisticState() {
+  optimisticInFlight = 0;
+  deferredProfileRow = null;
+  lastProfileRow = null;
+  profileDirty.me = false;
+  profileDirty.team = false;
+  profileDirty.bikip = false;
+  boxSwapQueue = Promise.resolve();
+  prefQueue = Promise.resolve();
+  walletActionQueue = Promise.resolve();
+  walletOptimisticPending = 0;
+  expQueuePending = 0;
+  expQueueError = '';
+  expQueueUid = '';
+}
+
+function beginOptimistic() {
+  optimisticInFlight += 1;
+}
+
+function endOptimistic({ reconcile = false, tiktokId = myId } = {}) {
+  optimisticInFlight = Math.max(0, optimisticInFlight - 1);
+  if (optimisticInFlight > 0) return;
+  const pending = deferredProfileRow;
+  deferredProfileRow = null;
+  if (reconcile && tiktokId && tiktokId === myId) {
+    void loadProfile(tiktokId, { force: true });
+    return;
+  }
+  if (pending && pending.tiktokId === myId) {
+    if (lastProfileId !== pending.tiktokId || lastProfileStamp !== (pending.data?.updated_at || '')) {
+      renderProfile(pending.tiktokId, pending.data);
+    }
+  }
+}
+
+async function loadProfile(tiktokId, { force = false } = {}) {
+  if (!tiktokId) return;
+  if (optimisticInFlight > 0 && !force) return;
   const { data, error } = await sb.from('player_profiles').select('*').eq('tiktok_id', tiktokId).maybeSingle();
-  if (error) return;
-  if (lastProfileId === tiktokId && lastProfileStamp === (data?.updated_at || '')) return;
+  if (error || tiktokId !== myId) return;
+  if (optimisticInFlight > 0 && !force) {
+    deferredProfileRow = { tiktokId, data };
+    return;
+  }
+  if (!force && lastProfileId === tiktokId && lastProfileStamp === (data?.updated_at || '')) return;
   renderProfile(tiktokId, data);
 }
 
 async function checkProfileUpdate(tiktokId) {
+  if (optimisticInFlight > 0) return;
   // Poll only the timestamp; Realtime delivers the full row when connected.
   const { data, error } = await sb.from('player_profiles').select('updated_at').eq('tiktok_id', tiktokId).maybeSingle();
   if (error) return;
@@ -816,13 +902,18 @@ function startProfileWatch(tiktokId, userId) {
   channel = sb.channel('prof-' + tiktokId)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'player_profiles', filter: `tiktok_id=eq.${tiktokId}` },
       (payload) => {
+        if (myId !== tiktokId) return;
+        if (optimisticInFlight > 0) {
+          deferredProfileRow = { tiktokId, data: payload.new };
+          return;
+        }
         if (lastProfileId === tiktokId && lastProfileStamp === (payload.new?.updated_at || '')) return;
-        if (myId === tiktokId) renderProfile(tiktokId, payload.new);
+        renderProfile(tiktokId, payload.new);
       })
     .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'player_accounts' }, () => route())
     .subscribe();
   pollTimer = setInterval(() => {
-    if (!document.hidden) void checkProfileUpdate(tiktokId);
+    if (!document.hidden && optimisticInFlight === 0) void checkProfileUpdate(tiktokId);
   }, 30000);
 }
 
@@ -1100,50 +1191,16 @@ function renderRankHistory(d) {
   $('pRank').innerHTML = `<div class="rank-grid">${tableHtml}${insightsHtml}</div>`;
 }
 
-function renderProfile(tiktokId, row) {
-  lastProfileId = tiktokId;
-  lastProfileStamp = row?.updated_at || '';
-  const d = row?.data || null;
-  const displayName = row?.display_name || tiktokId;
-  if (myId === tiktokId) {
-    syncOnlinePresence({ tiktokId, displayName: row?.display_name || '' });
-  }
-  $('pName').textContent = displayName;
-  $('pHandle').textContent = '@' + tiktokId;
-  syncCoinDisplay(d);
-  renderRankHead(row, d);
-  $('pUpdated').textContent = row?.updated_at
-    ? new Date(row.updated_at).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })
-    : 'chưa có dữ liệu';
-  $('emptyMsg').hidden = Boolean(d);
-  $('viewProfile').classList.toggle('no-data', !d);
-  if (!d) {
-    lastProfile = null;
-    refreshBag();
-    for (const id of ['pKpis', 'pBalls', 'pBikip', 'bikipCount', 'teamCount', 'teamSummary', 'boxCount', 'boxSummary', 'pRank', 'pTeam', 'pBox', 'pRankNow', 'boxTabs', 'meBadgeTeam', 'meBadgeBox', 'meBadgeBikip', 'meBadgeRank']) {
-      if ($(id)) $(id).innerHTML = '';
-    }
-    if ($('boxTabs')) $('boxTabs').hidden = true;
-    if ($('btnSwapMode')) $('btnSwapMode').hidden = true;
-    if ($('swapBar')) $('swapBar').hidden = true;
-    if ($('boxTools')) $('boxTools').hidden = true;
-    if ($('bkTools')) $('bkTools').hidden = true;
-    return;
-  }
-  if ($('btnSwapMode')) $('btnSwapMode').hidden = false;
-
+function renderMeTab(row, d) {
+  profileDirty.me = false;
+  if (!d) return;
+  const r = row || lastProfileRow;
+  renderRankHead(r, d);
   const team = d.team || [];
   const box = d.box || [];
   const allMons = [...team, ...box];
-  activeFusionMons = allMons;
   const bikips = bikipItems(d.bikip);
   const unlockedCount = bikips.filter((x) => x.unlocked).length;
-
-  // Cap nhat chi so tom tat tren Trang chu Hub
-  const rk = currentRank(d);
-  if ($('hubBadgeProfile')) $('hubBadgeProfile').textContent = `${fmtNum(rk.points)} đ`;
-  if ($('hubBadgeTeam')) $('hubBadgeTeam').textContent = `${team.length} · ${box.length} Box`;
-  if ($('hubBadgeBikip')) $('hubBadgeBikip').textContent = `${unlockedCount}/${bikips.length}`;
 
   // Kho bóng ngay trong phần định danh Hero
   const ballsHtml = [['premier', 'Premier'], ['ultra', 'Ultra'], ['master', 'Master']]
@@ -1183,22 +1240,19 @@ function renderProfile(tiktokId, row) {
       <div class="kpi-bar"><i style="width:${bkPct}%"></i></div>
     </div>`;
 
-  // Bí kíp
-  $('bikipCount').textContent = bikips.length ? `${unlockedCount}/${bikips.length} đã mở` : '';
-  renderBikipList(bikips);
-
   // Lịch sử rank
   renderRankHistory(d);
+  if ($('meBadgeRank')) $('meBadgeRank').textContent = (d.rankWeeks || []).length ? String(d.rankWeeks.length) : '';
+}
 
-  // Badges trên thanh sub-tab Hồ sơ
+function renderTeamTab(d, prev = new Map()) {
+  profileDirty.team = false;
+  if (!d) return;
+  const team = d.team || [];
+  const box = d.box || [];
+  if ($('btnSwapMode')) $('btnSwapMode').hidden = false;
   if ($('meBadgeTeam')) $('meBadgeTeam').textContent = `${team.length}/6`;
   if ($('meBadgeBox')) $('meBadgeBox').textContent = `${box.length}`;
-  if ($('meBadgeBikip')) $('meBadgeBikip').textContent = bikips.length ? `${unlockedCount}/${bikips.length}` : '';
-  if ($('meBadgeRank')) $('meBadgeRank').textContent = (d.rankWeeks || []).length ? String(d.rankWeeks.length) : '';
-
-  // Đội hình & Hộp chứa
-  const prev = new Map();
-  for (const m of [...(lastProfile?.team || []), ...(lastProfile?.box || [])]) prev.set(m.uid, JSON.stringify(m));
 
   $('teamCount').textContent = team.length ? `${team.length}/6` : '';
   if ($('teamSummary')) {
@@ -1222,8 +1276,91 @@ function renderProfile(tiktokId, row) {
   }
   syncBoxTypeOptions(box);
   renderBoxList(box, prev);
+}
+
+function renderBikipTab(d) {
+  profileDirty.bikip = false;
+  if (!d) return;
+  const bikips = bikipItems(d.bikip);
+  const unlockedCount = bikips.filter((x) => x.unlocked).length;
+  if ($('meBadgeBikip')) $('meBadgeBikip').textContent = bikips.length ? `${unlockedCount}/${bikips.length}` : '';
+  $('bikipCount').textContent = bikips.length ? `${unlockedCount}/${bikips.length} đã mở` : '';
+  renderBikipList(bikips);
+}
+
+function flushDirtyTab(target) {
+  if (!lastProfile) return;
+  if (target === 'me' && profileDirty.me) renderMeTab(lastProfileRow, lastProfile);
+  if (target === 'team' && profileDirty.team) renderTeamTab(lastProfile);
+  if (target === 'bikip' && profileDirty.bikip) renderBikipTab(lastProfile);
+}
+
+function renderProfile(tiktokId, row) {
+  lastProfileId = tiktokId;
+  lastProfileStamp = row?.updated_at || '';
+  lastProfileRow = row || null;
+  const d = row?.data || null;
+  const displayName = row?.display_name || tiktokId;
+  if (myId === tiktokId) {
+    syncOnlinePresence({ tiktokId, displayName: row?.display_name || '' });
+  }
+  $('pName').textContent = displayName;
+  $('pHandle').textContent = '@' + tiktokId;
+  syncCoinDisplay(d);
+  $('pUpdated').textContent = row?.updated_at
+    ? new Date(row.updated_at).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })
+    : 'chưa có dữ liệu';
+  $('emptyMsg').hidden = Boolean(d);
+  $('viewProfile').classList.toggle('no-data', !d);
+  if (!d) {
+    lastProfile = null;
+    profileDirty.me = false;
+    profileDirty.team = false;
+    profileDirty.bikip = false;
+    renderRankHead(row, null);
+    refreshBag();
+    for (const id of ['pKpis', 'pBalls', 'pBikip', 'bikipCount', 'teamCount', 'teamSummary', 'boxCount', 'boxSummary', 'pRank', 'pTeam', 'pBox', 'pRankNow', 'boxTabs', 'meBadgeTeam', 'meBadgeBox', 'meBadgeBikip', 'meBadgeRank']) {
+      if ($(id)) $(id).innerHTML = '';
+    }
+    if ($('boxTabs')) $('boxTabs').hidden = true;
+    if ($('btnSwapMode')) $('btnSwapMode').hidden = true;
+    if ($('swapBar')) $('swapBar').hidden = true;
+    if ($('boxTools')) $('boxTools').hidden = true;
+    if ($('bkTools')) $('bkTools').hidden = true;
+    return;
+  }
+
+  const prev = new Map();
+  if (!$('tabTeam')?.hidden) {
+    for (const m of [...(lastProfile?.team || []), ...(lastProfile?.box || [])]) prev.set(m.uid, JSON.stringify(m));
+  }
+
+  const team = d.team || [];
+  const box = d.box || [];
+  const allMons = [...team, ...box];
+  activeFusionMons = allMons;
+  boxUnlockedNow = computeBoxUnlocked(d);
+  const bikips = bikipItems(d.bikip);
+  const unlockedCount = bikips.filter((x) => x.unlocked).length;
+
+  // Cập nhật chỉ số tóm tắt trên Trang chủ Hub
+  const rk = currentRank(d);
+  if ($('hubBadgeProfile')) $('hubBadgeProfile').textContent = `${fmtNum(rk.points)} đ`;
+  if ($('hubBadgeTeam')) $('hubBadgeTeam').textContent = `${team.length} · ${box.length} Box`;
+  if ($('hubBadgeBikip')) $('hubBadgeBikip').textContent = `${unlockedCount}/${bikips.length}`;
 
   lastProfile = d;
+
+  // Chỉ vẽ lại những tab đang mở; tab ẩn đánh dấu bẩn và vẽ ngay khi người chơi bấm vào.
+  if (!$('tabMe')?.hidden) renderMeTab(row, d);
+  else profileDirty.me = true;
+
+  if (!$('tabTeam')?.hidden) renderTeamTab(d, prev);
+  else profileDirty.team = true;
+
+  if (!$('tabBikip')?.hidden) renderBikipTab(d);
+  else profileDirty.bikip = true;
+
   refreshBag();
   if (openUid) renderDetail();
   if ($('tabCodex') && !$('tabCodex').hidden) renderCodex();
@@ -1961,26 +2098,33 @@ async function pollPortalAction(table, actionId) {
 // bật live thì game làm đúng kết quả đó (supabase/portal-items.sql).
 const itemUse = { uid: null, busy: false, msg: '', tone: '' };
 async function useWalletItem(item, monUid = '-') {
+  // Đợi các lệnh mua/dùng đang xếp hàng xong trước để máy chủ có đủ số lượng trong ví.
+  await walletActionQueue;
   // Máy chủ ra kết quả ngay (không cần live); game chỉ làm theo kết quả đó.
   const now = await sb.rpc('use_item_now', { p_item: item, p_mon_uid: monUid || '-' });
   const missing = now.error && (now.error.code === 'PGRST202' || /use_item_now/.test(now.error.message || ''));
   if (!now.error && now.data && !now.data.queued) {
-    await Promise.all([loadWallet(), myId ? loadProfile(myId) : null]);
+    if (wallet) {
+      wallet.items = { ...(wallet.items || {}), [item]: Math.max(0, walletItemCount(item) - 1) };
+      applyWallet();
+    }
+    if (myId) await loadProfile(myId, { force: true });
+    void loadWallet();
     return { ok: true, message: now.data.message || 'Đã dùng vật phẩm.' };
   }
   const { data: actionId, error } = missing
     ? await sb.rpc('use_item', { p_item: item, p_mon_uid: monUid || '-' })
     : { data: now.data?.id, error: now.error };
-  void loadWallet();
+  void loadWallet({ force: true });
   if (error) return { ok: false, message: errText(error) };
   const row = await pollPortalAction('player_mega_actions', actionId);
-  void loadWallet();
+  void loadWallet({ force: true });
   if (!row) {
-    if (myId) void loadProfile(myId);
+    if (myId) void loadProfile(myId, { force: true });
     return { ok: null, message: `${QUEUED_MSG} Không dùng được thì tự hoàn lại vật phẩm.` };
   }
   if (row.status === 'done') {
-    if (myId) await loadProfile(myId);
+    if (myId) await loadProfile(myId, { force: true });
     return { ok: true, message: row.message || 'Đã dùng vật phẩm.' };
   }
   return { ok: false, message: `${row.message || 'Không dùng được.'} Vật phẩm đã được hoàn lại.` };
@@ -2038,7 +2182,77 @@ async function useItemOnMon(item, monUid, ask = true) {
   });
   if (!okConfirm || itemUse.busy) return;
   const before = findMon(monUid);
+  const afterOpt = info.exp ? expAfter(before, info.exp) : null;
   const from = info.exp && before ? { level: before.level, xp: before.xp, xpNeeded: before.xpNeeded } : null;
+
+  // Kẹo EXP không tiến hoá: biết chắc cấp/EXP mới → hiện ngay 0ms và xếp hàng gửi tuần tự lên máy chủ.
+  if (info.exp && walletReady && wallet && walletItemCount(item) > 0 && before && n0(before.level) < 100 && afterOpt && !afterOpt.evoName) {
+    const reqId = myId;
+    const lv0 = Math.max(1, n0(before.level));
+    const expK = Math.round(info.exp / 1000);
+    wallet.items = { ...(wallet.items || {}), [item]: Math.max(0, walletItemCount(item) - 1) };
+    before.level = afterOpt.level;
+    before.xp = afterOpt.xp;
+    before.xpNeeded = afterOpt.xpNeeded;
+    const optMsg = `${before.name || 'Pokémon'} +${expK}.000 EXP${afterOpt.level > lv0 ? ` → Lv.${lv0} lên Lv.${afterOpt.level}` : ''}.`;
+    Object.assign(itemUse, {
+      uid: monUid,
+      item,
+      busy: false,
+      msg: optMsg,
+      tone: 'ok',
+      exp: { from, to: { level: afterOpt.level, xp: afterOpt.xp, xpNeeded: afterOpt.xpNeeded } },
+    });
+    profileDirty.me = true;
+    profileDirty.team = true;
+    if (!$('tabTeam')?.hidden && lastProfile) renderTeamTab(lastProfile);
+    if (openUid === monUid) renderDetail();
+    applyWallet();
+
+    expQueuePending += 1;
+    expQueueUid = monUid;
+    walletOptimisticPending += 1;
+    beginOptimistic();
+    walletActionQueue = walletActionQueue.then(async () => {
+      if (myId !== reqId) return;
+      try {
+        const now = await sb.rpc('use_item_now', { p_item: item, p_mon_uid: monUid });
+        const missing = now.error && (now.error.code === 'PGRST202' || /use_item_now/.test(now.error.message || ''));
+        if (now.error && !missing) {
+          expQueueError = errText(now.error);
+          return;
+        }
+        if (!missing && now.data && !now.data.queued) return;
+        const { data: actionId, error } = missing
+          ? await sb.rpc('use_item', { p_item: item, p_mon_uid: monUid })
+          : { data: now.data?.id, error: now.error };
+        if (error) { expQueueError = errText(error); return; }
+        const row = await pollPortalAction('player_mega_actions', actionId);
+        if (!row) expQueueError = `${QUEUED_MSG} Không dùng được thì tự hoàn lại vật phẩm.`;
+        else if (row.status !== 'done') expQueueError = `${row.message || 'Không dùng được.'} Vật phẩm đã được hoàn lại.`;
+      } catch (err) {
+        expQueueError = errText(err);
+      } finally {
+        expQueuePending = Math.max(0, expQueuePending - 1);
+        walletOptimisticPending = Math.max(0, walletOptimisticPending - 1);
+        const doneBurst = expQueuePending === 0;
+        const errMsg = doneBurst ? expQueueError : '';
+        const errUid = expQueueUid;
+        if (doneBurst) expQueueError = '';
+        endOptimistic({ reconcile: doneBurst, tiktokId: reqId });
+        if (doneBurst && myId === reqId) {
+          if (errMsg || walletOptimisticPending === 0) void loadWallet({ force: Boolean(errMsg) });
+          if (errMsg) {
+            Object.assign(itemUse, { uid: errUid, msg: errMsg, tone: 'err', exp: null });
+            renderMonItem();
+            refreshBag();
+          }
+        }
+      }
+    });
+    return;
+  }
+
   Object.assign(itemUse, { uid: monUid, item, busy: true, msg: 'Đang dùng…', tone: 'wait', exp: null });
   renderMonItem();
   refreshBag();
@@ -2060,11 +2274,45 @@ async function useItemOnMon(item, monUid, ask = true) {
 // ---- Hộp "Tăng EXP" / "Đổi tính cách" mở ngay trên trang Pokémon: có sẵn thì dùng, hết thì mua tại chỗ.
 const shopCost = (id) => SHOP_ITEMS.find((x) => x.id === id)?.cost || 0;
 
-/** Mua 1 món ngay tại chỗ đang đứng (không chuyển sang Cửa hàng). */
+/** Mua 1 món ngay tại chỗ đang đứng (không chuyển sang Cửa hàng) — phản hồi ngay, đồng bộ tuần tự theo hàng đợi ví. */
 async function buyHere(id) {
+  const cost = shopCost(id);
+  if (walletReady && wallet && id !== 'expand_box' && currentCoins >= cost) {
+    const reqId = myId;
+    wallet.coins = Math.max(0, n0(wallet.coins) - cost);
+    wallet.items = { ...(wallet.items || {}), [id]: walletItemCount(id) + 1 };
+    applyWallet();
+    walletOptimisticPending += 1;
+    walletActionQueue = walletActionQueue.then(async () => {
+      if (myId !== reqId) return;
+      try {
+        const { data, error } = await sb.rpc('shop_buy', { p_item: id, p_qty: 1 });
+        if (error) {
+          if (myId === reqId) {
+            await loadWallet({ force: true });
+            const errTxt = errText(error);
+            if ($('monItemDialog')?.open) { Object.assign(monItem, { msg: errTxt, tone: 'err' }); renderMonItem(); }
+            if (moveSwap.open && openUid) { Object.assign(moveSwap, { msg: errTxt, tone: 'err' }); renderDetail(); }
+          }
+          return;
+        }
+        if (wallet && data && walletOptimisticPending <= 1) {
+          wallet.coins = n0(data.coins);
+          wallet.items = data.items || wallet.items;
+          applyWallet();
+        }
+      } catch (err) {
+        if (myId === reqId) await loadWallet({ force: true });
+      } finally {
+        walletOptimisticPending = Math.max(0, walletOptimisticPending - 1);
+      }
+    });
+    return { ok: true, message: '' };
+  }
   if (shopBuyBusy) return { ok: false, message: 'Đang mua, đợi một chút…' };
   shopBuyBusy = true;
   try {
+    await walletActionQueue;
     const { data, error } = await sb.rpc('shop_buy', { p_item: id, p_qty: 1 });
     if (error) return { ok: false, message: errText(error) };
     if (wallet && data) {
@@ -2280,20 +2528,24 @@ async function submitMoveSwap(monUid, megaKey, { consumeCard = false, from = '',
   moveSwap.tone = 'wait';
   if (openUid === monUid) renderDetail();
   try {
+    if (viaWallet) await walletActionQueue;
     const { data: actionId, error } = viaWallet
       ? await sb.rpc('request_move_swap', { p_mon_uid: monUid, p_from: from, p_to: to })
       : await sb.rpc('request_mega_pref', { p_mon_uid: monUid, p_mega_key: megaKey });
-    if (viaWallet) void loadWallet();
     if (error) {
       moveSwap.msg = errText(error);
       moveSwap.tone = 'err';
       return;
     }
+    if (viaWallet && wallet) {
+      wallet.items = { ...(wallet.items || {}), move_relearn: Math.max(0, walletItemCount('move_relearn') - 1) };
+      applyWallet();
+    }
     const row = await pollPortalAction('player_mega_actions', actionId);
-    if (viaWallet) void loadWallet();
     if (!row) {
       moveSwap.msg = `${QUEUED_MSG} Không đổi được thì tự hoàn lại thẻ.`;
-      void loadProfile(myId);
+      void loadProfile(myId, { force: true });
+      if (viaWallet) void loadWallet({ force: true });
       moveSwap.tone = 'wait';
     } else if (row.status === 'done') {
       if (consumeCard) useMoveCard();
@@ -2301,10 +2553,11 @@ async function submitMoveSwap(monUid, megaKey, { consumeCard = false, from = '',
       moveSwap.to = null;
       moveSwap.msg = row.message || 'Đã đổi chiêu!';
       moveSwap.tone = 'ok';
-      await loadProfile(myId);
+      await loadProfile(myId, { force: true });
     } else {
       moveSwap.msg = row.message || 'Không đổi được chiêu (thẻ không bị trừ).';
       moveSwap.tone = 'err';
+      if (viaWallet) void loadWallet({ force: true });
     }
   } catch (err) {
     moveSwap.msg = errText(err);
@@ -2316,8 +2569,7 @@ async function submitMoveSwap(monUid, megaKey, { consumeCard = false, from = '',
 }
 
 async function submitMegaPref(monUid, megaKey) {
-  if (megaBusy || !monUid || !megaKey) return;
-  megaBusy = true;
+  if (!monUid || !megaKey) return;
   const setMegaMsg = (txt, tone = '') => {
     const el = $('megaPrefMsg');
     if (el) {
@@ -2326,31 +2578,37 @@ async function submitMegaPref(monUid, megaKey) {
     }
   };
   const isRand = megaKey === '0:random' || megaKey === 'random';
-  setMegaMsg(isRand ? 'Đang lưu chế độ Ngẫu nhiên…' : 'Đang lưu dạng Mega…', 'wait');
-  try {
-    const { data: actionId, error } = await sb.rpc('request_mega_pref', { p_mon_uid: monUid, p_mega_key: megaKey });
-    if (error) {
-      setMegaMsg(errText(error), 'err');
-      return;
-    }
-    const finalRow = await pollPortalAction('player_mega_actions', actionId);
-    if (!finalRow) {
-      await loadProfile(myId);
-      setMegaMsg(QUEUED_MSG, 'ok');
-    } else if (finalRow.status === 'done') {
-      await loadProfile(myId);
-      setMegaMsg(finalRow.message || (isRand ? 'Đã đặt chế độ Ngẫu nhiên!' : 'Đã lưu dạng Tiến hóa Mega!'), 'ok');
-    } else {
-      setMegaMsg(finalRow.message || 'Không lưu được dạng Mega.', 'err');
-    }
-  } finally {
-    megaBusy = false;
+  const mon = findMon(monUid);
+  const reqId = myId;
+  // Cập nhật ngay trên giao diện rồi gửi tuần tự lên máy chủ; lỗi mới hoàn tác.
+  if (mon) {
+    mon.preferredMegaKey = isRand ? null : megaKey;
+    if (openUid === monUid) renderDetail();
+    setMegaMsg(isRand ? 'Đã đặt chế độ Ngẫu nhiên!' : 'Đã lưu dạng Tiến hóa Mega!', 'ok');
+  } else {
+    setMegaMsg(isRand ? 'Đang lưu chế độ Ngẫu nhiên…' : 'Đang lưu dạng Mega…', 'wait');
   }
+  beginOptimistic();
+  prefQueue = prefQueue.then(async () => {
+    if (myId !== reqId) return;
+    let needReconcile = !mon;
+    try {
+      const { error } = await sb.rpc('request_mega_pref', { p_mon_uid: monUid, p_mega_key: megaKey });
+      if (error) {
+        needReconcile = true;
+        if (openUid === monUid) setMegaMsg(errText(error), 'err');
+      }
+    } catch (err) {
+      needReconcile = true;
+      if (openUid === monUid) setMegaMsg(errText(err), 'err');
+    } finally {
+      endOptimistic({ reconcile: needReconcile, tiktokId: reqId });
+    }
+  });
 }
 
 async function submitBikipPref(monUid, choice) {
-  if (bikipBusy || !monUid || !choice) return;
-  bikipBusy = true;
+  if (!monUid || !choice) return;
   const setBkMsg = (txt, tone = '') => {
     const el = $('bikipPrefMsg');
     if (el) {
@@ -2361,60 +2619,91 @@ async function submitBikipPref(monUid, choice) {
   const norm = String(choice).trim().toLowerCase();
   const isRand = norm === 'random';
   const encodedKey = isRand ? '0:bikip_random' : `0:bikip_${norm.replace(/-/g, '_')}`;
-  setBkMsg(isRand ? 'Đang lưu chế độ Ngẫu nhiên…' : 'Đang lưu Bí kíp…', 'wait');
-  try {
-    const { data: actionId, error } = await sb.rpc('request_mega_pref', { p_mon_uid: monUid, p_mega_key: encodedKey });
-    if (error) {
-      setBkMsg(errText(error), 'err');
-      return;
-    }
-    const finalRow = await pollPortalAction('player_mega_actions', actionId);
-    if (!finalRow) {
-      await loadProfile(myId);
-      setBkMsg(QUEUED_MSG, 'ok');
-    } else if (finalRow.status === 'done') {
-      await loadProfile(myId);
-      setBkMsg(finalRow.message || (isRand ? 'Đã đặt chế độ Ngẫu nhiên!' : 'Đã lưu Bí kíp!'), 'ok');
+  const mon = findMon(monUid);
+  const reqId = myId;
+  if (mon) {
+    if (isRand) {
+      mon.preferredBikipMove = null;
     } else {
-      setBkMsg(finalRow.message || 'Không lưu được Bí kíp.', 'err');
+      const opt = (mon.bikipOptions || []).find((o) => o.id === norm);
+      if (opt) {
+        mon.preferredBikipMove = opt.id;
+        mon.rewardMove = opt.id;
+        mon.reward = { id: opt.id, name: opt.name, type: opt.type, power: opt.power };
+      }
     }
-  } finally {
-    bikipBusy = false;
+    if (openUid === monUid) renderDetail();
+    setBkMsg(isRand ? 'Đã đặt chế độ Ngẫu nhiên!' : 'Đã lưu Bí kíp!', 'ok');
+  } else {
+    setBkMsg(isRand ? 'Đang lưu chế độ Ngẫu nhiên…' : 'Đang lưu Bí kíp…', 'wait');
   }
+  beginOptimistic();
+  prefQueue = prefQueue.then(async () => {
+    if (myId !== reqId) return;
+    let needReconcile = !mon;
+    try {
+      const { error } = await sb.rpc('request_mega_pref', { p_mon_uid: monUid, p_mega_key: encodedKey });
+      if (error) {
+        needReconcile = true;
+        if (openUid === monUid) setBkMsg(errText(error), 'err');
+      }
+    } catch (err) {
+      needReconcile = true;
+      if (openUid === monUid) setBkMsg(errText(err), 'err');
+    } finally {
+      endOptimistic({ reconcile: needReconcile, tiktokId: reqId });
+    }
+  });
 }
 
 async function submitBoxSwap(fromSlot, toSlot) {
-  if (swapBusy || !fromSlot || !toSlot || fromSlot === toSlot) return;
+  if (!fromSlot || !toSlot || fromSlot === toSlot) return;
   if (fromSlot < BOX_START || toSlot < BOX_START) {
     updateSwapUi(ERR_VI.box_only_swap, 'err');
     return;
   }
-  swapBusy = true;
-  clearTimeout(swapStatusTimer);
-  updateSwapUi('Đang đổi ô…', 'wait');
-  try {
-    const { data: actionId, error } = await sb.rpc('request_box_swap', { p_from_slot: fromSlot, p_to_slot: toSlot });
-    if (error) {
-      updateSwapUi(errText(error), 'err');
-      return;
-    }
-    const finalRow = await pollPortalAction('player_box_actions', actionId);
-    swapSource = null;
-    if (!finalRow) {
-      await loadProfile(myId);
-      updateSwapUi(QUEUED_MSG, 'ok');
-    } else if (finalRow.status === 'done') {
-      await loadProfile(myId);
-      updateSwapUi(finalRow.message || 'Đã đổi vị trí!', 'ok');
-      swapStatusTimer = setTimeout(() => { if (swapMode) updateSwapUi('', ''); }, 4500);
-    } else {
-      updateSwapUi(finalRow.message || 'Không thể đổi vị trí lúc này.', 'err');
-    }
-  } finally {
-    swapBusy = false;
-    updateSwapUi(undefined, undefined);
-    if (lastProfile) renderBoxList(lastProfile.box || []);
+  if (Math.max(fromSlot, toSlot) > 6 + boxUnlockedNow * BOX_SIZE) {
+    updateSwapUi(ERR_VI.box_locked, 'err');
+    return;
   }
+  const box = lastProfile?.box;
+  const a = Array.isArray(box) ? box.find((m) => Number(m?.slot) === fromSlot) : null;
+  const b = Array.isArray(box) ? box.find((m) => Number(m?.slot) === toSlot) : null;
+  if (Array.isArray(box) && !a && !b) {
+    updateSwapUi(ERR_VI.box_empty, 'err');
+    return;
+  }
+  clearTimeout(swapStatusTimer);
+  const reqId = myId;
+  // Đổi vị trí ngay trên UI (0ms) và xếp lệnh gửi tuần tự FIFO để máy live chạy đúng thứ tự.
+  if (Array.isArray(box)) {
+    if (a) a.slot = toSlot;
+    if (b) b.slot = fromSlot;
+    box.sort((x, y) => Number(x?.slot || 0) - Number(y?.slot || 0));
+    swapSource = null;
+    updateSwapUi('Đã đổi vị trí!', 'ok');
+    renderBoxList(box);
+    swapStatusTimer = setTimeout(() => { if (swapMode) updateSwapUi('', ''); }, 2500);
+  } else {
+    updateSwapUi('Đang đổi ô…', 'wait');
+  }
+  beginOptimistic();
+  boxSwapQueue = boxSwapQueue.then(async () => {
+    if (myId !== reqId) return;
+    let needReconcile = !Array.isArray(box);
+    try {
+      const { error } = await sb.rpc('request_box_swap', { p_from_slot: fromSlot, p_to_slot: toSlot });
+      if (error) {
+        needReconcile = true;
+        updateSwapUi(errText(error), 'err');
+      }
+    } catch (err) {
+      needReconcile = true;
+      updateSwapUi(errText(err), 'err');
+    } finally {
+      endOptimistic({ reconcile: needReconcile, tiktokId: reqId });
+    }
+  });
 }
 
 function handleSwapSlotClick(btn) {
@@ -2590,11 +2879,16 @@ function switchProfileTab(name) {
   const navRow = document.querySelector('.hub-nav-row');
   if (navRow) navRow.hidden = target === 'home';
   document.body.classList.toggle('is-hub-home', target === 'home');
+  flushDirtyTab(target);
   if (target === 'board') renderBoard(lastBoard);
   if (target === 'codex') renderCodex();
   if (target === 'shop') renderShop();
   if (target === 'bag') refreshBag();
-  if (target === 'topup') renderTopup();
+  if (target === 'topup') {
+    renderTopup();
+    if (walletReady) void loadTopupLedger();
+  }
+  if (target === 'invoice' && walletReady) void loadTopupLedger();
   if (target !== 'invoice') {
     clearInterval(invTimerHandle);
     invTimerHandle = null;
@@ -3828,11 +4122,52 @@ let shopBuyBusy = false;
 
 async function buyShopItemViaWallet(it, qty) {
   const say = (text, ok = false) => { shopSel.msg = text; shopSel.ok = ok; updateShopItemTotals(); };
+  const total = it.cost * qty;
+  // Mua vật phẩm thường (không phải mở rộng Box): cập nhật số dư & túi đồ ngay 0ms, gửi tuần tự lên máy chủ.
+  if (it.id !== 'expand_box' && wallet && currentCoins >= total) {
+    const reqId = myId;
+    wallet.coins = Math.max(0, n0(wallet.coins) - total);
+    wallet.items = { ...(wallet.items || {}), [it.id]: walletItemCount(it.id) + qty };
+    applyWallet();
+    const have = walletItemCount(it.id);
+    say(it.chestModal
+      ? `Đã mua ${qty} × ${it.name}. Rương được cất trong túi (đang có ${have}) — bấm "Mở rương" để nhận mảnh.`
+      : `Đã mua ${qty} × ${it.name}. Vật phẩm đã vào túi (đang có ${have}).`, true);
+    walletOptimisticPending += 1;
+    walletActionQueue = walletActionQueue.then(async () => {
+      if (myId !== reqId) return;
+      try {
+        const { data, error } = await sb.rpc('shop_buy', { p_item: it.id, p_qty: qty });
+        if (error) {
+          if (myId === reqId) {
+            await loadWallet({ force: true });
+            if ($('shopItemDialog')?.open && shopSel.id === it.id) say(errText(error));
+          }
+          return;
+        }
+        if (wallet && data && walletOptimisticPending <= 1) {
+          wallet.coins = n0(data.coins);
+          wallet.items = data.items || wallet.items;
+          applyWallet();
+        }
+      } catch (err) {
+        if (myId === reqId) {
+          await loadWallet({ force: true });
+          if ($('shopItemDialog')?.open && shopSel.id === it.id) say(errText(err));
+        }
+      } finally {
+        walletOptimisticPending = Math.max(0, walletOptimisticPending - 1);
+      }
+    });
+    return;
+  }
+
   if (shopBuyBusy) return;
   shopBuyBusy = true;
   if ($('sidBuy')) $('sidBuy').disabled = true;
   say('Đang mua…', true);
   try {
+    await walletActionQueue;
     const { data, error } = await sb.rpc('shop_buy', { p_item: it.id, p_qty: qty });
     if (error) {
       say(errText(error));
@@ -3846,8 +4181,7 @@ async function buyShopItemViaWallet(it, qty) {
     applyWallet();
     const have = walletItemCount(it.id);
     if (data?.box_request) {
-      if (myId) void loadProfile(myId);
-      if (myId) await loadProfile(myId);
+      if (myId) await loadProfile(myId, { force: true });
       say(`Đã mở thêm 1 Box (−${fmtNum(it.cost)} xu).`, true);
       return;
     }
@@ -3857,7 +4191,6 @@ async function buyShopItemViaWallet(it, qty) {
   } finally {
     shopBuyBusy = false;
     updateShopItemTotals();
-    void loadWallet();
   }
 }
 
@@ -4364,10 +4697,10 @@ async function loadMarketRemote() {
   const seq = marketLoadSeq;
   marketRemote.loading = true;
   try {
-    // Việc định kỳ của chợ (trả hàng quá hạn...) — chạy cả khi tắt live.
+    // Việc định kỳ của chợ (trả hàng quá hạn...) — chạy nền song song, không chặn tải danh sách.
     if (Date.now() - marketTickAt > 60000) {
       marketTickAt = Date.now();
-      await sb.rpc('market_tick');
+      void sb.rpc('market_tick').catch(() => {});
     }
     const nowIso = new Date().toISOString();
     const [act, mine] = await Promise.all([
@@ -4475,10 +4808,18 @@ async function marketBuy(listing) {
   marketBusy = true;
   Object.assign(marketState, { error: '', okMsg: 'Đang mua…' });
   renderMarketDialog();
+  let ok = false;
   try {
+    await walletActionQueue;
     const { data, error } = await sb.rpc('market_buy', { p_id: listing.id });
     if (error) throw error;
+    ok = true;
     const slot = n0(data?.slot);
+    marketRemote.active = marketRemote.active.filter((x) => x.id !== listing.id);
+    if (wallet) {
+      wallet.coins = Math.max(0, n0(wallet.coins) - n0(listing.price));
+      applyWallet();
+    }
     marketState.okMsg = `Đã mua "${listing.name}" (−${fmtNum(listing.price)} xu)! ${listing.type === 'pokemon'
       ? `Pokémon đã vào ${slot ? slotPlaceLabel(slot) : 'kho của bạn'}.`
       : (data?.unlocked ? 'Đủ mảnh — bí kíp đã tự mở khóa, Pokémon dùng được có chiêu thứ 5 ngay!' : 'Mảnh đã vào kho của bạn.')}`;
@@ -4487,10 +4828,12 @@ async function marketBuy(listing) {
     Object.assign(marketState, { error: errText(err), okMsg: '' });
   } finally {
     marketBusy = false;
-    void loadWallet();
-    await loadMarketRemote();
-    if (myId) await loadProfile(myId);
     renderMarketDialog();
+    void Promise.all([
+      loadMarketRemote(),
+      myId ? loadProfile(myId, { force: true }) : null,
+      loadWallet({ force: !ok }),
+    ]).then(() => { if ($('marketDialog')?.open) renderMarketDialog(); });
   }
 }
 
@@ -4502,14 +4845,18 @@ async function marketCancel(listing) {
   try {
     const { error } = await sb.rpc('market_cancel', { p_id: listing.id });
     if (error) throw error;
+    marketRemote.active = marketRemote.active.filter((x) => x.id !== listing.id);
+    marketRemote.mine = marketRemote.mine.map((x) => (x.id === listing.id ? { ...x, status: 'cancelled', delivery: 'done' } : x));
     Object.assign(marketState, { pickId: '', error: '', okMsg: `Đã thu hồi "${listing.name}" về ${listing.type === 'pokemon' ? 'Box' : 'kho'}. Phí đăng ${MARKET_FEE_COINS} xu không hoàn.` });
   } catch (err) {
     Object.assign(marketState, { error: errText(err), okMsg: '' });
   } finally {
     marketBusy = false;
-    await loadMarketRemote();
-    if (myId) await loadProfile(myId);
     renderMarketDialog();
+    void Promise.all([
+      loadMarketRemote(),
+      myId ? loadProfile(myId, { force: true }) : null,
+    ]).then(() => { if ($('marketDialog')?.open) renderMarketDialog(); });
   }
 }
 
@@ -4518,24 +4865,32 @@ async function marketSubmitListing(selected, price) {
   marketBusy = true;
   Object.assign(marketState, { error: '', okMsg: 'Đang đăng bán…' });
   renderMarketDialog();
+  let ok = false;
   try {
+    await walletActionQueue;
     const { error } = await sb.rpc('market_list', {
       p_kind: marketState.type === 'pokemon' ? 'pokemon' : 'bikip',
       p_ref: selected.key,
       p_price: price,
     });
     if (error) throw error;
-    void loadWallet();
+    ok = true;
+    if (wallet) {
+      wallet.coins = Math.max(0, n0(wallet.coins) - MARKET_FEE_COINS);
+      applyWallet();
+    }
     marketState.okMsg = `Đã lên chợ "${selected.name}" giá ${fmtNum(price)} xu · hạn ${MARKET_LISTING_DAYS} ngày. Người khác mua được ngay, kể cả khi tắt live.`;
     Object.assign(marketState, { tab: 'board', filter: 'mine', pickId: '' });
   } catch (err) {
     Object.assign(marketState, { error: errText(err), okMsg: '' });
   } finally {
     marketBusy = false;
-    void loadWallet();
-    await loadMarketRemote();
-    if (myId) await loadProfile(myId);
     renderMarketDialog();
+    void Promise.all([
+      loadMarketRemote(),
+      myId ? loadProfile(myId, { force: true }) : null,
+      loadWallet({ force: !ok }),
+    ]).then(() => { if ($('marketDialog')?.open) renderMarketDialog(); });
   }
 }
 
@@ -5277,14 +5632,17 @@ async function claimCheckin() {
   try {
     const { data, error } = await sb.rpc('checkin_claim');
     if (error) throw error;
+    if (checkin.today && !checkin.claimed.includes(checkin.today)) {
+      checkin.claimed = [...checkin.claimed, checkin.today];
+    }
     Object.assign(checkin, { ok: true, msg: data?.message || 'Điểm danh thành công!' });
   } catch (err) {
     Object.assign(checkin, { ok: false, msg: errText(err) });
   } finally {
     checkin.busy = false;
-    await Promise.all([loadCheckin(), loadWallet(), myId ? loadProfile(myId) : null]);
     refreshCheckin();
     $('checkinDetail').querySelector('.ck-msg')?.scrollIntoView({ block: 'nearest' });
+    void Promise.all([loadCheckin(), loadWallet(), myId ? loadProfile(myId, { force: true }) : null]);
   }
 }
 
@@ -5517,17 +5875,18 @@ async function saveChampion() {
   renderChampion();
   const { data, error } = await sb.rpc('champion_save', { p_uids: uids });
   if (id !== myId) return;
-  if (!error) await loadProfile(id);
   champion.busy = false;
   if (error) {
     Object.assign(champion, { ok: false, msg: errText(error) });
-    void loadProfile(id).then(refreshChampion);
+    refreshChampion();
+    void loadProfile(id, { force: true }).then(refreshChampion);
   } else {
     champion.pick = null;
     applyChampion(data);
     Object.assign(champion, { ok: true, msg: first ? 'Đăng ký thành công. Hẹn gặp bạn 20:00 ngày 19/12!' : 'Đã lưu đội hình mới.' });
+    refreshChampion();
+    void loadProfile(id, { force: true }).then(refreshChampion);
   }
-  refreshChampion();
 }
 
 async function cancelChampion() {
@@ -5542,17 +5901,18 @@ async function cancelChampion() {
   renderChampion();
   const { data, error } = await sb.rpc('champion_cancel');
   if (id !== myId) return;
-  if (!error) await loadProfile(id);
   champion.busy = false;
   if (error) {
     Object.assign(champion, { ok: false, msg: errText(error) });
-    void loadProfile(id).then(refreshChampion);
+    refreshChampion();
+    void loadProfile(id, { force: true }).then(refreshChampion);
   } else {
     champion.pick = null;
     applyChampion(data);
     Object.assign(champion, { ok: true, msg: 'Đã hủy đăng ký. 6 Pokémon đã quay về kho của bạn.' });
+    refreshChampion();
+    void loadProfile(id, { force: true }).then(refreshChampion);
   }
-  refreshChampion();
 }
 
 document.querySelectorAll('[data-open-champions]').forEach((b) => b.addEventListener('click', () => {
