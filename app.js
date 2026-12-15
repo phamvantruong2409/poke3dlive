@@ -3696,7 +3696,7 @@ function buyShopItem() {
   if (it.chestModal) {
     dlg?.close();
     openChestDialog();
-    playChestAnimation(false, qty);
+    playChestAnimation(qty);
     return;
   }
   if (isLocalAdminTest()) {
@@ -4705,6 +4705,16 @@ function renderChestDialog(drops = [], phase = 'idle', msg = '') {
         </div>`).join('')}
     </div>` : '';
 
+  const left = walletReady ? walletItemCount('bikip_chest') : 0;
+  const actionsHtml = phase === 'opened'
+    ? (walletReady && left > 0
+      ? `<button type="button" class="primary" id="btnChestOpenReal"${chestBusy ? ' disabled' : ''}>Mở tiếp (còn ${fmtNum(left)})</button>
+         <button type="button" class="ghost" data-chest-close>Xong</button>`
+      : `<button type="button" class="primary" data-chest-close>Xong</button>`)
+    : `<button type="button" class="primary" id="btnChestOpenReal"${chestBusy ? ' disabled' : ''}>${walletReady
+      ? (left > 0 ? `Mở rương (còn ${fmtNum(left)})` : 'Mua rương · 30 xu')
+      : 'Mở rương (30 xu)'}</button>`;
+
   host.innerHTML = `
     <div class="mkt-head">
       <div>
@@ -4725,25 +4735,20 @@ function renderChestDialog(drops = [], phase = 'idle', msg = '') {
       </div>
       ${dropsHtml}
     </div>
-    <div class="chest-actions">
-      <button type="button" class="primary" id="btnChestOpenReal"${chestBusy ? ' disabled' : ''}>${walletReady
-        ? (walletItemCount('bikip_chest') > 0 ? `Mở rương (còn ${fmtNum(walletItemCount('bikip_chest'))})` : 'Mua rương · 30 xu')
-        : 'Mở rương thật (30 xu)'}</button>
-      <button type="button" class="ghost" id="btnChestDemo"${chestBusy ? ' disabled' : ''}>Xem thử hiệu ứng mở 3 mảnh</button>
-    </div>
+    <div class="chest-actions">${actionsHtml}</div>
     <p class="msg${msg && !msg.startsWith('Bạn cần') ? ' ok' : ''}" id="chestMsg" role="status">${esc(msg)}</p>
   `;
 }
 
-function playChestAnimation(isDemo, qty = 1) {
+function playChestAnimation(qty = 1) {
   if (chestBusy) return;
   const count = Math.max(1, Math.min(5, Math.floor(Number(qty) || 1)));
   const cost = 30 * count;
-  if (!isDemo && currentCoins < cost) {
-    renderChestDialog([], 'idle', `Bạn cần ${cost} xu để mở ${count} rương (hiện có ${currentCoins} xu). Hãy bấm "Xem thử hiệu ứng" hoặc vào Quyên góp!`);
+  if (currentCoins < cost) {
+    renderChestDialog([], 'idle', `Bạn cần ${cost} xu để mở ${count} rương (hiện có ${currentCoins} xu). Hãy vào Quyên góp để ủng hộ thêm!`);
     return;
   }
-  if (!isDemo && isLocalAdminTest()) {
+  if (isLocalAdminTest()) {
     spendLocalAdminCoins(cost);
   }
   chestBusy = true;
@@ -4752,11 +4757,9 @@ function playChestAnimation(isDemo, qty = 1) {
     const drops = [];
     for (let i = 0; i < count; i++) drops.push(...rollThreeBikipShards());
     chestBusy = false;
-    const note = isDemo
-      ? 'Bản xem thử hiệu ứng: mở ra 3 mảnh bí kíp ngẫu nhiên!'
-      : (isLocalAdminTest()
-        ? `[ADMIN TEST] Đã mở ${count} rương (-${cost} xu, còn ${fmtNum(currentCoins)} xu) và nhận ${drops.length} mảnh bí kíp!`
-        : `Giao dịch mở ${count} rương (${cost} xu) sẽ ghi mảnh vào kho qua backend khi bật Cửa hàng trực tuyến.`);
+    const note = isLocalAdminTest()
+      ? `[ADMIN TEST] Đã mở ${count} rương (-${cost} xu, còn ${fmtNum(currentCoins)} xu) và nhận ${drops.length} mảnh bí kíp!`
+      : `Giao dịch mở ${count} rương (${cost} xu) sẽ ghi mảnh vào kho qua backend khi bật Cửa hàng trực tuyến.`;
     renderChestDialog(drops, 'opened', note);
   }, 850);
 }
@@ -4776,9 +4779,8 @@ $('chestDialog')?.addEventListener('click', (e) => {
   }
   if (e.target.closest('#btnChestOpenReal')) {
     if (walletReady) void openRealChest();
-    else playChestAnimation(false);
+    else playChestAnimation();
   }
-  else if (e.target.closest('#btnChestDemo')) playChestAnimation(true);
 });
 
 // ---- Túi đồ: vật phẩm ở ví máy chủ (mua, quà điểm danh) + bóng bắt Boss trong hồ sơ game
