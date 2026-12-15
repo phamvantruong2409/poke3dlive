@@ -50,6 +50,7 @@ const typeIcon = (t) => (TYPE_VI[t]
   ? `<img class="ticon" src="assets/types/POKEMON_TYPE_${t.toUpperCase()}_BORDERED.png" alt="" title="${TYPE_VI[t]}" draggable="false">`
   : `<i style="background:${TYPE_COLOR[t] || '#777'}"></i>`);
 const STAT_ROWS = [['hp', 'Máu'], ['atk', 'Tấn công'], ['def', 'Phòng thủ'], ['spa', 'Công đặc biệt'], ['spd', 'Thủ đặc biệt'], ['spe', 'Tốc độ']];
+const NAT_STAT_SHORT = { atk: 'Công', def: 'Thủ', spa: 'Công ĐB', spd: 'Thủ ĐB', spe: 'Tốc độ' };
 const STAT_SHORT = { hp: 'Máu', atk: 'Tấn công', def: 'Phòng thủ', spa: 'Công ĐB', spd: 'Thủ ĐB', spe: 'Tốc độ' };
 const n0 = (v) => Number(v) || 0;
 const fmtNum = (v) => n0(v).toLocaleString('vi-VN');
@@ -219,11 +220,12 @@ function resolveMoveInfo(mv, { isReward = false, isTactical = false } = {}) {
   // Tránh lặp lại phần hình ảnh nếu mainText đã chứa nó
   if (flavorText && mainText.includes(flavorText.slice(0, 24))) flavorText = '';
 
-  const fallbackPower = Number(mv?.power || (isReward ? bk?.p : fx?.p)) || 0;
+  const fallbackPower = isTactical ? 0 : Number(mv?.power || (isReward ? bk?.p : fx?.p)) || 0;
   const fallbackType = String(mv?.type || (isReward ? bk?.t : fx?.t) || '');
   return {
     id: rawId,
-    name: mv?.name || (isReward ? bk?.n : fx?.n) || titleMove(rawId),
+    // Chiêu hỗ trợ: tên tiếng Anh gốc trong danh mục (hồ sơ cũ còn lưu nhãn tiếng Việt).
+    name: (isTactical && fx?.n) || mv?.name || (isReward ? bk?.n : fx?.n) || titleMove(rawId),
     type: fallbackType,
     power: fallbackPower,
     cd,
@@ -243,7 +245,7 @@ function monArt(m) {
 }
 // Hộp xác nhận theo giao diện game (thay window.confirm: trình duyệt tự chèn tên trang web, không chỉnh được).
 // rows: [[nhãn, giá trị]...]. Trả true nếu bấm đồng ý; đóng / Huỷ / đổi tài khoản giữa chừng → false.
-function askConfirm({ img = '', title, rows = [], note = '', ok = 'Đồng ý' }) {
+function askConfirm({ img = '', title, rows = [], html = '', note = '', ok = 'Đồng ý' }) {
   let dlg = $('confirmDialog');
   if (!dlg) {
     dlg = document.createElement('dialog');
@@ -258,6 +260,7 @@ function askConfirm({ img = '', title, rows = [], note = '', ok = 'Đồng ý' }
     ${img ? `<div class="cf-stage"><img ${img} alt=""></div>` : ''}
     <h3 id="confirmTitle">${esc(title)}</h3>
     ${rows.length ? `<dl class="cf-rows">${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
+    ${html}
     ${note ? `<p class="cf-note">${esc(note)}</p>` : ''}
     <div class="cf-btns">
       <button type="button" class="ghost" data-cf="no">Huỷ</button>
@@ -438,6 +441,13 @@ const ERR_VI = {
   checkin_done: 'Hôm nay bạn đã điểm danh rồi.',
   invalid_ball_pref: 'Bóng không hợp lệ, hãy tải lại trang.',
   checkin_closed: 'Hôm nay không có quà điểm danh (sự kiện từ 16/12 đến 25/12).',
+  champion_closed: 'Đã khóa đăng ký và đội hình.',
+  champion_squad_size: 'Hãy chọn đủ 6 Pokémon.',
+  champion_min_owned: 'Bạn cần có đủ ít nhất 10 Pokémon trong Túi và Box để đăng ký thi đấu — hãy vào live bắt tiếp hoặc vào Shop / Chợ mua thêm Pokémon!',
+  champion_duplicate: 'Đội hình không được có 2 Pokémon trùng loài.',
+  champion_legendary: 'Mỗi đội chỉ được 1 huyền thoại hoặc huyền ảo.',
+  champion_bag_min: 'Túi phải còn ít nhất 3 Pokémon để chơi live.',
+  storage_full: 'Túi và các Box đang mở đã đầy — dọn 1 chỗ trống rồi thử lại.',
   checkin_not_ready: 'Máy chủ chưa sẵn sàng — thử lại sau ít phút.',
   item_locked: 'Vật phẩm này đang tạm khóa.',
   id_taken: 'ID này đã có người đăng ký.',
@@ -500,7 +510,7 @@ async function route() {
     show('viewProfile');
     if (myId !== acc.tiktok_id) {
       resetMarket();
-      for (const id of ['bagDialog', 'checkinDialog']) if ($(id)?.open) $(id).close();
+      for (const id of ['bagDialog', 'checkinDialog', 'monItemDialog']) if ($(id)?.open) $(id).close();
     }
     myId = acc.tiktok_id;
     myUserId = uid;
@@ -510,6 +520,7 @@ async function route() {
     startProfileWatch(acc.tiktok_id, uid);
     await loadWallet();
     void loadCheckin();
+    void loadChampion();
     startWalletWatch(acc.tiktok_id);
     startBoardWatch();
     return;
@@ -574,6 +585,7 @@ function applyWallet() {
   if (!$('tabTopup')?.hidden) renderTopup();
   refreshBag();
   if ($('shopItemDialog')?.open) updateShopItemTotals();
+  renderMonItem();
   if (moveSwap.open && openUid && $('monDialog')?.open && !moveSwap.busy) renderDetail();
 }
 
@@ -1136,7 +1148,7 @@ function renderProfile(tiktokId, row) {
   const rk = currentRank(d);
   if ($('hubRankPoints')) $('hubRankPoints').textContent = `${fmtNum(rk.points)} đ`;
   if ($('hubRecord')) $('hubRecord').textContent = `${fmtNum(n0(d.wins))}T · ${fmtNum(n0(d.losses))}B`;
-  if ($('hubMonTotal')) $('hubMonTotal').textContent = fmtNum(allMons.length);
+  if ($('hubMonTotal')) $('hubMonTotal').textContent = fmtNum(allMons.length + (d.cup?.mons?.length || 0));
   if ($('hubBadgeProfile')) $('hubBadgeProfile').textContent = `${fmtNum(rk.points)} đ`;
   if ($('hubBadgeTeam')) $('hubBadgeTeam').textContent = `${team.length} · ${box.length} Box`;
   if ($('hubBadgeBikip')) $('hubBadgeBikip').textContent = `${unlockedCount}/${bikips.length}`;
@@ -1213,6 +1225,7 @@ function renderProfile(tiktokId, row) {
     const parts = [`Đang mở ${boxUnlockedNow}/${BOX_COUNT} Box × 16 ô · Box 1 hiện trên Live`];
     if (bShiny) parts.push(`${bShiny} Shiny`);
     if (bReborn) parts.push(`${bReborn} Trùng sinh`);
+    if (d.cup?.mons?.length) parts.push(`${d.cup.mons.length} con đang ở giải Champions`);
     $('boxSummary').textContent = parts.join(' · ');
   }
   syncBoxTypeOptions(box);
@@ -1546,13 +1559,13 @@ function renderDetail() {
     }).join('');
   }
 
-  const natShortFx = nat.up && nat.down
-    ? ` (+${STAT_SHORT[nat.up]} / -${STAT_SHORT[nat.down]})`
-    : ' (Cân bằng)';
+  const natFx = nat.up && nat.down
+    ? `<i class="is-up">▲${NAT_STAT_SHORT[nat.up]}</i><i class="is-dn">▼${NAT_STAT_SHORT[nat.down]}</i>`
+    : '<i>Cân bằng</i>';
   const natTitle = nat.up && nat.down
-    ? `${nat.nameVi} (${nat.nameEn}): +10% ${STAT_SHORT[nat.up]}, -10% ${STAT_SHORT[nat.down]} — Bấm để đổi tính cách (10 xu)`
-    : `${nat.nameVi} (${nat.nameEn}): Trung tính — Bấm để đổi tính cách (10 xu)`;
-  const naturePillHtml = `<button type="button" class="d-nat-pill" data-nat-reroll title="${esc(natTitle)}"><span>Tính cách:</span> <b>${esc(nat.nameVi)}</b><small>${esc(natShortFx)}</small><span class="d-nat-swap" aria-hidden="true">⇄</span></button>`;
+    ? `${nat.nameVi} (${nat.nameEn}): +10% ${STAT_SHORT[nat.up]}, -10% ${STAT_SHORT[nat.down]} — Bấm để đổi tính cách`
+    : `${nat.nameVi} (${nat.nameEn}): Trung tính — Bấm để đổi tính cách`;
+  const naturePillHtml = `<button type="button" class="d-nat-pill" data-mon-item="nature" title="${esc(natTitle)}"><span class="d-nat-lbl">Tính cách</span><b>${esc(nat.nameVi)}</b>${natFx}<span class="d-nat-swap" aria-hidden="true">⇄</span></button>`;
 
   const swapMode = moveSwap.open && Array.isArray(m.moves) && m.moves.length > 0;
   const moveLi = (mv, extra = '', suffix = '', opts = {}) => {
@@ -1570,9 +1583,8 @@ function renderDetail() {
     }
     return `<li><button type="button" class="mv" data-mv="${esc(key)}" aria-expanded="false">${inner}</button></li>`;
   };
-  const swappedIds = new Set(Object.values(m.moveOverrides || {}).map((x) => String(x).toLowerCase()));
   const moves = Array.isArray(m.moves)
-    ? m.moves.map((mv) => moveLi(mv, '', swappedIds.has(String(mv?.id || '').toLowerCase()) ? '<small class="mv-swapped">đã đổi</small>' : ''))
+    ? m.moves.map((mv) => moveLi(mv))
     : (m.levelMoves || []).map((mv) => moveLi({ id: mv, name: titleMove(mv) }));
   const reward = m.reward || (m.rewardMove ? { id: m.rewardMove, name: BIKIP[m.rewardMove]?.n || titleMove(m.rewardMove), type: BIKIP[m.rewardMove]?.t, power: BIKIP[m.rewardMove]?.p } : null);
   for (const mv of (m.tactical || []).slice(0, 1)) moves.push(moveLi({ ...mv, type: '', power: 0 }, '', '', { isTactical: true }));
@@ -1684,7 +1696,7 @@ function renderDetail() {
             <span class="mega-opt-name">${esc(f.name)}</span>
             <div class="mega-opt-actions">
               <button type="button" class="mega-act-btn${isViewing ? ' on' : ''}" data-mega-preview="${isViewing ? '' : esc(key)}">${isViewing ? '← Gốc' : 'Xem'}</button>
-              <button type="button" class="mega-act-btn is-pick${isSel ? ' on' : ''}" data-mega-key="${esc(key)}"${megaBusy ? ' disabled' : ''}>${isSel ? '✓ Đang chọn' : 'Chọn live'}</button>
+              <button type="button" class="mega-act-btn is-pick${isSel ? ' on' : ''}" data-mega-key="${esc(key)}"${megaBusy ? ' disabled' : ''}>${isSel ? '✓ Đã chọn' : 'Chọn live'}</button>
             </div>
           </div>
         </div>`;
@@ -1698,7 +1710,7 @@ function renderDetail() {
     : monArt(m);
   const monTint = hexTint(TYPE_COLOR[dispTypes[0]] || '#eab64d', isPreview ? 0.2 : 0.16);
   const rebornPill = m.stars
-    ? `<span class="reborn-pill" title="Trùng sinh ${m.stars}/5 · +${m.stars * 5}% toàn bộ chỉ số · EXP ×1.5">★${m.stars} +${m.stars * 5}%</span>`
+    ? `<span class="reborn-pill" title="Trùng sinh ${m.stars}/5 · +${m.stars * 5}% toàn bộ chỉ số">★${m.stars} +${m.stars * 5}%</span>`
     : '';
   const groupTag = isPreview
     ? `<span class="mega-preview-tag">${esc(MEGA_GROUP_VI[previewCat?.g || 'mega'])}</span>`
@@ -1728,7 +1740,13 @@ function renderDetail() {
     <div id="fuseMsg" class="mega-msg"></div>
   </div>` : '';
 
-  $('monDetail').innerHTML = `
+  const host = $('monDetail');
+  const oldBody = host.dataset.uid === m.uid && $('monDialog').open ? host.querySelector('.d-body') : null;
+  const keep = oldBody ? { top: oldBody.scrollTop, lib: host.querySelector('.move-lib-grid')?.scrollTop || 0 } : null;
+  const oldHeight = oldBody?.clientHeight || 0;
+  const libFor = `${m.uid}|${moveSwap.from || ''}`;
+  host.dataset.uid = m.uid;
+  host.innerHTML = `
     <div class="d-toolbar">
       <div class="d-toolbar-left">${navHtml}${backBtn}</div>
       <button type="button" class="close-inline" aria-label="Đóng" data-close>×</button>
@@ -1749,18 +1767,10 @@ function renderDetail() {
           </div>
         </div>
       </div>
-      ${walletReady && !isPreview ? (() => {
-        const candy = walletItemCount('exp_candy_5');
-        const stone = walletItemCount('nature_stone');
-        const btn = (id, have, useTxt, buyTxt) => (have > 0
-          ? `<button type="button" class="d-item-btn" data-use-item="${id}"${itemUse.busy ? ' disabled' : ''}><img src="${SHOP_ITEMS.find((x) => x.id === id)?.img || ''}" alt=""><span>${useTxt}</span><b>còn ${fmtNum(have)}</b></button>`
-          : `<button type="button" class="d-item-btn is-buy" data-open-shop-item="${id}"><img src="${SHOP_ITEMS.find((x) => x.id === id)?.img || ''}" alt=""><span>${buyTxt}</span><b>${fmtNum(SHOP_ITEMS.find((x) => x.id === id)?.cost || 0)} xu</b></button>`);
-        return `<div class="d-items">
-          ${m.level < 100 && walletItemCount('exp_candy_1') > 0 ? `<button type="button" class="d-item-btn" data-use-item="exp_candy_1"${itemUse.busy ? ' disabled' : ''}><img src="${MON_ITEMS.exp_candy_1.img}" alt=""><span>Kẹo +1.000 EXP</span><b>còn ${fmtNum(walletItemCount('exp_candy_1'))}</b></button>` : ''}
-          ${m.level < 100 ? btn('exp_candy_5', candy, 'Kẹo +5.000 EXP', 'Mua Kẹo EXP') : ''}
-          ${btn('nature_stone', stone, 'Đổi tính cách', 'Mua Đá đổi TC')}
-        </div>${itemUse.uid === m.uid && itemUse.msg ? `<p class="d-item-msg is-${esc(itemUse.tone || 'wait')}" role="status">${esc(itemUse.msg)}</p>` : ''}`;
-      })() : ''}
+      ${walletReady && !isPreview ? `<div class="d-items">
+        ${m.level < 100 ? `<button type="button" class="d-item-btn" data-mon-item="exp"><img src="${MON_ITEMS.exp_candy_5.img}" alt="">Tăng EXP</button>` : ''}
+        <button type="button" class="d-item-btn is-nature" data-mon-item="nature"><img src="${MON_ITEMS.nature_stone.img}" alt="">Đổi tính cách</button>
+      </div>` : ''}
       ${abHtml}
       <div class="d-stats-card">
         <div class="detail-sec-head"><h3>${esc(statHeading)}</h3>${statMeta ? `<span class="detail-sec-meta">${esc(statMeta)}</span>` : ''}</div>
@@ -1768,17 +1778,33 @@ function renderDetail() {
       </div>
       ${fusionHtml}
       ${megaHtml}
-      ${moves.length ? `<div class="d-moves-sec">
+      ${moves.length ? `<div class="d-moves-sec${swapMode ? ' is-swapping' : ''}">
         <div class="detail-sec-head">
           <h3>4 chiêu <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:400">· ${swapMode ? 'chạm chiêu muốn thay' : 'bấm xem hiệu ứng'}</span></h3>
-          ${Array.isArray(m.moves) && m.moves.length ? `<button type="button" class="ghost btn-sm" data-toggle-movelib aria-expanded="${swapMode ? 'true' : 'false'}">${swapMode ? 'Hủy' : 'Đổi chiêu'}</button>` : ''}
+          ${Array.isArray(m.moves) && m.moves.length ? `<button type="button" class="btn-sm ${swapMode ? 'ghost' : 'primary btn-swap-move'}" data-toggle-movelib aria-expanded="${swapMode ? 'true' : 'false'}">${swapMode ? 'Hủy' : '⇄ Đổi chiêu'}</button>` : ''}
         </div>
         <ul class="mlist${swapMode ? ' is-swap-mode' : ''}">${moves.join('')}</ul>
         <div class="mdesc" hidden></div>
         ${Array.isArray(m.moves) && m.moves.length ? renderMoveSwapPanel(m) : ''}
       </div>` : ''}${fifth}
     </div>`;
-  showMoveDesc(openMove);
+  showMoveDesc(openMove, false);
+  if (keep) {
+    const grid = host.querySelector('.move-lib-grid');
+    if (grid && host.dataset.libFor === libFor) grid.scrollTop = keep.lib;
+    const body = host.querySelector('.d-body');
+    body.scrollTop = keep.top;
+    // Nội dung mới ngắn hơn cũ → chừa chỗ trống ở cuối để màn hình không tự trượt khỏi chỗ vừa bấm.
+    if (keep.top - body.scrollTop > 0.5) {
+      const tail = document.createElement('div');
+      tail.style.flex = `0 0 ${Math.ceil(keep.top + oldHeight)}px`;
+      body.append(tail);
+      const extra = body.scrollHeight - body.clientHeight - keep.top;
+      tail.style.flexBasis = `${Math.max(0, Math.ceil(keep.top + oldHeight - extra))}px`;
+      body.scrollTop = keep.top;
+    }
+  }
+  host.dataset.libFor = libFor;
 }
 
 function renderMoveDescHtml(info) {
@@ -1794,7 +1820,7 @@ function renderMoveDescHtml(info) {
     + (info.flavorText ? `<div class="mdesc-flavor">${esc(info.flavorText)}</div>` : '');
 }
 
-function showMoveDesc(key) {
+function showMoveDesc(key, scroll = true) {
   openMove = null;
   for (const b of $('monDetail').querySelectorAll('.mv')) {
     const on = key != null && b.dataset.mv === key;
@@ -1810,7 +1836,7 @@ function showMoveDesc(key) {
     } else {
       p.hidden = false;
       p.innerHTML = renderMoveDescHtml(detailMoveInfoMap.get(sel.dataset.mv));
-      p.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      if (scroll) p.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     }
   }
 }
@@ -1962,41 +1988,190 @@ async function useWalletItem(item, monUid = '-') {
     return { ok: null, message: `${QUEUED_MSG} Không dùng được thì tự hoàn lại vật phẩm.` };
   }
   if (row.status === 'done') {
-    if (myId) void loadProfile(myId);
+    if (myId) await loadProfile(myId);
     return { ok: true, message: row.message || 'Đã dùng vật phẩm.' };
   }
   return { ok: false, message: `${row.message || 'Không dùng được.'} Vật phẩm đã được hoàn lại.` };
 }
 
-async function useItemOnMon(item, monUid) {
+// Cấp + thanh EXP sau khi cộng exp, cùng luật với use_item_now (Lv.100 thì EXP về 0).
+const EXP_RULES = window.PKM_EXP_RULES || null;
+function expAfter(m, exp) {
+  if (!EXP_RULES || !m) return null;
+  let level = Math.max(1, n0(m.level));
+  let xp = n0(m.xp) + exp;
+  while (level < 100 && xp >= EXP_RULES.xp[level - 1]) {
+    xp -= EXP_RULES.xp[level - 1];
+    level += 1;
+  }
+  const evo = (Array.isArray(m.evoChain) ? m.evoChain : []).filter((e) => level > n0(m.level) && level >= n0(e.atLevel)).pop();
+  return { level, xp: level >= 100 ? 0 : xp, xpNeeded: EXP_RULES.xp[level - 1], evoName: evo?.name || '' };
+}
+
+// Khối "Lv.40 → Lv.43" + thanh EXP trước / sau. a, b: { level, xp, xpNeeded }
+function expChangeHtml(a, b, labels = ['Hiện tại', 'Sau khi dùng']) {
+  const bar = (label, x, cls) => {
+    const maxed = n0(x.level) >= 100;
+    const pct = maxed ? 100 : Math.max(0, Math.min(100, (n0(x.xp) / Math.max(1, n0(x.xpNeeded))) * 100));
+    return `<div class="exp-row ${cls}">
+      <div class="exp-row-top"><span>${label} · <b>Lv.${n0(x.level)}</b></span><span>${maxed ? 'Cấp tối đa' : `${fmtNum(x.xp)} / ${fmtNum(x.xpNeeded)} (${Math.round(pct)}%)`}</span></div>
+      <div class="sbar"><i style="width:${pct.toFixed(1)}%"></i></div>
+    </div>`;
+  };
+  const up = n0(b.level) - n0(a.level);
+  return `<div class="exp-change">
+    <div class="exp-lv"><span>Lv.${n0(a.level)}</span><i aria-hidden="true">→</i><b>Lv.${n0(b.level)}</b><small>${up > 0 ? `+${up} cấp` : 'chưa lên cấp'}</small></div>
+    ${bar(labels[0], a, 'is-old')}${bar(labels[1], b, 'is-new')}
+  </div>`;
+}
+const itemUseExpHtml = () => (itemUse.tone === 'ok' && itemUse.exp ? expChangeHtml(itemUse.exp.from, itemUse.exp.to, ['Trước', 'Bây giờ']) : '');
+
+async function useItemOnMon(item, monUid, ask = true) {
   if (itemUse.busy || !monUid) return;
   const info = MON_ITEMS[item];
   if (!info) return;
-  const okConfirm = await askConfirm({
+  const mon = findMon(monUid);
+  const next = info.exp ? expAfter(mon, info.exp) : null;
+  const okConfirm = !ask || await askConfirm({
     img: `src="${esc(info.img)}"`,
     title: info.ask,
+    html: next ? expChangeHtml(mon, next) : '',
+    note: next?.evoName ? `${mon.name} sẽ tiến hoá thành ${next.evoName}!` : '',
     rows: [
-      ['Pokémon', findMon(monUid)?.name || 'Pokémon này'],
+      ['Pokémon', mon?.name || 'Pokémon này'],
       ['Tác dụng', info.effect],
       ['Trong túi', `${fmtNum(walletItemCount(item))} cái`],
     ],
     ok: 'Dùng ngay',
   });
   if (!okConfirm || itemUse.busy) return;
-  Object.assign(itemUse, { uid: monUid, item, busy: true, msg: 'Đang dùng…', tone: 'wait' });
-  if (openUid === monUid) renderDetail();
+  const before = findMon(monUid);
+  const from = info.exp && before ? { level: before.level, xp: before.xp, xpNeeded: before.xpNeeded } : null;
+  Object.assign(itemUse, { uid: monUid, item, busy: true, msg: 'Đang dùng…', tone: 'wait', exp: null });
+  renderMonItem();
   refreshBag();
   try {
     const r = await useWalletItem(item, monUid);
+    const after = r.ok && from ? findMon(monUid) : null; // hồ sơ vừa tải lại = kết quả thật của máy chủ
+    if (after) itemUse.exp = { from, to: { level: after.level, xp: after.xp, xpNeeded: after.xpNeeded } };
     Object.assign(itemUse, { msg: r.message, tone: r.ok ? 'ok' : (r.ok === null ? 'wait' : 'err') });
   } catch (err) {
     Object.assign(itemUse, { msg: errText(err), tone: 'err' });
   } finally {
     itemUse.busy = false;
     if (openUid === monUid) renderDetail();
+    renderMonItem();
     refreshBag();
   }
 }
+
+// ---- Hộp "Tăng EXP" / "Đổi tính cách" mở ngay trên trang Pokémon: có sẵn thì dùng, hết thì mua tại chỗ.
+const shopCost = (id) => SHOP_ITEMS.find((x) => x.id === id)?.cost || 0;
+
+/** Mua 1 món ngay tại chỗ đang đứng (không chuyển sang Cửa hàng). */
+async function buyHere(id) {
+  if (shopBuyBusy) return { ok: false, message: 'Đang mua, đợi một chút…' };
+  shopBuyBusy = true;
+  try {
+    const { data, error } = await sb.rpc('shop_buy', { p_item: id, p_qty: 1 });
+    if (error) return { ok: false, message: errText(error) };
+    if (wallet && data) {
+      wallet.coins = n0(data.coins);
+      wallet.items = data.items || wallet.items;
+    }
+    return { ok: true, message: '' };
+  } catch (err) {
+    return { ok: false, message: errText(err) };
+  } finally {
+    shopBuyBusy = false;
+    applyWallet();
+  }
+}
+
+const monItem = { uid: null, kind: 'exp', pick: 'exp_candy_1', msg: '', tone: '' };
+
+function openMonItem(kind, uid) {
+  if (!walletReady) { closeDetail(); switchProfileTab('shop'); openShopItem(kind === 'exp' ? 'exp_candy_1' : 'nature_stone'); return; }
+  const pick = kind === 'exp' ? (EXP_CANDY_IDS.find((id) => walletItemCount(id) > 0) || 'exp_candy_1') : 'nature_stone';
+  Object.assign(monItem, { uid, kind, pick, msg: '', tone: '' });
+  if (!itemUse.busy) Object.assign(itemUse, { msg: '', tone: '', exp: null });
+  const dlg = $('monItemDialog');
+  if (!dlg.open) dlg.showModal();
+  renderMonItem();
+}
+
+function renderMonItem() {
+  const dlg = $('monItemDialog');
+  if (!dlg?.open) return;
+  const m = findMon(monItem.uid);
+  if (!m) { dlg.close(); return; }
+  const isExp = monItem.kind === 'exp';
+  const id = monItem.pick;
+  const have = walletItemCount(id);
+  const cost = shopCost(id);
+  const busy = itemUse.busy || shopBuyBusy;
+  const maxed = isExp && n0(m.level) >= 100;
+  const used = itemUse.uid === m.uid && itemUse.item && (isExp ? EXP_CANDY_IDS.includes(itemUse.item) : itemUse.item === 'nature_stone') ? itemUse : null;
+  const { msg, tone } = monItem.msg ? monItem : (used || monItem);
+  const next = isExp && !maxed ? expAfter(m, MON_ITEMS[id].exp) : null;
+  const nat = resolvePortalNature(m);
+  const body = isExp
+    ? `<div class="mi-candies" role="radiogroup" aria-label="Chọn kẹo EXP">${EXP_CANDY_IDS.map((c) => {
+        const n = walletItemCount(c);
+        return `<button type="button" class="mi-candy${c === id ? ' is-on' : ''}" role="radio" aria-checked="${c === id}" data-mi-pick="${c}"${busy ? ' disabled' : ''}>
+          <img src="${MON_ITEMS[c].img}" alt=""><b>${MON_ITEMS[c].effect}</b><small class="${n > 0 ? 'is-have' : ''}">${n > 0 ? `Có ${fmtNum(n)}` : `${fmtNum(shopCost(c))} xu`}</small></button>`;
+      }).join('')}</div>
+      ${maxed ? '<p class="cf-note">Pokémon đã đạt Lv.100.</p>' : (next ? expChangeHtml(m, next) : '')}
+      ${next?.evoName ? `<p class="cf-note mi-evo">${esc(m.name)} sẽ tiến hoá thành ${esc(next.evoName)}!</p>` : ''}`
+    : `<div class="mi-nature"><img src="${MON_ITEMS.nature_stone.img}" alt="">
+        <div><small>Tính cách hiện tại</small><b>${esc(nat.nameVi)}</b>
+        <span>${nat.up && nat.down ? `<i class="is-up">▲${STAT_SHORT[nat.up]} +10%</i> <i class="is-dn">▼${STAT_SHORT[nat.down]} -10%</i>` : 'Cân bằng'}</span></div></div>
+      <p class="cf-note">Đổi ngẫu nhiên sang 1 tính cách khác. ${have > 0 ? `Bạn có ${fmtNum(have)} đá.` : 'Bạn chưa có đá.'}</p>`;
+  const lacking = have <= 0 && currentCoins < cost;
+  const label = busy ? 'Đang xử lý…'
+    : have > 0 ? (isExp ? 'Dùng ngay' : 'Đổi ngay · 1 đá')
+      : lacking ? `Thiếu xu (cần ${fmtNum(cost)}) · Quyên góp` : `Mua · ${fmtNum(cost)} xu`;
+  dlg.innerHTML = `
+    <h3>${isExp ? 'Tăng EXP' : 'Đổi tính cách'}</h3>
+    <div class="mi-sub"><span>${esc(m.name)} · Lv.${n0(m.level)}</span><span>${SHOP_COIN_SVG}${fmtNum(currentCoins)} xu</span></div>
+    ${body}
+    ${msg ? `<p class="d-item-msg is-${esc(tone || 'wait')}" role="status">${esc(msg)}</p>` : ''}
+    <div class="cf-btns">
+      <button type="button" class="ghost" data-mi-close>Đóng</button>
+      <button type="button" class="primary" data-mi-go${busy || maxed ? ' disabled' : ''}>${label}</button>
+    </div>`;
+}
+
+async function monItemGo() {
+  const { pick: id, uid } = monItem;
+  if (itemUse.busy || shopBuyBusy) return;
+  monItem.msg = '';
+  if (walletItemCount(id) > 0) { await useItemOnMon(id, uid, false); return; }
+  if (currentCoins < shopCost(id)) {
+    $('monItemDialog').close();
+    closeDetail();
+    switchProfileTab('topup');
+    return;
+  }
+  const buying = buyHere(id);
+  renderMonItem();
+  const r = await buying;
+  const name = SHOP_ITEMS.find((x) => x.id === id)?.name.replace(/ \(.*/, '') || 'vật phẩm';
+  if (monItem.uid === uid) Object.assign(monItem, { msg: r.ok ? `Đã mua 1 ${name}. Bấm nút bên dưới để dùng.` : r.message, tone: r.ok ? 'ok' : 'err' });
+  renderMonItem();
+}
+
+$('monItemDialog')?.addEventListener('click', (e) => {
+  if (e.target === $('monItemDialog') || e.target.closest('[data-mi-close]')) { $('monItemDialog').close(); return; }
+  const pick = e.target.closest('[data-mi-pick]')?.dataset.miPick;
+  if (pick) {
+    Object.assign(monItem, { pick, msg: '', tone: '' });
+    if (!itemUse.busy) Object.assign(itemUse, { msg: '', tone: '', exp: null });
+    renderMonItem();
+    return;
+  }
+  if (e.target.closest('[data-mi-go]')) void monItemGo();
+});
 
 // "Mở rương: move=Tên 3/5 | …" (tin nhắn máy live) → thẻ mảnh bí kíp cho hiệu ứng mở rương
 function parseChestDrops(message) {
@@ -2046,6 +2221,14 @@ function useMoveCard() {
 
 const moveSwapKeyPart = (id) => String(id || '').trim().toLowerCase().replace(/-/g, '_');
 
+// Ghi chú chiêu ngay trong khung đổi chiêu: chiêu mới đang chọn, chưa chọn thì là chiêu đang dùng (để so sánh).
+function moveSwapDescHtml(info, isNew) {
+  return `<div class="move-swap-desc${isNew ? ' is-new' : ''}" aria-live="polite">
+    <div class="move-swap-desc-head">${info.type ? typeIcon(info.type) : ''}<b>${esc(info.name)}</b><small>${isNew ? 'Chiêu mới' : 'Đang dùng'}</small></div>
+    ${renderMoveDescHtml(info)}
+  </div>`;
+}
+
 function renderMoveSwapPanel(m) {
   if (!moveSwap.open) return '';
   const cards = getMoveCardCount();
@@ -2062,17 +2245,12 @@ function renderMoveSwapPanel(m) {
   const to = fromInfo && lib.some((x) => x.id === moveSwap.to) ? moveSwap.to : null;
   const toInfo = to ? lib.find((x) => x.id === to) : null;
   const busy = moveSwap.busy;
-  const hasOverrides = m.moveOverrides && Object.keys(m.moveOverrides).length > 0;
   const toneCls = moveSwap.tone === 'ok' ? ' ok' : (moveSwap.tone === 'wait' ? ' is-wait' : '');
   const msgHtml = `<p id="moveLibMsg" class="msg${toneCls}" role="status">${esc(moveSwap.msg)}</p>`;
-  const resetHtml = hasOverrides
-    ? `<button type="button" class="move-swap-reset" data-move-swap-reset${busy ? ' disabled' : ''}>Khôi phục chiêu gốc</button>`
-    : '';
   const cardsHtml = `<span class="move-card-count">${fmtNum(cards)} thẻ</span>`;
   if (!fromInfo) {
     return `<div id="moveLibPanel" class="move-swap-box">
       <div class="move-swap-hint">Chạm 1 chiêu ở trên để thay ${cardsHtml}</div>
-      ${resetHtml ? `<div class="move-swap-foot">${resetHtml}</div>` : ''}
       ${msgHtml}
     </div>`;
   }
@@ -2084,7 +2262,8 @@ function renderMoveSwapPanel(m) {
   let actionBtn = '';
   if (lib.length) {
     if (to && cards <= 0) {
-      actionBtn = '<button type="button" class="primary btn-sm move-swap-go" data-move-swap-buy>Mua Thẻ Đổi Chiêu · 10 xu</button>';
+      const cost = shopCost('move_relearn');
+      actionBtn = `<button type="button" class="primary btn-sm move-swap-go" data-move-swap-buy${busy || shopBuyBusy ? ' disabled' : ''}>${shopBuyBusy ? 'Đang mua…' : (currentCoins < cost ? `Thiếu xu (cần ${cost}) · Quyên góp` : `Mua 1 Thẻ Đổi Chiêu · ${cost} xu`)}</button>`;
     } else {
       const label = busy ? 'Đang đổi…' : (toInfo ? `Đổi sang ${toInfo.name} · 1 thẻ` : 'Chọn chiêu mới');
       actionBtn = `<button type="button" class="primary btn-sm move-swap-go" data-move-swap-go${!to || busy ? ' disabled' : ''}>${esc(label)}</button>`;
@@ -2095,8 +2274,8 @@ function renderMoveSwapPanel(m) {
     ${lib.length
       ? `<div class="move-lib-grid${fromTac ? ' is-tac' : ''}">${lib.map(chip).join('')}</div>`
       : `<p class="move-swap-empty">${fromTac ? 'Loài này không có chiêu hỗ trợ nào khác trong bộ skill.' : 'Loài này không còn chiêu tấn công nào khác để đổi.'}</p>`}
+    ${moveSwapDescHtml(toInfo || fromInfo, Boolean(toInfo))}
     ${actionBtn}
-    ${resetHtml ? `<div class="move-swap-foot">${resetHtml}</div>` : ''}
     ${msgHtml}
   </div>`;
 }
@@ -2330,17 +2509,8 @@ $('monDialog').addEventListener('click', (e) => {
   }
   const bkPickBtn = e.target.closest('[data-bikip-pick]');
   if (bkPickBtn && openUid) return submitBikipPref(openUid, bkPickBtn.dataset.bikipPick);
-  const useItemBtn = e.target.closest('[data-use-item]');
-  if (useItemBtn && openUid) return useItemOnMon(useItemBtn.dataset.useItem, openUid);
-  if (e.target.closest('[data-nat-reroll]') && walletReady && openUid && walletItemCount('nature_stone') > 0) {
-    return useItemOnMon('nature_stone', openUid);
-  }
-  if (e.target.closest('[data-nat-reroll]')) {
-    closeDetail();
-    switchProfileTab('shop');
-    openShopItem('nature_stone');
-    return;
-  }
+  const monItemBtn = e.target.closest('[data-mon-item]');
+  if (monItemBtn && openUid) return openMonItem(monItemBtn.dataset.monItem, openUid);
   if (e.target.closest('[data-toggle-movelib]')) {
     moveSwap.uid = openUid;
     moveSwap.open = !moveSwap.open;
@@ -2368,9 +2538,15 @@ $('monDialog').addEventListener('click', (e) => {
     return;
   }
   if (e.target.closest('[data-move-swap-buy]')) {
-    closeDetail();
-    switchProfileTab('shop');
-    openShopItem('move_relearn');
+    if (!walletReady) { closeDetail(); switchProfileTab('shop'); openShopItem('move_relearn'); return; }
+    if (currentCoins < shopCost('move_relearn')) { closeDetail(); switchProfileTab('topup'); return; }
+    void (async () => {
+      const buying = buyHere('move_relearn');
+      renderDetail();
+      const r = await buying;
+      Object.assign(moveSwap, { msg: r.ok ? 'Đã mua 1 thẻ — bấm nút trên để đổi chiêu.' : r.message, tone: r.ok ? 'ok' : 'err' });
+      if (openUid) renderDetail();
+    })();
     return;
   }
   if (e.target.closest('[data-move-swap-go]') && openUid && moveSwap.from && moveSwap.to) {
@@ -2381,10 +2557,6 @@ $('monDialog').addEventListener('click', (e) => {
       return;
     }
     void submitMoveSwap(openUid, `0:mvswap_${moveSwapKeyPart(moveSwap.from)}__to__${moveSwapKeyPart(moveSwap.to)}`, { consumeCard: true, from: moveSwap.from, to: moveSwap.to });
-    return;
-  }
-  if (e.target.closest('[data-move-swap-reset]') && openUid) {
-    void submitMoveSwap(openUid, '0:mvswap_reset');
     return;
   }
   const mv = e.target.closest('.mv[data-mv]');
@@ -2491,10 +2663,49 @@ function boardRow(r, me) {
   </div>`;
 }
 
+const lastWinnersOf = (b) => (b?.last?.winners || []).filter((w) => w.status !== 'no_profile');
+
+// Banner trang chủ: vinh danh 3 người đứng đầu tuần trước (cùng dữ liệu với mục Vinh danh ở Bảng xếp hạng).
+function renderHubHonor(b) {
+  const host = $('hubHonorBody');
+  if (!host) return;
+  const winners = lastWinnersOf(b);
+  const at = (place) => winners.find((w) => Number(w.place) === place) || null;
+  const prize = (w) => (w?.move
+    ? `<span class="hn-prize"><img src="${bikipIcon(w.move)}" alt=""><span>${esc(w.moveName || BIKIP[w.move]?.n || w.move)}</span></span>` : '');
+  const points = (w) => `<small class="tnum">${fmtNum(w.points)} điểm</small>`;
+  const start = Date.parse(`${b?.last?.week || ''}T00:00:00Z`);
+  const dm = (t) => new Date(t).toISOString().slice(5, 10).split('-').reverse().join('/');
+  $('hubHonorWeek').textContent = Number.isFinite(start) ? `${dm(start)} – ${dm(start + 6 * 86400000)}` : '';
+  const top = at(1);
+  const html = `
+    <span class="hn-champ">
+      ${top ? avatarHtml(top.name, top.avatar) : ''}
+      <span class="hn-plate">${top ? `<b>${esc(top.name)}</b>${points(top)}` : '<small>Chưa có người nhận</small>'}</span>
+      ${prize(top)}
+    </span>
+    <span class="hn-panel">${[2, 3].map((place) => {
+      const w = at(place);
+      return `<span class="hn-row">
+        <img class="hn-medal" src="assets/event/honor-medal-${place}.webp" alt="Top ${place}">
+        ${avatarHtml(w?.name || '–', w?.avatar)}
+        <span class="hn-text">${w ? `<b>${esc(w.name)}</b><span class="hn-sub">${points(w)}${prize(w)}</span>` : '<small>Chưa có người nhận</small>'}</span>
+      </span>`;
+    }).join('')}</span>`;
+  if (host.dataset.html === html) return; // bảng tải lại mỗi phút: không đổi thì không vẽ lại ảnh
+  host.dataset.html = html;
+  host.innerHTML = html;
+}
+$('hubHonor')?.addEventListener('click', () => {
+  switchProfileTab('board');
+  $('bLast').scrollIntoView({ block: 'center' });
+});
+
 function renderBoard(b) {
   b = applyWeeklyRewardOverrides(b, BIKIP);
   lastBoard = b;
   renderHubTopMini(b);
+  renderHubHonor(b);
   if ($('tabBoard').hidden && b) return;
   const stale = b && b.resetAt && Date.now() >= b.resetAt;
   if (!b) {
@@ -2540,7 +2751,7 @@ function renderBoard(b) {
     : '<p class="board-empty">Tuần này chưa ai có điểm rank — đấu PvP trong live để lên bảng!</p>';
 
   const last = b.last;
-  const winners = (last?.winners || []).filter((w) => w.status !== 'no_profile');
+  const winners = lastWinnersOf(b);
   $('bLast').innerHTML = winners.length ? `
     <section class="panel-sec">
       <div class="sec-bar"><div class="sec-title-wrap"><h2 class="sec">Vinh danh tuần trước <span class="muted">· ${esc(fmtWeek(last.week))}</span></h2></div></div>
@@ -2811,7 +3022,6 @@ function loadPokedex() {
         if (cxSpeciesNames && !cxSpeciesNames.has(entry.id)) cxSpeciesNames.set(entry.id, entry.name);
         return entry;
       });
-      if ($('cxCntDex')) $('cxCntDex').textContent = `(${cxDexEntries.length})`;
       if (cxTab === 'pokedex') renderCodex();
       if (openCxAbilityId && $('codexDialog')?.open) openCodexAbility(openCxAbilityId);
     })
@@ -2896,24 +3106,24 @@ function initCodexData() {
     return { ...ab, dexList, formList, dexCount: dexList.length, formCount: formList.length, knownNames, searchBlob };
   }).sort((a, b) => a.nameVi.localeCompare(b.nameVi, 'vi'));
 
-  cxMvEntries = Object.entries(MOVE_FX).map(([id, fx]) => {
-    const isBk = Boolean(BIKIP[id] || fx.bk);
-    const bodyText = [fx.e, fx.te, fx.be].filter(Boolean).join(' ');
+  cxMvEntries = Object.entries(MOVE_FX).map(([id, raw]) => {
+    const isBk = Boolean(BIKIP[id] || raw.bk);
+    // Chiêu bí kíp chỉ dùng được ở dạng bí kíp → chỉ giữ ghi chú và sức mạnh của bản bí kíp.
+    const fx = isBk ? { ...raw, e: raw.be || raw.e, p: BIKIP[id]?.p || raw.p } : raw;
+    const bodyText = [fx.e, fx.te].filter(Boolean).join(' ');
     const searchBlob = normSearch([id, fx.n, TYPE_VI[fx.t], bodyText, ...(fx.tags || [])].join(' '));
     return { id, ...fx, isBk, searchBlob };
   }).sort((a, b) => (b.isBk - a.isBk) || (b.p - a.p) || a.n.localeCompare(b.n, 'vi'));
 
-  if ($('cxCntAb')) $('cxCntAb').textContent = `(${cxAbEntries.length})`;
-  if ($('cxCntMv')) $('cxCntMv').textContent = `(${cxMvEntries.length})`;
 
   if ($('cxAbCat')) {
     const cats = [...new Set(cxAbEntries.map((x) => x.cat))].sort((a, b) => (ABILITY_CAT_VI[a] || a).localeCompare(ABILITY_CAT_VI[b] || b, 'vi'));
-    $('cxAbCat').innerHTML = '<option value="all">Tất cả nhóm đặc tính</option>'
+    $('cxAbCat').innerHTML = '<option value="all">Mọi nhóm</option>'
       + cats.map((c) => `<option value="${esc(c)}">${esc(ABILITY_CAT_VI[c] || c)}</option>`).join('');
   }
   if ($('cxMvType')) {
     const types = Object.keys(TYPE_VI).sort((a, b) => TYPE_VI[a].localeCompare(TYPE_VI[b], 'vi'));
-    $('cxMvType').innerHTML = '<option value="all">Tất cả hệ</option>'
+    $('cxMvType').innerHTML = '<option value="all">Mọi hệ</option>'
       + types.map((t) => `<option value="${esc(t)}">${esc(TYPE_VI[t])}</option>`).join('');
   }
   const typeOptions = Object.entries(TYPE_VI).map(([id, name]) => `<option value="${id}">${esc(name)}</option>`).join('');
@@ -2990,9 +3200,9 @@ function renderCodex() {
   const shown = items.slice(0, cxLimit);
   if (sumEl) {
     const guestHint = cxTab === 'pokedex' && !hasProfile ? ' Đăng nhập để theo dõi tiến độ đã bắt.' : '';
-    sumEl.textContent = items.length
-      ? `Đang hiển thị ${shown.length} / ${items.length} kết quả${q ? ` cho “${$('cxSearch').value.trim()}”` : ''}.${guestHint}`
-      : 'Không tìm thấy kết quả phù hợp.';
+    // Không lọc thì khỏi ghi số lượng: nhãn cạnh tiêu đề và nút "Xem thêm" đã có.
+    const total = { abilities: cxAbEntries, moves: cxMvEntries, pokedex: cxDexEntries }[cxTab].length;
+    sumEl.textContent = (items.length && items.length < total ? `${items.length} kết quả.` : '') + guestHint;
   }
   if (moreWrap) {
     moreWrap.hidden = shown.length >= items.length;
@@ -3010,7 +3220,7 @@ function renderCodex() {
 
   if (cxTab === 'abilities') {
     listEl.innerHTML = shown.map((ab) => {
-      return `<button type="button" class="codex-tile" data-cx-ability="${esc(ab.id)}" aria-label="Xem đặc tính ${esc(ab.nameVi)}">
+      return `<button type="button" class="codex-tile is-ab" data-cx-ability="${esc(ab.id)}" aria-label="Xem đặc tính ${esc(ab.nameVi)}">
         <span class="tile-icon" aria-hidden="true">${esc(ab.icon)}</span>
         <b>${esc(ab.nameVi)}</b>
         <small>${esc(ABILITY_CAT_VI[ab.cat] || ab.cat)}</small>
@@ -3102,9 +3312,8 @@ function openCodexMove(moveId) {
     const cls = tg.includes('Bí kíp') ? 'mtag is-bk' : (tg.startsWith('Hồi') ? 'mtag is-cd' : 'mtag');
     return `<span class="${cls}">${esc(tg)}</span>`;
   }).join('');
-  const mainBody = mv.e || mv.te || mv.be || 'Chưa có mô tả chi tiết cho chiêu này.';
+  const mainBody = mv.e || mv.te || 'Chưa có mô tả chi tiết cho chiêu này.';
   const altBody = (mv.e && mv.te && mv.te !== mv.e) ? `<div class="mdesc-alt"><b>Khi dùng ở ô Hỗ trợ:</b> ${esc(mv.te)}</div>` : '';
-  const bkBody = (mv.isBk && mv.be && mv.be !== mainBody) ? `<div class="mdesc-alt"><b>Bản Bí kíp:</b> ${esc(mv.be)}</div>` : '';
   const flavorBody = mv.d ? `<div class="mdesc-flavor">${esc(mv.d)}</div>` : '';
   const hasBikip = Boolean(BIKIP[mv.id]);
 
@@ -3128,7 +3337,7 @@ function openCodexMove(moveId) {
         <div class="bk-effect-title">Hiệu ứng chiêu thức</div>
         ${tagsHtml ? `<div class="mtags">${tagsHtml}</div>` : ''}
         <div class="mdesc-main">${esc(mainBody)}</div>
-        ${altBody}${bkBody}${flavorBody}
+        ${altBody}${flavorBody}
       </div>
       ${hasBikip ? `<button type="button" class="ghost btn-sm" data-cx-open-bk="${esc(mv.id)}">Xem Bí kíp &amp; Pokémon học được ›</button>` : ''}
     </div>`;
@@ -3323,19 +3532,26 @@ const MARKET_FEE_COINS = 20;
 const MARKET_MIN_PRICE = 21;
 // Vật phẩm dùng cho 1 Pokémon.
 const MON_ITEMS = {
-  exp_candy_5: { ask: 'Dùng 1 Kẹo EXP Lớn?', effect: '+5.000 EXP', img: 'assets/shop/exp-candy.webp', exp: true },
-  exp_candy_1: { ask: 'Dùng 1 Kẹo EXP Nhỏ?', effect: '+1.000 EXP', img: 'assets/shop/exp-candy.webp', exp: true },
+  exp_candy_1: { ask: 'Dùng 1 Kẹo EXP Nhỏ?', effect: '+1.000 EXP', img: 'assets/shop/exp-candy-s.webp', exp: 1000 },
+  exp_candy_5: { ask: 'Dùng 1 Kẹo EXP Vừa?', effect: '+5.000 EXP', img: 'assets/shop/exp-candy.webp', exp: 5000 },
+  exp_candy_10: { ask: 'Dùng 1 Kẹo EXP Lớn?', effect: '+10.000 EXP', img: 'assets/shop/exp-candy-l.webp', exp: 10000 },
   nature_stone: { ask: 'Dùng 1 Đá Đổi Tính Cách?', effect: 'Đổi tính cách ngẫu nhiên', img: 'assets/shop/nature-stone.webp' },
 };
+const EXP_CANDY_IDS = ['exp_candy_1', 'exp_candy_5', 'exp_candy_10'];
 const SHOP_ITEMS = [
-  { id: 'exp_candy_5', img: 'assets/shop/exp-candy.webp', tone: 'cyan', name: 'Kẹo EXP Lớn (+5.000 EXP)', cost: 45, tag: 'Nâng cấp', desc: 'Cộng ngay +5.000 EXP cho 1 Pokémon trong đội hình.' },
+  { id: 'exp_candy_1', img: 'assets/shop/exp-candy-s.webp', tone: 'cyan', name: 'Kẹo EXP Nhỏ (+1.000 EXP)', cost: 10, tag: 'Nâng cấp', desc: 'Cộng ngay +1.000 EXP cho 1 Pokémon trong Đội hình hoặc Box.' },
+  { id: 'exp_candy_5', img: 'assets/shop/exp-candy.webp', tone: 'cyan', name: 'Kẹo EXP Vừa (+5.000 EXP)', cost: 30, tag: 'Nâng cấp', desc: 'Cộng ngay +5.000 EXP cho 1 Pokémon trong Đội hình hoặc Box.' },
+  { id: 'exp_candy_10', img: 'assets/shop/exp-candy-l.webp', tone: 'cyan', name: 'Kẹo EXP Lớn (+10.000 EXP)', cost: 50, tag: 'Nâng cấp', desc: 'Cộng ngay +10.000 EXP cho 1 Pokémon trong Đội hình hoặc Box.' },
   { id: 'mega_stone_3h', img: 'assets/shop/mega-stone.webp', tone: 'violet', name: 'Đá Mega (Thuê 3h onl live)', cost: 50, tag: 'Mega', locked: true, desc: 'Tính theo giờ online live TikTok thực tế (3h/gói). Không thể mua thêm khi chưa hết thời gian.' },
   { id: 'nature_stone', img: 'assets/shop/nature-stone.webp', tone: 'emerald', name: 'Đá Đổi Tính Cách Ngẫu Nhiên', cost: 10, tag: 'Tính cách', desc: 'Đổi ngẫu nhiên 1 trong 25 tính cách chuẩn Pokémon (+10% / -10% chỉ số).' },
-  { id: 'bikip_chest', img: 'assets/shop/bikip-chest.webp', tone: 'gold', name: 'Rương Mảnh Bí Kíp Ngẫu Nhiên', cost: 30, tag: 'Bí kíp', actionLabel: 'Mở rương', chestModal: true, desc: 'Mở ra ngẫu nhiên 3 mảnh bí kíp bất kỳ với hiệu ứng mở hòm.' },
+  { id: 'bikip_chest', img: 'assets/shop/bikip-chest.webp', tone: 'gold', name: 'Rương Mảnh Bí Kíp Ngẫu Nhiên', cost: 30, tag: 'Bí kíp', chestModal: true, desc: 'Mở ra ngẫu nhiên 3 mảnh bí kíp bất kỳ với hiệu ứng mở hòm.' },
   { id: 'move_relearn', img: 'assets/shop/move-card.webp', tone: 'blue', name: 'Thẻ Đổi Chiêu Thức', cost: 10, tag: 'Chiến thuật', desc: 'Mỗi thẻ thay 1 trong 4 chiêu của Pokémon: chiêu tấn công đổi sang chiêu tấn công khác, chiêu hỗ trợ đổi sang chiêu hỗ trợ khác — miễn là nằm trong bộ skill của loài (không gồm Bí kíp). Dùng thẻ trong chi tiết Pokémon → Đổi chiêu. Đổi lỗi thì không mất thẻ.' },
   { id: 'expand_box', art: 'box', tone: 'indigo', name: 'Mở rộng +1 Box (Vĩnh viễn)', cost: 150, tag: 'Tiện ích', desc: 'Mở khóa thêm 1 Box (16 ô) vĩnh viễn trên web & live. Mặc định mở sẵn Box 1–2, tối đa 6 Box — mỗi lần mua mở thêm 1 Box. Nếu game không mở được thì tự hoàn xu.' },
-  { id: 'pkm_trade_market', art: 'trade', tone: 'emerald', name: 'Sàn trao đổi Pokémon', cost: MARKET_FEE_COINS, priceLabel: 'Phí đăng 20 xu', tag: 'Trao đổi', actionLabel: 'Vào sàn', marketType: 'pokemon', desc: 'Đăng bán Pokémon từ Box lên sàn và tự đặt giá (giá bán > 20 xu). Mỗi lần đăng trả 20 xu phí sàn (không hoàn); gian hàng tồn tại 7 ngày, chưa bán được thì Pokémon trở về Box. Bán được nhận đủ giá.' },
-  { id: 'bikip_trade_market', img: 'assets/shop/bikip-shard.webp', tone: 'gold', name: 'Sàn trao đổi Mảnh Bí Kíp', cost: MARKET_FEE_COINS, priceLabel: 'Phí đăng 20 xu', tag: 'Trao đổi', actionLabel: 'Vào sàn', marketType: 'bikip', desc: 'Đăng bán mảnh bí kíp đang có lên sàn và tự đặt giá (giá bán > 20 xu). Mỗi lần đăng trả 20 xu phí sàn (không hoàn); gian hàng tồn tại 7 ngày. Bán được nhận đủ giá.' },
+];
+// Sàn trao đổi: không phải hàng bán — vào xem miễn phí, chỉ tính phí khi đăng bán.
+const SHOP_MARKETS = [
+  { type: 'pokemon', art: 'trade', tone: 'emerald', name: 'Pokémon' },
+  { type: 'bikip', img: 'assets/shop/bikip-shard.webp', tone: 'gold', name: 'Mảnh Bí Kíp' },
 ];
 
 let currentCoins = 0;
@@ -3408,9 +3624,6 @@ function syncCoinDisplay(d) {
   // Đã dùng ưu đãi ủng hộ đầu → trang chủ hiển thị mức thường
   const firstUsed = hasUsedFirstTopup(d);
   if ($('hubTopupBadge')) $('hubTopupBadge').textContent = firstUsed ? '50 xu · 50k' : 'Ủng hộ đầu 50 xu · 20k';
-  if ($('hubTopupEvTag')) $('hubTopupEvTag').textContent = firstUsed ? 'QUYÊN GÓP' : 'ƯU ĐÃI ỦNG HỘ ĐẦU';
-  if ($('hubTopupEvTitle')) $('hubTopupEvTitle').textContent = firstUsed ? 'Mức 50 xu · 50.000đ' : '50 xu chỉ 20.000đ';
-  if ($('hubTopupEv')) $('hubTopupEv').dataset.quickTopup = firstUsed ? 'pack_50' : 'pack_first';
   checkActiveInvoicePaid(d);
 }
 
@@ -3499,7 +3712,7 @@ function shopArtHtml(it) {
 
 // Số lượng mua tối đa mỗi lần. 0 = không mua theo số lượng (sàn: chỉ vào sàn; phí tính khi đăng bán).
 const SHOP_MAX_QTY = { mega_stone_3h: 1, bikip_chest: 5, expand_box: 1 };
-const shopMaxQty = (it) => (it.marketType ? 0 : (SHOP_MAX_QTY[it.id] ?? 99));
+const shopMaxQty = (it) => SHOP_MAX_QTY[it.id] ?? 99;
 const shopSel = { id: null, qty: 1, msg: '', ok: false };
 
 function renderShop() {
@@ -3517,12 +3730,17 @@ function renderShop() {
         ${shopArtHtml(it)}
       </span>
       <span class="shop-name">${esc(it.name)}</span>
-      <span class="shop-price tnum">${SHOP_COIN_SVG}<span>${fmtNum(it.cost)} xu</span>${it.marketType ? '<small>/ lần đăng</small>' : ''}</span>
+      <span class="shop-price tnum">${SHOP_COIN_SVG}<span>${fmtNum(it.cost)} xu</span></span>
       ${it.locked ? '<span class="shop-state is-locked">🔒 Tạm khóa</span>' : ''}
       ${!it.locked && isMegaLocked ? `<span class="shop-state">Đang thuê · ${esc(fmtHoursLeft(megaRemSec))}</span>` : ''}
       ${it.id === 'expand_box' && lastProfile ? `<span class="shop-state">${boxUnlockedNow >= BOX_COUNT ? 'Đã mở đủ 6/6 Box' : `Đang mở ${boxUnlockedNow}/${BOX_COUNT} Box`}</span>` : ''}
     </button>`;
   }).join('');
+  $('shopMarkets').innerHTML = SHOP_MARKETS.map((x) => `
+    <button type="button" class="mk-door tone-${x.tone}" data-open-market="${x.type}" aria-haspopup="dialog" aria-label="Vào sàn ${x.name}">
+      <span class="mk-door-art" aria-hidden="true">${shopArtHtml(x)}</span>
+      <span class="mk-door-text"><b>${x.name}</b><span>Vào sàn ›</span></span>
+    </button>`).join('');
 }
 
 function openShopItem(id) {
@@ -3550,9 +3768,7 @@ function renderShopItemDialog() {
         </div>
       </div>
       <div class="sid-chips">${[1, 5, 10, max].filter((n, i, a) => n <= max && a.indexOf(n) === i).map((n) => `<button type="button" class="sid-chip" data-sid-set="${n}">${n === max && n > 10 ? 'Tối đa' : `×${n}`}</button>`).join('')}</div>` : '';
-  const noteHtml = it.marketType
-    ? '<p class="sid-note">Vào sàn miễn phí. Phí 20 xu chỉ tính mỗi lần bạn đăng bán; giá bán phải lớn hơn 20 xu.</p>'
-    : (max === 1 ? `<p class="sid-note">${megaRem > 0 ? `Gói hiện tại còn ${esc(fmtHoursLeft(megaRem))} — chỉ mua được gói mới khi hết giờ.` : 'Mỗi lần mua 1 gói (3 giờ online live).'}</p>` : '');
+  const noteHtml = max === 1 ? `<p class="sid-note">${megaRem > 0 ? `Gói hiện tại còn ${esc(fmtHoursLeft(megaRem))} — chỉ mua được gói mới khi hết giờ.` : 'Mỗi lần mua 1 gói (3 giờ online live).'}</p>` : '';
   host.innerHTML = `
     <div class="sid tone-${esc(it.tone || 'cyan')}">
       <button type="button" class="sid-close" data-sid-close aria-label="Đóng">
@@ -3567,8 +3783,8 @@ function renderShopItemDialog() {
         <div class="sid-hero-text">
           <span class="shop-tag">${esc(it.tag)}</span>
           <h2 class="sid-name">${esc(it.name)}</h2>
-          <span class="shop-price tnum">${SHOP_COIN_SVG}<span>${fmtNum(it.cost)} xu</span><small>${it.marketType ? '/ lần đăng bán' : '/ 1 vật phẩm'}</small></span>
-          ${walletReady && !it.marketType ? `<span class="sid-owned">Trong túi: <b id="sidOwned" class="tnum">${fmtNum(walletItemCount(it.id))}</b></span>` : ''}
+          <span class="shop-price tnum">${SHOP_COIN_SVG}<span>${fmtNum(it.cost)} xu</span><small>/ 1 vật phẩm</small></span>
+          ${walletReady ? `<span class="sid-owned">Trong túi: <b id="sidOwned" class="tnum">${fmtNum(walletItemCount(it.id))}</b></span>` : ''}
         </div>
       </div>
       <p class="sid-desc">${esc(it.desc)}</p>
@@ -3579,7 +3795,7 @@ function renderShopItemDialog() {
         <button type="button" class="sid-buy" id="sidBuy" data-sid-buy></button>
         ${walletReady && it.id === 'bikip_chest' && walletItemCount('bikip_chest') > 0 ? `<button type="button" class="sid-use" data-sid-open-chest>Mở rương (còn ${fmtNum(walletItemCount('bikip_chest'))})</button>` : ''}
       </div>
-      ${walletReady && (it.id === 'exp_candy_5' || it.id === 'nature_stone') ? '<p class="sid-note">Cách dùng: mở chi tiết 1 Pokémon (Đội hình / Box) → bấm nút vật phẩm dưới thanh EXP.</p>' : ''}
+      ${walletReady && (EXP_CANDY_IDS.includes(it.id) || it.id === 'nature_stone') ? '<p class="sid-note">Cách dùng: mở chi tiết 1 Pokémon (Đội hình / Box) → bấm Tăng EXP hoặc Đổi tính cách.</p>' : ''}
       <p class="msg sid-msg" id="sidMsg" role="status"></p>
     </div>`;
   updateShopItemTotals();
@@ -3599,12 +3815,10 @@ function updateShopItemTotals() {
   });
   document.querySelectorAll('[data-sid-set]').forEach((b) => b.classList.toggle('is-on', Number(b.dataset.sidSet) === qty));
   const megaLocked = it.id === 'mega_stone_3h' && getMegaRentalRemainingSec(lastProfile) > 0;
-  const lacking = !it.marketType && currentCoins < total;
+  const lacking = currentCoins < total;
   const sum = $('sidSum');
   if (sum) {
-    sum.innerHTML = it.marketType
-      ? `<span>Số dư</span><b class="tnum">${fmtNum(currentCoins)} xu</b>`
-      : `<span>Tổng cộng</span><b class="tnum">${SHOP_COIN_SVG}${fmtNum(total)} xu</b>
+    sum.innerHTML = `<span>Tổng cộng</span><b class="tnum">${SHOP_COIN_SVG}${fmtNum(total)} xu</b>
          <span class="sid-bal${lacking ? ' is-low' : ''}">Số dư ${fmtNum(currentCoins)} xu${lacking ? ` · thiếu ${fmtNum(total - currentCoins)} xu` : ''}</span>`;
   }
   if ($('sidOwned')) $('sidOwned').textContent = fmtNum(walletItemCount(it.id));
@@ -3614,9 +3828,7 @@ function updateShopItemTotals() {
     buy.classList.toggle('is-topup', lacking && !megaLocked && !it.locked);
     buy.textContent = it.locked
       ? '🔒 Tạm khóa'
-      : it.marketType
-        ? (it.actionLabel || 'Vào sàn')
-        : (megaLocked ? 'Đang thuê' : (lacking ? 'Ủng hộ thêm' : `Mua${qty > 1 ? ` ×${qty}` : ''} · ${fmtNum(total)} xu`));
+      : (megaLocked ? 'Đang thuê' : (lacking ? 'Ủng hộ thêm' : `Mua${qty > 1 ? ` ×${qty}` : ''} · ${fmtNum(total)} xu`));
   }
   const msg = $('sidMsg');
   if (msg) setMsg(msg, shopSel.msg, shopSel.ok);
@@ -3666,11 +3878,6 @@ function buyShopItem() {
   const qty = shopSel.qty;
   const total = it.cost * qty;
   const say = (text, ok = false) => { shopSel.msg = text; shopSel.ok = ok; updateShopItemTotals(); };
-  if (it.marketType) {
-    dlg?.close();
-    openMarketDialog(it.marketType);
-    return;
-  }
   if (it.locked) {
     say('Vật phẩm này đang tạm khóa — sẽ mở lại trong bản cập nhật tới.');
     return;
@@ -4087,7 +4294,9 @@ document.addEventListener('click', (e) => {
     return;
   }
   const shopCard = e.target.closest('[data-shop-item]');
-  if (shopCard) openShopItem(shopCard.dataset.shopItem);
+  if (shopCard) { openShopItem(shopCard.dataset.shopItem); return; }
+  const marketDoor = e.target.closest('[data-open-market]');
+  if (marketDoor) openMarketDialog(marketDoor.dataset.openMarket);
 });
 
 // ---- Sàn trao đổi Pokémon & Sàn trao đổi Mảnh Bí Kíp (Chợ dạng lưới gian hàng · Phí sàn 20 xu, giá > 20 xu)
@@ -4791,8 +5000,9 @@ const BALLS = [
   { id: 'poke', img: 'assets/shop/poke-ball.svg', name: 'Bóng thường' },
 ];
 const BAG_ITEMS = [
-  { id: 'exp_candy_5', img: 'assets/shop/exp-candy.webp', tone: 'cyan', tag: 'Nâng cấp', name: 'Kẹo EXP Lớn', desc: 'Cộng 5.000 EXP cho 1 Pokémon.' },
-  { id: 'exp_candy_1', img: 'assets/shop/exp-candy.webp', tone: 'cyan', tag: 'Nâng cấp', name: 'Kẹo EXP Nhỏ', desc: 'Cộng 1.000 EXP cho 1 Pokémon.' },
+  { id: 'exp_candy_10', img: 'assets/shop/exp-candy-l.webp', tone: 'cyan', tag: 'Nâng cấp', name: 'Kẹo EXP Lớn', desc: 'Cộng 10.000 EXP cho 1 Pokémon.' },
+  { id: 'exp_candy_5', img: 'assets/shop/exp-candy.webp', tone: 'cyan', tag: 'Nâng cấp', name: 'Kẹo EXP Vừa', desc: 'Cộng 5.000 EXP cho 1 Pokémon.' },
+  { id: 'exp_candy_1', img: 'assets/shop/exp-candy-s.webp', tone: 'cyan', tag: 'Nâng cấp', name: 'Kẹo EXP Nhỏ', desc: 'Cộng 1.000 EXP cho 1 Pokémon.' },
   { id: 'nature_stone', img: 'assets/shop/nature-stone.webp', tone: 'emerald', tag: 'Tính cách', name: 'Đá Đổi Tính Cách', desc: 'Đổi ngẫu nhiên sang 1 tính cách khác.' },
   { id: 'move_relearn', img: 'assets/shop/move-card.webp', tone: 'blue', tag: 'Chiến thuật', name: 'Thẻ Đổi Chiêu Thức', desc: 'Thay 1 trong 4 chiêu bằng chiêu khác trong bộ skill của loài.' },
   { id: 'bikip_chest', img: 'assets/shop/bikip-chest.webp', tone: 'gold', tag: 'Bí kíp', name: 'Rương Mảnh Bí Kíp', desc: 'Mở ra 3 mảnh bí kíp ngẫu nhiên. Đủ mảnh thì bí kíp tự mở khóa.' },
@@ -4930,7 +5140,7 @@ function renderBagDialog() {
         </div>
       </div>
       <p class="sid-desc">${esc(it.desc)}</p>
-      ${use && itemUse.msg && itemUse.item === it.id ? `<p class="d-item-msg is-${esc(itemUse.tone || 'wait')}" role="status">${esc(itemUse.msg)}</p>` : ''}
+      ${use && itemUse.msg && itemUse.item === it.id ? `<p class="d-item-msg is-${esc(itemUse.tone || 'wait')}" role="status">${esc(itemUse.msg)}</p>${itemUseExpHtml()}` : ''}
       ${pickMon ? `
         <div class="bag-pick">Chọn Pokémon để dùng</div>
         ${mons.length ? `<div class="bag-mons">${mons.map((m) => {
@@ -4989,15 +5199,15 @@ $('bagDialog')?.addEventListener('click', (e) => {
 // ---- Điểm danh Giáng Sinh 16/12 → 25/12: quà và ngày do máy chủ quyết định (supabase/portal-checkin.sql), web chỉ hiển thị.
 const CHECKIN_DAYS = [
   { day: '2026-12-16', tag: 'Ball', img: 'ultra-ball.svg', name: 'Ultra Ball', qty: 1 },
-  { day: '2026-12-17', tag: 'Nâng cấp', img: 'exp-candy.webp', name: 'Kẹo EXP Nhỏ', sub: '+1.000 EXP', qty: 1 },
-  { day: '2026-12-18', tag: 'Tính cách', img: 'nature-stone.webp', name: 'Đá Đổi Tính Cách', qty: 1 },
+  { day: '2026-12-17', tag: 'Nâng cấp', img: 'exp-candy-s.webp', name: 'Kẹo EXP Nhỏ', sub: '+1.000 EXP', qty: 1 },
+  { day: '2026-12-18', tag: 'Tính cách', img: 'nature-stone.webp', name: 'Đá Đổi Tính Cách', qty: 1, short: 'Đá Tính Cách' },
   { day: '2026-12-19', tag: 'Bí kíp', img: 'bikip-shard.webp', name: 'Mảnh Bí Kíp', sub: 'Ngẫu nhiên', qty: 1 },
   { day: '2026-12-20', tag: 'Mốc giữa', big: true, img: 'premier-ball.svg', name: 'Premier Ball', qty: 1 },
-  { day: '2026-12-21', tag: 'Nâng cấp', img: 'exp-candy.webp', name: 'Kẹo EXP Nhỏ', sub: '+1.000 EXP', qty: 1 },
+  { day: '2026-12-21', tag: 'Nâng cấp', img: 'exp-candy-s.webp', name: 'Kẹo EXP Nhỏ', sub: '+1.000 EXP', qty: 1 },
   { day: '2026-12-22', tag: 'Ball', img: 'ultra-ball.svg', name: 'Ultra Ball', qty: 2 },
-  { day: '2026-12-23', tag: 'Chiến thuật', img: 'move-card.webp', name: 'Thẻ Đổi Chiêu Thức', qty: 1 },
+  { day: '2026-12-23', tag: 'Chiến thuật', img: 'move-card.webp', name: 'Thẻ Đổi Chiêu Thức', qty: 1, short: 'Thẻ Đổi Chiêu' },
   { day: '2026-12-24', tag: 'Bí kíp', img: 'bikip-shard.webp', name: 'Mảnh Bí Kíp', sub: 'Ngẫu nhiên', qty: 1 },
-  { day: '2026-12-25', tag: 'Mốc chốt', big: true, img: 'bikip-chest.webp', extra: 'premier-ball.svg', name: 'Rương Mảnh Bí Kíp', sub: '+ 1 Premier Ball', qty: 1 },
+  { day: '2026-12-25', tag: 'Mốc chốt', big: true, img: 'bikip-chest.webp', extra: 'premier-ball.svg', name: 'Rương Mảnh Bí Kíp', sub: '+ 1 Premier Ball', qty: 1, short: 'Rương Bí Kíp' },
 ];
 const checkin = { id: '', today: '', claimed: [], loaded: false, busy: false, msg: '', ok: false };
 const ddmm = (day) => `${day.slice(8)}/${day.slice(5, 7)}`;
@@ -5049,16 +5259,15 @@ function renderCheckin() {
         const missed = checkin.loaded && !done && x.day < checkin.today;
         const state = done ? 'is-done' : isToday ? 'is-today' : missed ? 'is-missed' : '';
         return `
-        <div class="ck-card ${x.big ? 'is-big' : ''} ${state}"${isToday && !done ? ' data-ck-claim' : ''}>
-          <span class="ck-tag">${esc(x.tag)}</span>
+        <div class="ck-card ${x.big ? 'is-big' : ''} ${state}" title="${esc([x.name, x.sub].filter(Boolean).join(' · '))}"${isToday && !done ? ' data-ck-claim' : ''}>
           <span class="ck-day tnum">${ddmm(x.day)}</span>
           <span class="ck-art" aria-hidden="true">
             ${x.qty > 1 ? `<img class="is-pair" src="assets/shop/${x.img}" alt="">` : ''}
             <img src="assets/shop/${x.img}" alt="">
             ${x.extra ? `<img class="is-extra" src="assets/shop/${x.extra}" alt="">` : ''}
           </span>
-          <b class="ck-name">${esc(x.name)}</b>
-          <span class="ck-sub">${esc(x.sub || '')}</span>
+          <b class="ck-name">${esc(x.short || x.name)}</b>
+          ${x.big && x.sub ? `<span class="ck-sub">${esc(x.sub)}</span>` : ''}
           <span class="ck-qty tnum">×${x.qty}</span>
           ${done ? '<span class="ck-stamp">✓ Đã nhận</span>' : missed ? '<span class="ck-stamp is-miss">Đã lỡ</span>' : ''}
         </div>`;
@@ -5102,24 +5311,379 @@ $('checkinDialog')?.addEventListener('click', (e) => {
   else if (e.target.closest('[data-ck-bag]')) { $('checkinDialog').close(); switchProfileTab('bag'); }
 });
 
+// ---- Giải đấu Pokémon Champions 19/12: đội hình + danh sách + nhánh đấu nằm ở máy chủ (supabase/portal-champions.sql).
+// Pokémon trong đội giải rời Túi / Box sang lastProfile.cup; sửa đội được tới lúc khóa sổ.
+const CHAMPION_OFF = () => ({
+  open: false, joined: false, mySquad: null, players: [], legends: new Set(), bracket: null, known: null,
+  loaded: false, busy: false, msg: '', ok: false, pick: null, tab: '', peek: -1,
+});
+const champion = { id: '', ...CHAMPION_OFF() };
+let championTimer = 0;
+
+const championSaved = () => (lastProfile?.cup && !lastProfile.cup.out ? lastProfile.cup.mons || [] : []).map((m) => m.uid);
+const championPool = () => [
+  ...(lastProfile?.cup && !lastProfile.cup.out ? lastProfile.cup.mons || [] : []),
+  ...(lastProfile?.team || []),
+  ...(lastProfile?.box || []),
+].filter(Boolean);
+const championDirty = () => Boolean(champion.pick) && champion.pick.join() !== championSaved().join();
+const championNamed = () => champion.players.some((p) => p.tiktokId === myId); // đã ghi tên (kể cả bản cũ chưa có đội hình)
+
+function applyChampion(data) {
+  const keep = championDirty();
+  Object.assign(champion, {
+    open: Boolean(data?.open), joined: Boolean(data?.joined), loaded: true,
+    mySquad: Array.isArray(data?.mySquad) && data.mySquad.length === 6 ? data.mySquad : null,
+    players: Array.isArray(data?.players) ? data.players : [],
+    legends: new Set((data?.legends || []).map(Number)),
+    bracket: data?.bracket?.players?.length && data.bracket.status !== 'stopped' ? data.bracket : null,
+  });
+  if (!keep) champion.pick = null;
+}
+
+async function loadChampion() {
+  if (!window.PKM_CHAMPIONS_ON || !myId) return;
+  const id = myId;
+  if (champion.id !== id) Object.assign(champion, CHAMPION_OFF(), { id });
+  const { data, error } = await sb.rpc('champion_status');
+  if (id !== myId || champion.busy) return;
+  if (error) {
+    const missing = error.code === 'PGRST202' || /champion_status/.test(error.message || '');
+    Object.assign(champion, { ok: false, msg: missing ? 'Đăng ký chưa mở trên máy chủ.' : errText(error) });
+  } else {
+    if (!champion.loaded) champion.msg = '';
+    applyChampion(data);
+  }
+  refreshChampion();
+}
+
+function refreshChampion() {
+  const { joined, bracket, open, loaded } = champion;
+  if ($('championCta')) {
+    $('championCta').textContent = bracket ? 'Xem nhánh đấu' : loaded && !open ? 'Xem tuyển thủ'
+      : joined ? '✓ Đã gửi đội hình' : championNamed() ? 'Gửi đội hình' : 'Đăng ký thi đấu';
+    $('championCta').classList.toggle('is-joined', joined && !bracket);
+  }
+  if ($('championDialog')?.open) renderChampion();
+}
+
+// Lý do không chọn được 1 Pokémon (rỗng = chọn được). Cùng luật với champion_save trên máy chủ.
+function championBlock(m, picked) {
+  if (picked.some((x) => Number(x.dexId) === Number(m.dexId))) return 'Trùng loài';
+  if (champion.legends.has(Number(m.dexId)) && picked.some((x) => champion.legends.has(Number(x.dexId)))) return 'Đủ huyền thoại';
+  if (picked.length >= 6) return 'Đã đủ 6 con';
+  return '';
+}
+
+const championMon = (m) => `<span class="cp-mon"><img ${monArt(m)} alt="" loading="lazy"><b>${esc(m.name)}</b></span>`;
+
+function championSquadTab() {
+  const pool = championPool();
+  const byUid = new Map(pool.map((m) => [m.uid, m]));
+  if (!champion.open) {
+    const mine = champion.mySquad || championSaved().map((u) => byUid.get(u)).filter(Boolean);
+    return mine.length
+      ? `<p class="cp-note">Đội hình đã khóa. Pokémon về lại kho khi bạn bị loại hoặc khi giải kết thúc.</p><div class="cp-squad">${mine.map(championMon).join('')}</div>`
+      : `<p class="cp-empty">${champion.loaded ? 'Đã khóa đăng ký.' : 'Đang tải…'}</p>`;
+  }
+  const hasMin = pool.length >= 10;
+  if (!champion.pick) champion.pick = championSaved();
+  champion.pick = champion.pick.filter((u) => byUid.has(u));
+  const picked = champion.pick.map((u) => byUid.get(u));
+  const slot = (i) => {
+    const m = picked[i];
+    return m
+      ? `<button type="button" class="cp-slot" data-cp-pick="${esc(m.uid)}" aria-label="Bỏ ${esc(m.name)}"><img ${monArt(m)} alt=""><i class="tnum">${i + 1}</i></button>`
+      : `<span class="cp-slot is-empty"><i class="tnum">${i + 1}</i></span>`;
+  };
+  const inBag = new Set((lastProfile?.team || []).filter(Boolean).map((m) => m.uid));
+  const inCup = new Set(championSaved());
+  const rows = pool.map((m) => {
+    const at = champion.pick.indexOf(m.uid);
+    const why = at >= 0 ? '' : (!hasMin ? 'Chưa đủ 10 PKM' : championBlock(m, picked));
+    const where = inCup.has(m.uid) ? 'Giải' : inBag.has(m.uid) ? 'Túi' : 'Box';
+    return `<button type="button" class="mkt-cell cp-cell${at >= 0 ? ' is-on' : ''}" data-cp-pick="${esc(m.uid)}" aria-pressed="${at >= 0}"${why || champion.busy ? ' disabled' : ''}>
+      ${at >= 0 ? `<i class="tnum">${at + 1}</i>` : `<em class="cp-loc">${where}</em>`}<img ${monArt(m)} alt="" loading="lazy"><b>${esc(m.name)}</b><span class="mkt-cell-sub">${why || `Lv.${n0(m.level)}${m.stars ? ` ★${m.stars}` : ''}`}</span></button>`;
+  }).join('');
+  const left = 6 - picked.length;
+  const dirty = championDirty();
+  const label = champion.busy ? 'Đang xử lý…' : !champion.loaded ? 'Đang tải…'
+    : !hasMin ? `Cần đủ 10 Pokémon (đang có ${fmtNum(pool.length)})`
+      : left ? `Chọn thêm ${left} Pokémon`
+        : champion.joined ? (dirty ? 'Lưu đội hình mới' : '✓ Đã gửi đội hình') : 'Đăng ký thi đấu';
+  const can = champion.loaded && !champion.busy && hasMin && !left && (dirty || !champion.joined);
+  const canCancel = champion.loaded && !champion.busy && (champion.joined || championNamed());
+  return `
+    <div class="cp-slots"><div><small>Mặc định Vòng 1</small><div>${[0, 1, 2].map(slot).join('')}</div></div><div><small>Thêm từ Vòng 2</small><div>${[3, 4, 5].map(slot).join('')}</div></div></div>
+    <p class="cp-note">Chọn 6 con khác loài từ <b>Túi &amp; Box</b> (tối đa 1 huyền thoại/huyền ảo). Nếu Túi còn dưới 3 con, hệ thống tự kéo từ Box lên đủ 3. Vào trận live vẫn đổi được con ra sân bằng lệnh <b>chon</b> / <b>dau</b>. Sửa hoặc hủy được tới 00:00 ngày 19/12.</p>
+    ${!hasMin ? `<div class="cp-empty cp-need">Bạn cần có đủ ít nhất <b>10 Pokémon</b> trong Túi và Box để đăng ký thi đấu (hiện có <b>${fmtNum(pool.length)}</b> con). Hãy vào live bắt tiếp hoặc vào Shop / Chợ mua thêm Pokémon!<button type="button" class="ghost btn-sm cp-shop-btn" data-cp-shop>Vào Shop / Chợ</button></div>` : ''}
+    <div class="cp-grid">${rows}</div>
+    ${championMsg()}
+    <div class="cp-actions">
+      <button type="button" class="cp-join${champion.joined && !dirty ? ' is-joined' : ''}" data-cp-save${can ? '' : ' disabled'}>${label}</button>
+      ${canCancel ? '<button type="button" class="cp-cancel" data-cp-cancel>Hủy đăng ký</button>' : ''}
+    </div>`;
+}
+
+const championMsg = () => (champion.msg ? `<p class="ck-msg${champion.ok ? ' is-ok' : ''}" role="status">${esc(champion.msg)}</p>` : '');
+
+function championListTab() {
+  const { players, joined, open } = champion;
+  if (!players.length) return `<p class="cp-empty">${champion.loaded ? 'Chưa có ai đăng ký. Hãy là người đầu tiên!' : 'Đang tải…'}</p>${championMsg()}`;
+  return `
+    ${open && !joined ? '<p class="cp-note">Gửi đội hình của bạn để xem đội của mọi người.</p>' : ''}
+    <ol class="cp-list">${players.map((p, i) => {
+      const me = p.tiktokId === myId;
+      const row = `<span class="cp-no tnum">${i + 1}</span>${avatarHtml(p.name, p.avatar)}
+        <span class="bname"><b>${esc(p.name)}${me ? '<small class="you">Bạn</small>' : ''}</b>${p.squad
+          ? `<span class="cp-mini">${p.squad.map((m) => `<img ${monArt(m)} alt="${esc(m.name)}" loading="lazy">`).join('')}</span>`
+          : `<small>${p.ready ? 'Đã gửi đội hình' : 'Chưa gửi đội hình'}</small>`}</span>`;
+      return `<li class="${me ? 'is-me' : ''}">${p.squad
+        ? `<details data-cp-who="${esc(p.tiktokId)}"><summary>${row}</summary><div class="cp-squad">${p.squad.map(championMon).join('')}</div></details>` : `<div class="cp-row">${row}</div>`}</li>`;
+    }).join('')}</ol>`;
+}
+
+function championBracketTab() {
+  const b = champion.bracket;
+  if (!b) return '<p class="cp-empty">Nhánh đấu hiện ở đây khi giải bắt đầu, 20:00 Thứ Bảy 19/12.</p>';
+  const cur = b.status === 'running' && b.cur !== null ? b.nodes[b.cur] : null;
+  const champ = b.players.find((p) => p.place === 1);
+  const won = new Set(b.nodes.filter((n) => n.w !== null).map((n) => n.id));
+  const html = window.CupBracket?.html(b, { known: champion.known || won, width: Math.max(240, ($('championDetail').clientWidth || 360) - 28) }) || '';
+  champion.known = won;
+  const peek = b.players[champion.peek];
+  return `
+    <p class="cp-now">${champ ? `Vô địch: <b>${esc(champ.name)}</b>` : cur ? `${esc(cur.name)}: <b>${esc(b.players[cur.p[0]].name)}</b> gặp <b>${esc(b.players[cur.p[1]].name)}</b>` : ''}</p>
+    ${b.dropped ? `<p class="cp-note">Do số tuyển thủ lẻ, <b>${esc(b.dropped.name)}</b> (đăng ký cuối) không có cặp thi đấu.</p>` : ''}
+    ${html}
+    ${peek ? `<div class="cp-peek"><b>${esc(peek.name)}</b><div class="cp-squad">${peek.mons.map(championMon).join('')}</div></div>` : '<p class="cp-note">Chạm vào một người để xem đội hình.</p>'}`;
+}
+
+function championRulesTab() {
+  const prize = (label, items) => `<li><b>${label}</b><span>${items}</span></li>`;
+  return `
+    <ul class="cp-prizes">
+      ${prize('Top 1', '1 Master Ball, 5 Đá Đổi Tính Cách, 2 Kẹo EXP Lớn')}
+      ${prize('Top 2', '1 Premier Ball, 3 Đá Đổi Tính Cách, 1 Kẹo EXP Lớn')}
+      ${prize('Top 3, 4', '1 Ultra Ball, 2 Đá Đổi Tính Cách, 1 Kẹo EXP Vừa')}
+    </ul>
+    <ul class="cp-rules">
+      <li>Cần đủ ít nhất <b>10 Pokémon</b> (Túi + Box) để đăng ký. Chọn tự do 6 con khác loài từ Túi &amp; Box, tối đa 1 huyền thoại hoặc huyền ảo.</li>
+      <li>Loại trực tiếp, mỗi cặp đánh 1 trận. Trước mỗi trận có vòng chọn đội ra sân: Vòng 1 chat <b>chon 2 3 1</b> (chọn 3 trong 6 con, ô đầu ra trước) hoặc <b>dau 2</b>; từ Vòng 2 đánh cả 6 con, chat <b>dau 3</b> hoặc <b>chon 3 1 2...</b> chọn con ra đầu.</li>
+      <li>Mọi Pokémon về Lv.50, không tiến hóa trong giải. Sao trùng sinh và bí kíp vẫn tính.</li>
+      <li>Chat <b>mega</b> để tiến hóa Mega: mỗi trận 1 con, giữ tới khi ngất hoặc bị đổi ra. Chat <b>doi 2</b> để đổi Pokémon.</li>
+      <li>Quà tặng không có tác dụng trong trận. Vắng mặt thì Pokémon vẫn tự đánh theo thứ tự mặc định.</li>
+      <li>Hòa trận thì hệ thống xét số Pokémon còn sống và tổng % máu còn lại để phân định người đi tiếp.</li>
+      <li>Số người lẻ thì người đăng ký cuối cùng không được vào nhánh.</li>
+      <li>Pokémon đã gửi tạm rời Túi / Box (nếu Túi còn dưới 3 con, hệ thống tự kéo từ Box lên đủ 3). Bạn có thể đổi đội hoặc <b>Hủy đăng ký</b> trước 00:00 ngày 19/12; khi bị loại hoặc giải kết thúc Pokémon tự về lại kho.</li>
+    </ul>`;
+}
+
+function renderChampion() {
+  const tabs = [...(champion.bracket ? [['bracket', 'Nhánh đấu']] : []), ['squad', 'Đội của tôi'], ['list', `Tuyển thủ ${champion.players.length || ''}`], ['rules', 'Luật & quà'], ...(champion.bracket ? [] : [['bracket', 'Nhánh đấu']])];
+  if (!champion.tab && champion.loaded) champion.tab = champion.bracket ? 'bracket' : champion.open ? 'squad' : 'list';
+  const tab = champion.tab || 'squad';
+  const host = $('championDetail');
+  const keep = host.dataset.tab === tab;
+  const top = keep ? host.querySelector('.cp-body')?.scrollTop || 0 : 0;
+  const grid = keep ? host.querySelector('.cp-grid')?.scrollTop || 0 : 0;
+  const side = keep ? host.querySelector('.cbk-scroll')?.scrollLeft : undefined;
+  const openWho = keep ? [...host.querySelectorAll('details[open]')].map((x) => x.dataset.cpWho) : [];
+  host.dataset.tab = tab;
+  host.innerHTML = `
+    <div class="cp-hero">
+      <h2 class="ch-title"><small>Pokémon</small><b>Champions</b></h2>
+      <p class="cp-info">20:00 Thứ Bảy 19/12 trên live</p>
+      <button type="button" class="ghost btn-sm" data-cp-close aria-label="Đóng">✕</button>
+    </div>
+    <div class="cp-tabs" role="tablist">${tabs.map(([id, name]) => `<button type="button" role="tab" data-cp-tab="${id}" aria-selected="${id === tab}">${esc(name)}</button>`).join('')}</div>
+    <div class="cp-body is-${tab}">${{ squad: championSquadTab, list: championListTab, bracket: championBracketTab, rules: championRulesTab }[tab]()}</div>`;
+  host.querySelector('.cp-body').scrollTop = top;
+  if (host.querySelector('.cp-grid')) host.querySelector('.cp-grid').scrollTop = grid;
+  const scroller = host.querySelector('.cbk-scroll');
+  if (scroller) scroller.scrollLeft = side ?? (scroller.scrollWidth - scroller.clientWidth) / 2;
+  for (const d of host.querySelectorAll('details')) if (openWho.includes(d.dataset.cpWho)) d.open = true;
+}
+
+function toggleChampionPick(uid) {
+  if (champion.busy || !champion.pick) return;
+  const at = champion.pick.indexOf(uid);
+  if (at >= 0) champion.pick.splice(at, 1);
+  else if (champion.pick.length < 6) champion.pick.push(uid);
+  champion.msg = '';
+  renderChampion();
+}
+
+async function saveChampion() {
+  if (champion.busy || champion.pick?.length !== 6) return;
+  const id = myId;
+  const uids = [...champion.pick];
+  const first = !champion.joined;
+  if (first && !(await askConfirm({
+    title: 'Gửi 6 Pokémon vào giải?',
+    note: 'Chúng tạm rời Túi và Box (nếu Túi còn dưới 3 con sẽ tự kéo từ Box lên). Bạn vẫn có thể đổi đội hoặc Hủy đăng ký trước 00:00 ngày 19/12.',
+    ok: 'Đăng ký',
+  }))) return;
+  Object.assign(champion, { busy: true, msg: '', ok: false });
+  renderChampion();
+  const { data, error } = await sb.rpc('champion_save', { p_uids: uids });
+  if (id !== myId) return;
+  if (!error) await loadProfile(id);
+  champion.busy = false;
+  if (error) {
+    Object.assign(champion, { ok: false, msg: errText(error) });
+    void loadProfile(id).then(refreshChampion);
+  } else {
+    champion.pick = null;
+    applyChampion(data);
+    Object.assign(champion, { ok: true, msg: first ? 'Đăng ký thành công. Hẹn gặp bạn 20:00 ngày 19/12!' : 'Đã lưu đội hình mới.' });
+  }
+  refreshChampion();
+}
+
+async function cancelChampion() {
+  if (champion.busy || !champion.open) return;
+  const id = myId;
+  if (!(await askConfirm({
+    title: 'Hủy đăng ký giải Champions?',
+    note: 'Toàn bộ 6 Pokémon đã gửi sẽ quay lại Túi / Box và tên bạn sẽ được xóa khỏi danh sách tuyển thủ.',
+    ok: 'Hủy đăng ký',
+  }))) return;
+  Object.assign(champion, { busy: true, msg: '', ok: false });
+  renderChampion();
+  const { data, error } = await sb.rpc('champion_cancel');
+  if (id !== myId) return;
+  if (!error) await loadProfile(id);
+  champion.busy = false;
+  if (error) {
+    Object.assign(champion, { ok: false, msg: errText(error) });
+    void loadProfile(id).then(refreshChampion);
+  } else {
+    champion.pick = null;
+    applyChampion(data);
+    Object.assign(champion, { ok: true, msg: 'Đã hủy đăng ký. 6 Pokémon đã quay về kho của bạn.' });
+  }
+  refreshChampion();
+}
+
+document.querySelectorAll('[data-open-champions]').forEach((b) => b.addEventListener('click', () => {
+  Object.assign(champion, { msg: '', tab: '', peek: -1 });
+  if (!$('championDialog').open) $('championDialog').showModal();
+  renderChampion();
+  void loadChampion();
+  clearInterval(championTimer);
+  championTimer = setInterval(() => { if (!document.hidden && !champion.busy) void loadChampion(); }, 12000);
+}));
+$('championDialog')?.addEventListener('close', () => clearInterval(championTimer));
+$('championDialog')?.addEventListener('click', (e) => {
+  const t = e.target;
+  if (t === $('championDialog') || t.closest('[data-cp-close]')) $('championDialog').close();
+  else if (t.closest('[data-cp-tab]')) {
+    Object.assign(champion, { tab: t.closest('[data-cp-tab]').dataset.cpTab, msg: '' });
+    renderChampion();
+  } else if (t.closest('[data-cp-pick]')) toggleChampionPick(t.closest('[data-cp-pick]').dataset.cpPick);
+  else if (t.closest('[data-cp-save]')) void saveChampion();
+  else if (t.closest('[data-cp-cancel]')) void cancelChampion();
+  else if (t.closest('[data-cp-shop]')) { $('championDialog').close(); switchProfileTab('shop'); }
+  else if (champion.tab === 'bracket' && t.closest('.cbk-seat[data-p]')) {
+    champion.peek = Number(t.closest('.cbk-seat').dataset.p);
+    renderChampion();
+    $('championDetail').querySelector('.cp-peek')?.scrollIntoView({ block: 'nearest' });
+  }
+});
+
 // Slider banner su kien tren Trang chu
 (function initEventBanner() {
   // Hết sự kiện Giáng Sinh → bỏ banner, nút điểm danh.
   if (!window.PKM_EVENT_ON) document.querySelectorAll('[data-event-only]').forEach((el) => el.remove());
+  if (!window.PKM_CHAMPIONS_ON) document.querySelectorAll('[data-champions-only]').forEach((el) => el.remove());
   const slides = Array.from(document.querySelectorAll('#hubEvSlides .hub-ev-slide'));
-  const dots = Array.from(document.querySelectorAll('#hubEvDots .ev-dot'));
-  if (!slides.length || !dots.length) return;
-  let cur = 0;
-  const setSlide = (idx) => {
-    cur = ((idx % slides.length) + slides.length) % slides.length;
-    slides.forEach((s, i) => s.classList.toggle('is-active', i === cur));
+  if (!slides.length) return;
+  $('hubEvDots').innerHTML = slides.map((_, i) => `<button type="button" class="ev-dot" aria-label="Sự kiện ${i + 1}"></button>`).join('');
+  const dots = Array.from($('hubEvDots').children);
+  const n = slides.length;
+  const banner = $('hubEventBanner');
+  const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // pos là vị trí liên tục (1.5 = giữa banner 2 và 3), chạy vòng nên vuốt mãi một chiều vẫn được.
+  let pos = 0;
+  let raf = 0;
+  let drag = null;
+  let swiped = false;
+  let touchedAt = 0;
+  const draw = () => {
+    const cur = ((Math.round(pos) % n) + n) % n;
+    slides.forEach((s, i) => {
+      const d = (i - pos) - n * Math.round((i - pos) / n);
+      s.style.transform = `translate3d(${d * 100}%, 0, 0)`;
+      s.style.visibility = Math.abs(d) < 0.999 ? 'visible' : 'hidden';
+    });
     dots.forEach((d, i) => d.classList.toggle('is-active', i === cur));
   };
-  dots.forEach((d, i) => d.addEventListener('click', () => setSlide(i)));
-  setSlide(0);
-  if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  const goTo = (target) => {
+    cancelAnimationFrame(raf);
+    const from = pos;
+    const t0 = performance.now();
+    const step = (now) => {
+      const t = still ? 1 : Math.min(1, Math.max(0, now - t0) / 360);
+      pos = t < 1 ? from + (target - from) * (1 - (1 - t) ** 3) : ((target % n) + n) % n;
+      draw();
+      if (t < 1) raf = requestAnimationFrame(step);
+    };
+    step(t0);
+  };
+  dots.forEach((d, i) => d.addEventListener('click', () => { touchedAt = Date.now(); goTo(i); }));
+  draw();
+  if (n < 2) return;
+
+  banner.addEventListener('pointerdown', (e) => {
+    swiped = false;
+    if (drag || !e.isPrimary || e.button !== 0) return;
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, from: pos, on: false, lastX: e.clientX, lastT: e.timeStamp, v: 0 };
+  });
+  banner.addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dx = e.clientX - drag.x;
+    if (!drag.on) {
+      if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(e.clientY - drag.y)) return;
+      cancelAnimationFrame(raf);
+      Object.assign(drag, { on: true, x: e.clientX, from: pos });
+      banner.setPointerCapture(e.pointerId);
+      return;
+    }
+    const dt = e.timeStamp - drag.lastT;
+    if (dt > 0) Object.assign(drag, { v: (e.clientX - drag.lastX) / dt, lastX: e.clientX, lastT: e.timeStamp });
+    pos = drag.from - Math.max(-1, Math.min(1, dx / banner.clientWidth));
+    draw();
+  });
+  const endDrag = (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const { on, from, v, lastT } = drag;
+    drag = null;
+    touchedAt = Date.now();
+    if (!on) return;
+    swiped = e.type === 'pointerup';
+    const moved = pos - from;
+    const flick = e.type === 'pointerup' && Math.abs(v) > 0.35 && e.timeStamp - lastT < 80 ? -Math.sign(v) : 0;
+    const base = Math.round(from);
+    // Vuốt nhanh, hoặc kéo quá 1/4 banner → sang banner kế; kéo ít thì trả về chỗ cũ.
+    const dir = flick ? (Math.sign(moved) === flick ? flick : 0) : Math.abs(moved) > 0.25 ? Math.sign(moved) : 0;
+    goTo(base + dir);
+  };
+  for (const type of ['pointerup', 'pointercancel']) banner.addEventListener(type, endDrag);
+  // Cảm ứng: lúc banner giành con trỏ, nút bên trong cũng phát lostpointercapture — cái đó không phải nhấc tay.
+  banner.addEventListener('lostpointercapture', (e) => { if (e.target === banner) endDrag(e); });
+  // Vuốt xong không tính là bấm vào banner.
+  banner.addEventListener('click', (e) => {
+    if (!swiped) return;
+    swiped = false;
+    e.preventDefault();
+    e.stopPropagation();
+  }, true);
+  banner.addEventListener('dragstart', (e) => e.preventDefault());
+
+  if (!still) {
     setInterval(() => {
-      if (!$('tabHome')?.hidden && !document.hidden) setSlide(cur + 1);
+      if (!drag && Date.now() - touchedAt > 6000 && !$('tabHome')?.hidden && !document.hidden) goTo(Math.round(pos) + 1);
     }, 6000);
   }
 })();
@@ -5134,6 +5698,7 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden && myId && !$('viewProfile').hidden) {
     void checkProfileUpdate(myId);
     void loadCheckin(); // qua ngày mới thì hiện quà mới
+    void loadChampion();
   }
 });
 route();
