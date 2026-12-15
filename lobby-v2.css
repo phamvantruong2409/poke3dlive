@@ -62,14 +62,18 @@
 html {
   background: var(--bg);
   color-scheme: dark;
+  overflow-x: clip;
+  overscroll-behavior: none;
 }
 
 body {
   position: relative;
-  min-height: 100dvh;
+  min-height: 100vh;
+  min-height: 100svh;
   background-color: var(--bg);
   color: var(--text);
-  overflow-x: hidden;
+  overflow-x: clip;
+  overscroll-behavior-x: none;
   padding: 0 8px;
 }
 
@@ -77,10 +81,17 @@ body {
 body::before {
   content: "";
   position: fixed;
-  inset: 0;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100vh;
+  height: 100lvh;
   background: url("assets/bg/battle-neon.jpg") center / cover no-repeat;
   filter: blur(7px) saturate(1.18) brightness(0.42);
-  transform: scale(1.06);
+  transform: translate3d(0, 0, 0) scale(1.06);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  will-change: transform;
   z-index: 0;
   pointer-events: none;
 }
@@ -89,11 +100,19 @@ body::before {
 body::after {
   content: "";
   position: fixed;
-  inset: 0;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100vh;
+  height: 100lvh;
   background:
     radial-gradient(ellipse 70% 45% at 15% 10%, rgba(56, 189, 248, 0.14), transparent 65%),
     radial-gradient(ellipse 60% 45% at 88% 92%, rgba(192, 132, 252, 0.13), transparent 65%),
     linear-gradient(180deg, rgba(6, 9, 19, 0.42) 0%, rgba(6, 9, 19, 0.68) 100%);
+  transform: translate3d(0, 0, 0);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  will-change: transform;
   z-index: 0;
   pointer-events: none;
 }
@@ -101,7 +120,12 @@ body::after {
 /* Subtle tech grid overlay (3% cyan) */
 .bg-grid {
   z-index: 0;
-  height: 100dvh;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100vh;
+  height: 100lvh;
+  transform: translate3d(0, 0, 0);
   background-image:
     linear-gradient(to right, rgba(56, 189, 248, 0.035) 1px, transparent 1px),
     linear-gradient(to bottom, rgba(56, 189, 248, 0.035) 1px, transparent 1px);
@@ -2699,7 +2723,7 @@ html.ev-noel body::before {
   background-image: url("assets/event/noel-2026-desktop.webp");
   background-position: center 40%;
   filter: brightness(0.72) saturate(1.05);
-  transform: none;
+  transform: translate3d(0, 0, 0);
 }
 html.ev-noel body::after {
   background: linear-gradient(180deg, rgba(6, 9, 19, 0.3) 0%, rgba(6, 9, 19, 0.46) 100%);
