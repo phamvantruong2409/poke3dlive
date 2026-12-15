@@ -359,6 +359,17 @@ const ERR_VI = {
   own_listing: 'Không thể mua hàng của chính bạn.',
   box_full: 'Túi và các Box đang mở đã đầy — dọn chỗ hoặc mở thêm Box rồi mua.',
   bikip_owned: 'Bạn đã mở khóa bí kíp này rồi.',
+  box_full_return: 'Túi và các Box đang mở đã đầy — dọn 1 chỗ trống rồi thu hồi Pokémon.',
+  box_locked: 'Box này đang khóa — mua "Mở rộng +1 Box" trong Cửa hàng để mở.',
+  box_empty: 'Cả hai ô đều trống.',
+  fuse_missing: 'Cần có đủ 2 Pokémon chưa dung hợp trong Túi hoặc Box.',
+  move_not_allowed: 'Pokémon này không dùng được chiêu đó.',
+  moves_original: 'Pokémon đang dùng bộ chiêu gốc.',
+  bikip_not_open: 'Bí kíp này chưa mở khóa hoặc không dùng được cho Pokémon này.',
+  no_item: 'Bạn đã hết vật phẩm này.',
+  mon_gone: 'Không tìm thấy Pokémon này trong Túi hoặc Box.',
+  mon_listed: 'Pokémon này đang rao bán trên chợ — thu hồi về rồi mới dùng vật phẩm được.',
+  mon_max_level: 'Pokémon này đã Lv.100.',
   no_profile: 'Chưa có hồ sơ trong game — hãy vào live chơi trước.',
   item_locked: 'Vật phẩm này đang tạm khóa.',
   id_taken: 'ID này đã có người đăng ký.',
@@ -369,9 +380,9 @@ const ERR_VI = {
   invalid_slot: 'Vị trí ô không hợp lệ.',
   box_only_swap: 'Trên web chỉ được đổi vị trí giữa các Box (Box 1–6). Muốn đổi với Túi, hãy dùng lệnh "xep" trên live.',
   invalid_mega_key: 'Dạng Mega không hợp lệ.',
-  too_many_pending: 'Bạn đang có nhiều lệnh chờ live xử lý, vui lòng đợi vài giây.',
+  too_many_pending: 'Bạn vừa làm quá nhiều việc trong lúc tắt live — đợi bật live rồi làm tiếp.',
   not_enough_coins: 'Không đủ xu. Hãy nạp thêm xu nhé!',
-  box_max: 'Bạn đã mở (hoặc đang chờ mở) đủ 6/6 Box.',
+  box_max: 'Bạn đã mở đủ 6/6 Box.',
   invalid_item: 'Vật phẩm không hợp lệ.',
   invalid_qty: 'Số lượng không hợp lệ.',
   mega_already_owned: 'Bạn đang có Đá Mega chưa dùng — dùng hết rồi mới mua thêm.',
@@ -692,6 +703,7 @@ function startReclaimWatch(userId) {
 }
 
 // ----------------------------------------------------------------------------- hồ sơ
+// Hồ sơ trên máy chủ web là bản chính: làm gì trên web cũng đổi ngay ở đây, live chỉ làm theo.
 async function loadProfile(tiktokId) {
   const { data, error } = await sb.from('player_profiles').select('*').eq('tiktok_id', tiktokId).maybeSingle();
   if (error) return;
@@ -710,7 +722,8 @@ function startProfileWatch(tiktokId, userId) {
   channel = sb.channel('prof-' + tiktokId)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'player_profiles', filter: `tiktok_id=eq.${tiktokId}` },
       (payload) => {
-        if (lastProfileId !== tiktokId || lastProfileStamp !== (payload.new?.updated_at || '')) renderProfile(tiktokId, payload.new);
+        if (lastProfileId === tiktokId && lastProfileStamp === (payload.new?.updated_at || '')) return;
+        if (myId === tiktokId) renderProfile(tiktokId, payload.new);
       })
     .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'player_accounts' }, () => route())
     .subscribe();
@@ -1793,10 +1806,19 @@ async function submitFusionAction(monUid, fuseKey) {
     }
     const finalRow = await pollPortalAction('player_mega_actions', actionId);
     if (!finalRow) {
-      setFuseMsg('Đã gửi yêu cầu dung hợp! Máy live sẽ cập nhật trong vài giây.', 'ok');
+      setFuseMsg(QUEUED_MSG, 'ok');
       await loadProfile(myId);
+      setFuseMsg(QUEUED_MSG, 'ok');
     } else if (finalRow.status === 'done') {
       await loadProfile(myId);
+      // Con đang xem có thể là con đã hoà vào con kia → chuyển sang con vừa dung hợp.
+      const all = [...(lastProfile?.team || []), ...(lastProfile?.box || [])];
+      const kept = all.find((m) => m && [finalRow.result?.core, finalRow.result?.partner].includes(m.uid));
+      if (kept && openUid === monUid) {
+        openUid = kept.uid;
+        Object.assign(itemUse, { uid: kept.uid, msg: finalRow.message || 'Dung hợp thành công!', tone: 'ok' });
+        renderDetail();
+      }
       setFuseMsg(finalRow.message || `Dung hợp thành công thành ${recipe.targetName}!`, 'ok');
     } else {
       setFuseMsg(finalRow.message || 'Không thể dung hợp lúc này.', 'err');
@@ -1806,31 +1828,47 @@ async function submitFusionAction(monUid, fuseKey) {
   }
 }
 
-async function pollPortalAction(table, actionId, timeoutMs = 15000) {
-  const deadline = Date.now() + timeoutMs;
+// Máy chủ web đã làm xong (có result) → xong ngay, không cần live. Chỉ khi máy chủ chưa có dữ liệu Pokémon đó mới phải chờ game.
+const QUEUED_MSG = 'Đã lưu! Sẽ tự áp dụng khi bật live.';
+let gameSeemsOff = false;
+async function pollPortalAction(table, actionId) {
+  const deadline = Date.now() + (gameSeemsOff ? 2000 : 9000);
   while (Date.now() < deadline) {
+    const { data: row, error } = await sb.from(table).select('*').eq('id', actionId).maybeSingle();
+    if (error) return null;
+    if (row?.result) return { ...row, status: 'done' };
+    if (row && row.status !== 'pending') {
+      gameSeemsOff = false;
+      return row;
+    }
     await new Promise((r) => setTimeout(r, 650));
-    const { data: row, error } = await sb
-      .from(table)
-      .select('status,message')
-      .eq('id', actionId)
-      .maybeSingle();
-    if (error) break;
-    if (row && row.status !== 'pending') return row;
   }
+  gameSeemsOff = true;
   return null;
 }
 
-// ---- Dùng vật phẩm trong túi (Kẹo EXP / Đá tính cách / Rương): máy chủ trừ 1 cái, máy live áp dụng;
-// máy live từ chối thì máy chủ tự hoàn lại vật phẩm.
+// ---- Dùng vật phẩm trong túi (Kẹo EXP / Đá tính cách / Rương): máy chủ trừ 1 cái và ra kết quả ngay, kể cả khi tắt live;
+// bật live thì game làm đúng kết quả đó (supabase/portal-items.sql).
 const itemUse = { uid: null, busy: false, msg: '', tone: '' };
 async function useWalletItem(item, monUid = '-') {
-  const { data: actionId, error } = await sb.rpc('use_item', { p_item: item, p_mon_uid: monUid || '-' });
+  // Máy chủ ra kết quả ngay (không cần live); game chỉ làm theo kết quả đó.
+  const now = await sb.rpc('use_item_now', { p_item: item, p_mon_uid: monUid || '-' });
+  const missing = now.error && (now.error.code === 'PGRST202' || /use_item_now/.test(now.error.message || ''));
+  if (!now.error && now.data && !now.data.queued) {
+    await Promise.all([loadWallet(), myId ? loadProfile(myId) : null]);
+    return { ok: true, message: now.data.message || 'Đã dùng vật phẩm.' };
+  }
+  const { data: actionId, error } = missing
+    ? await sb.rpc('use_item', { p_item: item, p_mon_uid: monUid || '-' })
+    : { data: now.data?.id, error: now.error };
   void loadWallet();
   if (error) return { ok: false, message: errText(error) };
-  const row = await pollPortalAction('player_mega_actions', actionId, 25000);
+  const row = await pollPortalAction('player_mega_actions', actionId);
   void loadWallet();
-  if (!row) return { ok: null, message: 'Đã gửi! Máy live chưa phản hồi — vật phẩm sẽ được áp dụng khi máy live chạy (không dùng được thì tự hoàn lại).' };
+  if (!row) {
+    if (myId) void loadProfile(myId);
+    return { ok: null, message: `${QUEUED_MSG} Không dùng được thì tự hoàn lại vật phẩm.` };
+  }
   if (row.status === 'done') {
     if (myId) void loadProfile(myId);
     return { ok: true, message: row.message || 'Đã dùng vật phẩm.' };
@@ -1842,7 +1880,7 @@ async function useItemOnMon(item, monUid) {
   if (itemUse.busy || !monUid) return;
   const label = item === 'exp_candy_5' ? '1 Kẹo EXP (+5.000 EXP)' : '1 Đá Đổi Tính Cách (đổi ngẫu nhiên)';
   if (!window.confirm(`Dùng ${label} cho Pokémon này?`)) return;
-  Object.assign(itemUse, { uid: monUid, busy: true, msg: 'Đang gửi lên máy live…', tone: 'wait' });
+  Object.assign(itemUse, { uid: monUid, busy: true, msg: 'Đang dùng…', tone: 'wait' });
   if (openUid === monUid) renderDetail();
   try {
     const r = await useWalletItem(item, monUid);
@@ -1889,7 +1927,7 @@ async function openRealChest() {
   }
 }
 
-// ---- Đổi chiêu bằng Thẻ Đổi Chiêu Thức: chọn chiêu cần thay → chọn chiêu mới → máy live lưu vào mon.moveOverrides.
+// ---- Đổi chiêu bằng Thẻ Đổi Chiêu Thức: chọn chiêu cần thay → chọn chiêu mới → đổi ngay trên máy chủ web, live làm theo.
 function getMoveCardCount() {
   if (walletReady) return walletItemCount('move_relearn');
   if (isLocalAdminTest()) return Math.max(0, Number(localStorage.getItem(LOCAL_ADMIN_CARDS_KEY) || 0));
@@ -1962,7 +2000,7 @@ async function submitMoveSwap(monUid, megaKey, { consumeCard = false, from = '',
   if (moveSwap.busy || !monUid || !megaKey) return;
   const viaWallet = walletReady && from && to;
   moveSwap.busy = true;
-  moveSwap.msg = 'Đang gửi yêu cầu đổi chiêu lên máy live…';
+  moveSwap.msg = 'Đang đổi chiêu…';
   moveSwap.tone = 'wait';
   if (openUid === monUid) renderDetail();
   try {
@@ -1978,7 +2016,8 @@ async function submitMoveSwap(monUid, megaKey, { consumeCard = false, from = '',
     const row = await pollPortalAction('player_mega_actions', actionId);
     if (viaWallet) void loadWallet();
     if (!row) {
-      moveSwap.msg = 'Đã gửi! Máy live chưa phản hồi — bộ chiêu sẽ cập nhật khi máy live xử lý (thẻ chỉ bị trừ khi đổi thành công).';
+      moveSwap.msg = `${QUEUED_MSG} Không đổi được thì tự hoàn lại thẻ.`;
+      void loadProfile(myId);
       moveSwap.tone = 'wait';
     } else if (row.status === 'done') {
       if (consumeCard) useMoveCard();
@@ -2011,7 +2050,7 @@ async function submitMegaPref(monUid, megaKey) {
     }
   };
   const isRand = megaKey === '0:random' || megaKey === 'random';
-  setMegaMsg(isRand ? 'Đang lưu chế độ Ngẫu nhiên lên live…' : 'Đang lưu lựa chọn dạng Mega lên live…', 'wait');
+  setMegaMsg(isRand ? 'Đang lưu chế độ Ngẫu nhiên…' : 'Đang lưu dạng Mega…', 'wait');
   try {
     const { data: actionId, error } = await sb.rpc('request_mega_pref', { p_mon_uid: monUid, p_mega_key: megaKey });
     if (error) {
@@ -2020,8 +2059,8 @@ async function submitMegaPref(monUid, megaKey) {
     }
     const finalRow = await pollPortalAction('player_mega_actions', actionId);
     if (!finalRow) {
-      setMegaMsg(isRand ? 'Đã gửi chế độ Ngẫu nhiên! Máy live sẽ lưu trong vài giây.' : 'Đã gửi lựa chọn! Máy live sẽ lưu trong vài giây.', 'ok');
       await loadProfile(myId);
+      setMegaMsg(QUEUED_MSG, 'ok');
     } else if (finalRow.status === 'done') {
       await loadProfile(myId);
       setMegaMsg(finalRow.message || (isRand ? 'Đã đặt chế độ Ngẫu nhiên!' : 'Đã lưu dạng Tiến hóa Mega!'), 'ok');
@@ -2046,7 +2085,7 @@ async function submitBikipPref(monUid, choice) {
   const norm = String(choice).trim().toLowerCase();
   const isRand = norm === 'random';
   const encodedKey = isRand ? '0:bikip_random' : `0:bikip_${norm.replace(/-/g, '_')}`;
-  setBkMsg(isRand ? 'Đang lưu chế độ Ngẫu nhiên lên live…' : 'Đang lưu Bí kíp đã chọn lên live…', 'wait');
+  setBkMsg(isRand ? 'Đang lưu chế độ Ngẫu nhiên…' : 'Đang lưu Bí kíp…', 'wait');
   try {
     const { data: actionId, error } = await sb.rpc('request_mega_pref', { p_mon_uid: monUid, p_mega_key: encodedKey });
     if (error) {
@@ -2055,8 +2094,8 @@ async function submitBikipPref(monUid, choice) {
     }
     const finalRow = await pollPortalAction('player_mega_actions', actionId);
     if (!finalRow) {
-      setBkMsg(isRand ? 'Đã gửi chế độ Ngẫu nhiên! Máy live sẽ lưu trong vài giây.' : 'Đã gửi lựa chọn Bí kíp! Máy live sẽ lưu trong vài giây.', 'ok');
       await loadProfile(myId);
+      setBkMsg(QUEUED_MSG, 'ok');
     } else if (finalRow.status === 'done') {
       await loadProfile(myId);
       setBkMsg(finalRow.message || (isRand ? 'Đã đặt chế độ Ngẫu nhiên!' : 'Đã lưu Bí kíp!'), 'ok');
@@ -2076,7 +2115,7 @@ async function submitBoxSwap(fromSlot, toSlot) {
   }
   swapBusy = true;
   clearTimeout(swapStatusTimer);
-  updateSwapUi('Đang gửi yêu cầu tới live…', 'wait');
+  updateSwapUi('Đang đổi ô…', 'wait');
   try {
     const { data: actionId, error } = await sb.rpc('request_box_swap', { p_from_slot: fromSlot, p_to_slot: toSlot });
     if (error) {
@@ -2086,11 +2125,11 @@ async function submitBoxSwap(fromSlot, toSlot) {
     const finalRow = await pollPortalAction('player_box_actions', actionId);
     swapSource = null;
     if (!finalRow) {
-      updateSwapUi('Đã gửi lệnh! Máy live sẽ cập nhật trong vài giây (hãy kiểm tra live đang bật).', 'ok');
       await loadProfile(myId);
+      updateSwapUi(QUEUED_MSG, 'ok');
     } else if (finalRow.status === 'done') {
       await loadProfile(myId);
-      updateSwapUi(finalRow.message || 'Đã đổi vị trí & đồng bộ lên live!', 'ok');
+      updateSwapUi(finalRow.message || 'Đã đổi vị trí!', 'ok');
       swapStatusTimer = setTimeout(() => { if (swapMode) updateSwapUi('', ''); }, 4500);
     } else {
       updateSwapUi(finalRow.message || 'Không thể đổi vị trí lúc này.', 'err');
@@ -3492,7 +3531,9 @@ async function buyShopItemViaWallet(it, qty) {
     applyWallet();
     const have = walletItemCount(it.id);
     if (data?.box_request) {
-      say(`Đã trả ${fmtNum(it.cost)} xu — game sẽ mở Box ${Math.min(BOX_COUNT, boxUnlockedNow + 1)} trong giây lát (cần máy live đang chạy). Nếu không mở được, xu tự hoàn lại.`, true);
+      if (myId) void loadProfile(myId);
+      if (myId) await loadProfile(myId);
+      say(`Đã mở thêm 1 Box (−${fmtNum(it.cost)} xu).`, true);
       return;
     }
     say(it.chestModal
@@ -3951,9 +3992,10 @@ function marketTimeLeft(l) {
 let marketState = { type: 'pokemon', tab: 'board', query: '', sort: 'newest', filter: 'all', selectedKey: '', pickId: '', error: '', okMsg: '' };
 
 // Chợ thật trên máy chủ (bảng market_listings): đăng bán trừ phí, mua trừ xu người mua & cộng ngay cho người bán.
-// Máy live giữ Pokémon / mảnh trong lúc rao bán, rồi giao cho người mua hoặc trả về người bán.
+// Đồ chuyển kho ngay trên máy chủ web, không cần bật live; live chỉ làm theo.
 const marketRemote = { active: [], mine: [], loaded: false, loading: false, error: '' };
 let marketBusy = false;
+let marketTickAt = 0;
 let marketPollTimer = 0;
 
 const MARKET_STATUS_VI = {
@@ -3976,6 +4018,7 @@ function marketRowView(r) {
     ref: String(r.ref || ''),
     status: r.status,
     delivery: r.delivery || null,
+    sellerPaid: r.seller_paid !== false,
     message: r.message || '',
     dexId: n0(s.dexId) || null,
     formKey: s.formKey || null,
@@ -4000,6 +4043,11 @@ async function loadMarketRemote() {
   if (!sb || !walletReady || !myId || marketRemote.loading) return;
   marketRemote.loading = true;
   try {
+    // Việc định kỳ của chợ (trả hàng quá hạn...) — chạy cả khi tắt live.
+    if (Date.now() - marketTickAt > 60000) {
+      marketTickAt = Date.now();
+      await sb.rpc('market_tick');
+    }
     const nowIso = new Date().toISOString();
     const [act, mine] = await Promise.all([
       sb.from('market_listings').select('*').eq('status', 'active').gt('expires_at', nowIso)
@@ -4041,12 +4089,16 @@ function getMyMarketListings(type) {
 function marketStatusLine(l) {
   if (l.status === 'active') return `⏳ ${marketTimeLeft(l)}`;
   if (l.status === 'sold' && l.isBought) {
-    return l.delivery === 'done' ? `Bạn đã mua · ${l.message || 'đã giao vào kho'}` : `Bạn đã mua · đang chờ giao${l.message ? ` (${l.message})` : ''}`;
+    return `Bạn đã mua · ${l.message || 'đã vào kho'}`;
   }
-  if (l.status === 'sold') return `Đã bán cho @${l.buyer} · +${fmtNum(l.price)} xu đã vào ví`;
+  if (l.status === 'sold') {
+    return l.sellerPaid ? `Đã bán cho @${l.buyer} · +${fmtNum(l.price)} xu đã vào ví`
+      : `Đã bán cho @${l.buyer} · +${fmtNum(l.price)} xu vào ví trong vài giây`;
+  }
   if (l.status === 'cancelled' || l.status === 'expired') {
-    return `${MARKET_STATUS_VI[l.status]} · ${l.delivery === 'done' ? (l.message || 'đã trả về kho') : `đang trả về kho${l.message ? ` (${l.message})` : ''}`}`;
+    return `${MARKET_STATUS_VI[l.status]} · ${l.message || 'đã trả về kho'}`;
   }
+  if (l.status === 'rejected' && l.isBought) return `Người bán không còn món này — đã hoàn bạn ${fmtNum(l.price)} xu.`;
   if (l.status === 'rejected') return `Bị từ chối: ${l.message || 'máy live không nhận'} — đã hoàn ${MARKET_FEE_COINS} xu phí.`;
   return MARKET_STATUS_VI[l.status] || l.status;
 }
@@ -4054,10 +4106,8 @@ function marketStatusLine(l) {
 function getMarketInventory(type) {
   const d = lastProfile || null;
   if (!d) return [];
-  const myOpen = marketRemote.mine.filter((l) => l.isMine && (l.status === 'pending' || l.status === 'active'));
   if (type === 'pokemon') {
-    const listedUids = new Set(myOpen.filter((l) => l.type === 'pokemon').map((l) => l.ref));
-    return (d.box || []).filter((m) => m && !listedUids.has(String(m.uid))).map((m) => {
+    return (d.box || []).filter(Boolean).map((m) => {
       const nat = resolvePortalNature(m);
       return {
         key: String(m.uid),
@@ -4071,14 +4121,10 @@ function getMarketInventory(type) {
       };
     });
   }
-  // Mảnh đang chờ máy live nhận vẫn còn trong hồ sơ → trừ ra. Bí kíp đã mở khóa không bán mảnh được.
-  const pendingShards = {};
-  for (const l of myOpen) {
-    if (l.type === 'bikip' && l.status === 'pending') pendingShards[l.ref] = (pendingShards[l.ref] || 0) + 1;
-  }
+  // Đồ đã đăng bán đã rời hồ sơ. Bí kíp đã mở khóa không bán mảnh được.
   return bikipItems(d.bikip)
     .filter((b) => !b.unlocked)
-    .map((b) => ({ ...b, avail: n0(b.shards) - (pendingShards[b.move] || 0) }))
+    .map((b) => ({ ...b, avail: n0(b.shards) }))
     .filter((b) => b.avail > 0)
     .map((b) => {
       const cat = BIKIP[b.move];
@@ -4103,11 +4149,12 @@ async function marketBuy(listing) {
   Object.assign(marketState, { error: '', okMsg: 'Đang mua…' });
   renderMarketDialog();
   try {
-    const { error } = await sb.rpc('market_buy', { p_id: listing.id });
+    const { data, error } = await sb.rpc('market_buy', { p_id: listing.id });
     if (error) throw error;
+    const slot = n0(data?.slot);
     marketState.okMsg = `Đã mua "${listing.name}" (−${fmtNum(listing.price)} xu)! ${listing.type === 'pokemon'
-      ? 'Pokémon sẽ vào Túi/Box của bạn trong vài giây (khi máy live đang chạy).'
-      : 'Mảnh bí kíp sẽ vào kho của bạn trong vài giây.'}`;
+      ? `Pokémon đã vào ${slot ? slotPlaceLabel(slot) : 'kho của bạn'}.`
+      : (data?.unlocked ? 'Đủ mảnh — bí kíp đã tự mở khóa, Pokémon dùng được có chiêu thứ 5 ngay!' : 'Mảnh đã vào kho của bạn.')}`;
     marketState.pickId = '';
   } catch (err) {
     Object.assign(marketState, { error: errText(err), okMsg: '' });
@@ -4115,7 +4162,7 @@ async function marketBuy(listing) {
     marketBusy = false;
     void loadWallet();
     await loadMarketRemote();
-    if (myId) setTimeout(() => void loadProfile(myId), 4000);
+    if (myId) await loadProfile(myId);
     renderMarketDialog();
   }
 }
@@ -4127,13 +4174,13 @@ async function marketCancel(listing) {
   try {
     const { error } = await sb.rpc('market_cancel', { p_id: listing.id });
     if (error) throw error;
-    Object.assign(marketState, { pickId: '', error: '', okMsg: `Đã thu hồi "${listing.name}" — sẽ trở về ${listing.type === 'pokemon' ? 'Box' : 'kho'} trong vài giây.` });
+    Object.assign(marketState, { pickId: '', error: '', okMsg: `Đã thu hồi "${listing.name}" về ${listing.type === 'pokemon' ? 'Box' : 'kho'}.` });
   } catch (err) {
     Object.assign(marketState, { error: errText(err), okMsg: '' });
   } finally {
     marketBusy = false;
     await loadMarketRemote();
-    if (myId) setTimeout(() => void loadProfile(myId), 4000);
+    if (myId) await loadProfile(myId);
     renderMarketDialog();
   }
 }
@@ -4144,23 +4191,14 @@ async function marketSubmitListing(selected, price) {
   Object.assign(marketState, { error: '', okMsg: 'Đang đăng bán…' });
   renderMarketDialog();
   try {
-    const { data: id, error } = await sb.rpc('market_list', {
+    const { error } = await sb.rpc('market_list', {
       p_kind: marketState.type === 'pokemon' ? 'pokemon' : 'bikip',
       p_ref: selected.key,
       p_price: price,
     });
     if (error) throw error;
     void loadWallet();
-    Object.assign(marketState, { okMsg: `Đã trả ${MARKET_FEE_COINS} xu phí — đang chờ máy live nhận ký gửi…` });
-    renderMarketDialog();
-    const row = await pollPortalAction('market_listings', id, 20000);
-    if (!row) {
-      marketState.okMsg = `Đã đăng "${selected.name}" giá ${fmtNum(price)} xu. Máy live chưa phản hồi — gian hàng sẽ lên chợ khi máy live chạy (không nhận được thì tự hoàn ${MARKET_FEE_COINS} xu).`;
-    } else if (row.status === 'active') {
-      marketState.okMsg = `Đã lên chợ "${selected.name}" giá ${fmtNum(price)} xu · hạn ${MARKET_LISTING_DAYS} ngày.`;
-    } else {
-      Object.assign(marketState, { okMsg: '', error: `${row.message || 'Máy live không nhận ký gửi.'}` });
-    }
+    marketState.okMsg = `Đã lên chợ "${selected.name}" giá ${fmtNum(price)} xu · hạn ${MARKET_LISTING_DAYS} ngày. Người khác mua được ngay, kể cả khi tắt live.`;
     Object.assign(marketState, { tab: 'board', filter: 'mine', pickId: '' });
   } catch (err) {
     Object.assign(marketState, { error: errText(err), okMsg: '' });
@@ -4168,7 +4206,7 @@ async function marketSubmitListing(selected, price) {
     marketBusy = false;
     void loadWallet();
     await loadMarketRemote();
-    if (myId) void loadProfile(myId);
+    if (myId) await loadProfile(myId);
     renderMarketDialog();
   }
 }
@@ -4263,7 +4301,7 @@ function renderMarketDialog() {
       <div class="mkt-cells">
         ${filtered.map((l) => {
           const tag = l.status && l.status !== 'active'
-            ? `<i class="mkt-cell-tag is-status is-${esc(l.status)}">${esc(l.isBought ? 'Đã mua' : (MARKET_STATUS_VI[l.status] || l.status).replace('Chờ máy live nhận', 'Chờ'))}</i>`
+            ? `<i class="mkt-cell-tag is-status is-${esc(l.status)}">${esc(l.isBought && l.status !== 'rejected' ? 'Đã mua' : (MARKET_STATUS_VI[l.status] || l.status).replace('Chờ máy live nhận', 'Chờ'))}</i>`
             : l.isMine
             ? '<i class="mkt-cell-tag is-mine">Tôi</i>'
             : (l.isShiny ? '<i class="mkt-cell-tag is-rare" title="Shiny">✦</i>'
@@ -4325,7 +4363,7 @@ function renderMarketDialog() {
         <input id="mktPriceInput" class="tool-search tnum" type="number" min="${MARKET_MIN_PRICE}" step="1" value="50" aria-label="Giá bán (xu)" placeholder="Giá > 20 xu">
         <button type="button" class="primary btn-sm" id="btnMktListSubmit"${marketBusy ? ' disabled' : ''}>Đăng bán · trả ${MARKET_FEE_COINS} xu</button>
       </div>
-      <div class="mkt-sell-note">Phí đăng ${MARKET_FEE_COINS} xu/lần, không hoàn. ${isPkm ? 'Pokémon' : 'Mảnh'} rời ${isPkm ? 'Box' : 'kho'} trong lúc rao bán; bán được thì nhận đủ giá ngay, sau ${MARKET_LISTING_DAYS} ngày chưa bán thì tự trở về.</div>
+      <div class="mkt-sell-note">Phí đăng ${MARKET_FEE_COINS} xu/lần, không hoàn. ${isPkm ? 'Pokémon' : 'Mảnh'} rời ${isPkm ? 'Box' : 'kho'} trong lúc rao bán; bán được thì nhận đủ giá, sau ${MARKET_LISTING_DAYS} ngày chưa bán thì tự trở về.</div>
     </div>` : `<p class="muted mkt-empty">${isPkm
       ? 'Box chưa có Pokémon nào để bán (chỉ bán Pokémon trong Box — chuyển từ Túi vào Box bằng lệnh "xep" trên live).'
       : 'Chưa có mảnh bí kíp nào bán được (chỉ bán mảnh của bí kíp chưa mở khóa).'}</p>`;
