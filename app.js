@@ -4700,7 +4700,7 @@ async function loadMarketRemote() {
     // Việc định kỳ của chợ (trả hàng quá hạn...) — chạy nền song song, không chặn tải danh sách.
     if (Date.now() - marketTickAt > 60000) {
       marketTickAt = Date.now();
-      void sb.rpc('market_tick').catch(() => {});
+      void sb.rpc('market_tick').then(() => {}, () => {});
     }
     const nowIso = new Date().toISOString();
     const [act, mine] = await Promise.all([
