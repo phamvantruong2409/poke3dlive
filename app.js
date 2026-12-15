@@ -1519,14 +1519,14 @@ function renderDetail() {
     const maxStat = Math.max(...scaled, 1);
     stats = vals.map((x, i) => {
       const w = Math.min(100, (scaled[i] / maxStat) * 100);
-      const isTop = scaled[i] >= maxStat * 0.999;
+      const natCls = nat.up === x.k ? ' is-nat-up' : (nat.down === x.k ? ' is-nat-dn' : '');
       const natTag = nat.up === x.k
         ? '<span class="srow-nat-up" title="Tính cách tăng +10%">▲+10%</span>'
         : (nat.down === x.k ? '<span class="srow-nat-dn" title="Tính cách giảm -10%">▼-10%</span>' : '');
       const dTag = x.delta !== 0
         ? `<span class="stat-delta ${x.delta > 0 ? 'is-up' : 'is-dn'}">${x.delta > 0 ? '+' : ''}${x.delta}</span>`
         : '';
-      return `<div class="srow${isTop ? ' is-top' : ''}" title="${esc(x.label)}: ${x.baseV} → ${x.newV}"><div class="srow-top"><span>${STAT_SHORT[x.k] || x.label}${natTag}</span><span class="srow-vals">${dTag}<b>${x.newV}</b></span></div><div class="sbar"><i style="width:${w.toFixed(1)}%"></i></div></div>`;
+      return `<div class="srow${natCls}" title="${esc(x.label)}: ${x.baseV} → ${x.newV}"><div class="srow-top"><span>${STAT_SHORT[x.k] || x.label}${natTag}</span><span class="srow-vals">${dTag}<b>${x.newV}</b></span></div><div class="sbar"><i style="width:${w.toFixed(1)}%"></i></div></div>`;
     }).join('');
   } else if (st) {
     const effVal = (k) => Math.max(1, Math.round(n0(st[k]) * natMul(k)));
@@ -1538,11 +1538,11 @@ function renderDetail() {
       const rawV = effVal(k);
       const val = scaled[i];
       const w = Math.min(100, (val / maxStat) * 100);
-      const isTop = val >= maxStat * 0.999;
+      const natCls = nat.up === k ? ' is-nat-up' : (nat.down === k ? ' is-nat-dn' : '');
       const natTag = nat.up === k
         ? '<span class="srow-nat-up" title="Tính cách tăng +10%">▲+10%</span>'
         : (nat.down === k ? '<span class="srow-nat-dn" title="Tính cách giảm -10%">▼-10%</span>' : '');
-      return `<div class="srow${isTop ? ' is-top' : ''}" title="${esc(label)}: ${rawV}"><div class="srow-top"><span>${STAT_SHORT[k] || label}${natTag}</span><b>${rawV}</b></div><div class="sbar"><i style="width:${w.toFixed(1)}%"></i></div></div>`;
+      return `<div class="srow${natCls}" title="${esc(label)}: ${rawV}"><div class="srow-top"><span>${STAT_SHORT[k] || label}${natTag}</span><b>${rawV}</b></div><div class="sbar"><i style="width:${w.toFixed(1)}%"></i></div></div>`;
     }).join('');
   }
 
@@ -2710,11 +2710,10 @@ function renderMegaDetail(mg) {
     const mv = n0(s50m[i]);
     const delta = mv - bv;
     const w = Math.min(100, (scaled50[i] / max50) * 100);
-    const isTop = scaled50[i] >= max50 * 0.999;
     const dTag = delta !== 0
       ? `<span class="stat-delta ${delta > 0 ? 'is-up' : 'is-dn'}">${delta > 0 ? '+' : ''}${delta}</span>`
       : '';
-    return `<div class="srow${isTop ? ' is-top' : ''}" title="${esc(label)}: ${bv} → ${mv}"><div class="srow-top"><span>${STAT_SHORT[k] || label}</span><span class="srow-vals">${dTag}<b>${mv}</b></span></div><div class="sbar"><i style="width:${w.toFixed(1)}%"></i></div></div>`;
+    return `<div class="srow" title="${esc(label)}: ${bv} → ${mv}"><div class="srow-top"><span>${STAT_SHORT[k] || label}</span><span class="srow-vals">${dTag}<b>${mv}</b></span></div><div class="sbar"><i style="width:${w.toFixed(1)}%"></i></div></div>`;
   }).join('');
 
   const bsSum = (mg.bs || []).reduce((a, b) => a + n0(b), 0);

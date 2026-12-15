@@ -1857,8 +1857,6 @@ button.bk:hover { background: var(--surface-2); border-color: var(--line-strong)
 .srow b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
 .srow .sbar { height: 4px; }
 .srow .sbar i { background: linear-gradient(90deg, #647089 0%, #aeb7cc 100%); }
-.srow.is-top b { color: var(--accent-bright); }
-.srow.is-top .sbar i { background: linear-gradient(90deg, #b88b32 0%, var(--accent-bright) 100%); }
 
 /* Compact Mega Section */
 .mega-sec {

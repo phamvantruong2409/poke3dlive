@@ -2124,6 +2124,8 @@ button:focus-visible {
 }
 .srow-nat-up { background: rgba(52, 211, 153, 0.16); color: #6ee7b7; border: 1px solid rgba(52, 211, 153, 0.40); }
 .srow-nat-dn { background: rgba(251, 113, 133, 0.16); color: #fda4af; border: 1px solid rgba(251, 113, 133, 0.40); }
+.srow.is-nat-up b { color: #34d399; }
+.srow.is-nat-dn b { color: #fb7185; }
 
 .move-lib-grid {
   display: grid;
