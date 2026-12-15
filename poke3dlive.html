@@ -39,7 +39,7 @@
           <span class="brand-tag">Cổng hồ sơ</span>
         </div>
         <div class="top-right">
-          <button id="coinBadge" class="coin-badge" type="button" title="Số dư xu của bạn — bấm để Nạp xu" aria-label="Số dư xu, bấm để nạp xu" hidden>
+          <button id="coinBadge" class="coin-badge" type="button" title="Số dư xu của bạn — bấm để Quyên góp" aria-label="Số dư xu, bấm để quyên góp" hidden>
             <svg class="coin-svg" viewBox="0 0 20 20" width="15" height="15" aria-hidden="true"><circle cx="10" cy="10" r="7.5" fill="#f59e0b" stroke="#b45309" stroke-width="1.5"/><circle cx="10" cy="10" r="4.6" fill="none" stroke="#fef3c7" stroke-width="1.2"/></svg>
             <strong id="topCoinCount" class="tnum">0</strong>
             <span class="coin-label">xu</span>
@@ -249,9 +249,9 @@
 
             <button type="button" class="hub-ev-slide" id="hubTopupEv" data-quick-topup="pack_first" style="--ev-bg: url('assets/bg/battle-neon.jpg');">
               <div class="hub-ev-info">
-                <span id="hubTopupEvTag" class="hub-ev-tag is-gold">KHUYẾN MÃI NẠP ĐẦU</span>
+                <span id="hubTopupEvTag" class="hub-ev-tag is-gold">ƯU ĐÃI ỦNG HỘ ĐẦU</span>
                 <strong id="hubTopupEvTitle" class="hub-ev-title">50 xu chỉ 20.000đ</strong>
-                <span class="hub-ev-sub">Quét VietQR TPBank · Hóa đơn điền sẵn</span>
+                <span class="hub-ev-sub">Quét VietQR TPBank · Thông tin ủng hộ điền sẵn</span>
               </div>
               <img class="hub-ev-art" src="assets/mega-thumbs/009-blastoise-mega_y.png" alt="" loading="lazy" decoding="async">
             </button>
@@ -327,8 +327,8 @@
               <svg viewBox="0 0 22 22" width="18" height="18"><rect x="2.8" y="5.2" width="16.4" height="11.6" rx="2.4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M2.8 9.2h16.4M6.8 13.2h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
             </span>
             <div class="hub-card-text">
-              <span class="hub-card-title">Nạp xu</span>
-              <span id="hubTopupBadge" class="hub-card-badge badge-gold tnum">Nạp đầu 50 xu · 20k</span>
+              <span class="hub-card-title">Quyên góp</span>
+              <span id="hubTopupBadge" class="hub-card-badge badge-gold tnum">Ủng hộ đầu 50 xu · 20k</span>
             </div>
             <img class="hub-card-art" src="assets/mega-thumbs/009-blastoise-mega_y.png" alt="" loading="eager" decoding="async">
           </button>
@@ -549,7 +549,7 @@
           </div>
           <button type="button" class="shop-topup-btn" data-go-tab="topup">
             <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M16 7.5A6.5 6.5 0 0 0 4.2 6M4 12.5A6.5 6.5 0 0 0 15.8 14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M16.6 3.2v4.6H12M3.4 16.8v-4.6H8" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            Nạp thêm xu
+            Quyên góp
           </button>
         </header>
 
@@ -585,18 +585,18 @@
         <div id="bLast"></div>
       </div>
 
-      <!-- 6. Nạp xu (VietQR TPBank) -->
+      <!-- 6. Quyên góp (VietQR TPBank) -->
       <div id="tabTopup" hidden>
         <div class="page-back-bar">
           <button type="button" class="ghost btn-sm" data-go-tab="home">← Trang chủ</button>
-          <span class="page-crumb">Nạp xu VietQR</span>
+          <span class="page-crumb">Quyên góp</span>
         </div>
 
         <section class="tp-hero">
           <div class="tp-hero-text">
-            <span class="tp-kicker">Kho báu Poke3D</span>
-            <h2 class="tp-title">Nạp Xu</h2>
-            <p class="tp-sub">Quét VietQR bằng app ngân hàng — số tiền và nội dung đã điền sẵn.</p>
+            <span class="tp-kicker">Ủng hộ Poke3D</span>
+            <h2 class="tp-title">Quyên góp</h2>
+            <p class="tp-sub">Quét VietQR bằng app ngân hàng — số tiền và nội dung ủng hộ đã điền sẵn.</p>
             <div class="tp-balance">
               <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="#f59e0b" stroke="#b45309" stroke-width="1.5"/><circle cx="10" cy="10" r="4.8" fill="none" stroke="#fef3c7" stroke-width="1.3"/></svg>
               Số dư <b id="topupBalance" class="tnum">0</b> xu
@@ -617,36 +617,36 @@
         <section class="panel-sec">
           <div class="sec-bar">
             <div class="sec-title-wrap">
-              <h2 class="sec">Đơn đã nạp</h2>
+              <h2 class="sec">Lịch sử ủng hộ</h2>
             </div>
           </div>
           <div id="topupHistory" class="topup-history">
-            <p class="muted" style="margin:0;">Chưa có đơn nạp thành công nào.</p>
+            <p class="muted" style="margin:0;">Chưa có lượt ủng hộ thành công nào.</p>
           </div>
         </section>
       </div>
 
-      <!-- 6b. Hóa đơn nạp xu (trang riêng, mở sau khi bấm Nạp) -->
+      <!-- 6b. Thông tin ủng hộ (trang riêng, mở sau khi bấm Ủng hộ) -->
       <div id="tabInvoice" hidden>
         <div class="page-back-bar">
-          <button type="button" class="ghost btn-sm" data-go-tab="topup">← Chọn gói khác</button>
-          <span class="page-crumb">Hóa đơn nạp xu</span>
+          <button type="button" class="ghost btn-sm" data-go-tab="topup">← Chọn mức khác</button>
+          <span class="page-crumb">Thông tin ủng hộ</span>
         </div>
 
         <section id="topupInvoiceWrap" class="panel-sec">
           <div class="sec-bar">
             <div class="sec-title-wrap">
-              <h2 class="sec">Hóa đơn nạp xu <span id="invCodeTitle" class="count-pill"></span></h2>
+              <h2 class="sec">Thông tin ủng hộ <span id="invCodeTitle" class="count-pill"></span></h2>
               <span class="sec-sub">Quét bằng app ngân hàng — số tiền và nội dung đã điền sẵn</span>
             </div>
           </div>
           <div class="topup-invoice">
             <div class="topup-qr-box">
-              <img id="invQrImg" src="" alt="Mã VietQR nạp xu">
+              <img id="invQrImg" src="" alt="Mã VietQR ủng hộ">
               <p>Mở app ngân hàng quét mã trên.<br><b>Số tiền &amp; nội dung đã điền sẵn!</b></p>
             </div>
             <div class="topup-info">
-              <div class="inv-row"><span>Gói nạp</span><strong id="invPkgName">—</strong></div>
+              <div class="inv-row"><span>Mức ủng hộ</span><strong id="invPkgName">—</strong></div>
               <div class="inv-row"><span>Số tiền cần chuyển</span><span class="inv-val"><strong id="invAmount" class="inv-amount">—</strong><button type="button" class="copy-chip" data-copy-target="amount">Copy</button></span></div>
               <div class="inv-row"><span>Ngân hàng</span><strong>TPBank (TPB)</strong></div>
               <div class="inv-row"><span>Số tài khoản</span><span class="inv-val"><code>13324092000</code><button type="button" class="copy-chip" data-copy-text="13324092000">Copy</button></span></div>
@@ -654,7 +654,7 @@
               <div class="inv-row"><span>Nội dung chuyển khoản</span><span class="inv-val"><code id="invContent" class="inv-code">—</code><button type="button" class="copy-chip" data-copy-target="content">Copy</button></span></div>
               <div class="inv-row"><span>Thời gian còn lại</span><strong id="invTimer" class="inv-timer">15:00</strong></div>
               <div class="inv-security-note">
-                <b>An toàn:</b> Mọi bước nhập PIN / FaceID / OTP đều diễn ra trong app ngân hàng của bạn. Khi gắn webhook backend (SePay / payOS), xu sẽ tự cộng ngay khi tiền về tài khoản.
+                <b>An toàn:</b> Mọi bước nhập PIN / FaceID / OTP đều diễn ra trong app ngân hàng của bạn. Khi chuyển đúng số tiền và nội dung, xu quà cảm ơn sẽ tự cộng ngay khi tiền về tài khoản.
               </div>
               <p id="invCopyMsg" class="msg ok" role="status"></p>
               <div id="invStatus" class="inv-status" aria-live="polite"></div>
@@ -666,13 +666,13 @@
           <div class="inv-success-ico" aria-hidden="true">
             <svg viewBox="0 0 48 48" width="56" height="56"><circle cx="24" cy="24" r="21" fill="rgba(52,211,153,.16)" stroke="#34d399" stroke-width="2.5"/><path d="M14.5 24.5l6.5 6.5 13-14" fill="none" stroke="#6ee7b7" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </div>
-          <h2 class="inv-success-title">Nạp thành công!</h2>
+          <h2 class="inv-success-title">Ủng hộ thành công!</h2>
           <div class="inv-success-coins tnum">+<span id="invOkCoins">0</span> xu</div>
-          <p class="inv-success-sub">Đơn <b id="invOkCode">—</b> · <span id="invOkAmount">—</span></p>
+          <p class="inv-success-sub">Mã <b id="invOkCode">—</b> · <span id="invOkAmount">—</span></p>
           <div class="inv-success-bal">Số dư hiện tại: <b id="invOkBalance" class="tnum">0</b> xu</div>
           <div class="inv-success-actions">
             <button type="button" class="primary" data-go-tab="shop">Vào cửa hàng</button>
-            <button type="button" class="ghost" data-go-tab="topup">Nạp thêm</button>
+            <button type="button" class="ghost" data-go-tab="topup">Ủng hộ thêm</button>
           </div>
         </section>
       </div>
@@ -777,6 +777,6 @@
   <script src="bikip-catalog.js?v=20261214sync2"></script>
   <script src="mega-forms-catalog.js?v=20261214fusion2"></script>
   <script src="type-chart.js?v=20261214dex1"></script>
-  <script type="module" src="app.js?v=20261215ball2"></script>
+  <script type="module" src="app.js?v=20261215donate1"></script>
 </body>
 </html>

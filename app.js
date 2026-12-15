@@ -326,6 +326,29 @@ const viewerId = (() => {
   }
 })();
 const onlineChannel = sb.channel('portal-online-v1', { config: { presence: { key: crypto.randomUUID() } } });
+let onlineSubscribed = false;
+let onlineLastTrackKey = '';
+const onlinePresenceState = { tiktokId: '', displayName: '', tab: 'auth', since: new Date().toISOString() };
+
+function syncOnlinePresence(patch = null, force = false) {
+  if (patch && typeof patch === 'object') {
+    if ('tiktokId' in patch) onlinePresenceState.tiktokId = String(patch.tiktokId || '');
+    if ('displayName' in patch) onlinePresenceState.displayName = String(patch.displayName || '');
+    if ('tab' in patch) onlinePresenceState.tab = String(patch.tab || 'home');
+  }
+  const payload = {
+    viewerId,
+    since: onlinePresenceState.since,
+    tab: onlinePresenceState.tab || 'home',
+  };
+  if (onlinePresenceState.tiktokId) payload.tiktokId = onlinePresenceState.tiktokId;
+  if (onlinePresenceState.displayName) payload.displayName = onlinePresenceState.displayName;
+  const key = `${payload.tiktokId || ''}|${payload.displayName || ''}|${payload.tab}`;
+  if (!onlineSubscribed || (!force && key === onlineLastTrackKey)) return;
+  onlineLastTrackKey = key;
+  void onlineChannel.track(payload);
+}
+
 onlineChannel
   .on('presence', { event: 'sync' }, () => {
     const viewers = new Set();
@@ -336,15 +359,20 @@ onlineChannel
     $('onlineBadge').classList.add('is-connected');
   })
   .subscribe(async (status) => {
-    if (status === 'SUBSCRIBED') await onlineChannel.track({ viewerId });
-    else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+    if (status === 'SUBSCRIBED') {
+      onlineSubscribed = true;
+      syncOnlinePresence(null, true);
+    } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+      onlineSubscribed = false;
       $('onlineCount').textContent = '—';
       $('onlineBadge').classList.remove('is-connected');
+    } else if (status === 'CLOSED') {
+      onlineSubscribed = false;
     }
   });
 window.addEventListener('pagehide', () => { void onlineChannel.untrack(); });
 window.addEventListener('pageshow', (event) => {
-  if (event.persisted) void onlineChannel.track({ viewerId });
+  if (event.persisted) syncOnlinePresence(null, true);
 });
 let channel = null;
 let pollTimer = null;
@@ -421,7 +449,7 @@ const ERR_VI = {
   box_only_swap: 'Trên web chỉ được đổi vị trí giữa các Box (Box 1–6). Muốn đổi với Túi, hãy dùng lệnh "xep" trên live.',
   invalid_mega_key: 'Dạng Mega không hợp lệ.',
   too_many_pending: 'Bạn vừa làm quá nhiều việc trong lúc tắt live — đợi bật live rồi làm tiếp.',
-  not_enough_coins: 'Không đủ xu. Hãy nạp thêm xu nhé!',
+  not_enough_coins: 'Không đủ xu. Hãy vào Quyên góp để ủng hộ thêm nhé!',
   box_max: 'Bạn đã mở đủ 6/6 Box.',
   invalid_item: 'Vật phẩm không hợp lệ.',
   invalid_qty: 'Số lượng không hợp lệ.',
@@ -429,9 +457,9 @@ const ERR_VI = {
   no_move_card: 'Bạn chưa có Thẻ Đổi Chiêu Thức (mua trong Cửa hàng).',
   move_card_required: 'Đổi chiêu cần 1 Thẻ Đổi Chiêu Thức.',
   invalid_move_swap: 'Yêu cầu đổi chiêu không hợp lệ.',
-  first_topup_used: 'Bạn đã dùng khuyến mãi nạp đầu rồi.',
-  too_many_orders: 'Bạn vừa tạo quá nhiều hoá đơn, vui lòng đợi một lúc.',
-  invalid_package: 'Gói nạp không hợp lệ.',
+  first_topup_used: 'Bạn đã dùng ưu đãi ủng hộ lần đầu rồi.',
+  too_many_orders: 'Bạn vừa tạo quá nhiều mã ủng hộ, vui lòng đợi một lúc.',
+  invalid_package: 'Mức ủng hộ không hợp lệ.',
 };
 const errText = (err) => {
   const m = String(err?.message || err || '');
@@ -452,6 +480,9 @@ async function route() {
   }
   const { data: { session } } = await sb.auth.getSession();
   if (!session) {
+    myId = '';
+    myUserId = '';
+    syncOnlinePresence({ tiktokId: '', displayName: '', tab: 'auth' });
     $('who').hidden = true;
     show('viewAuth');
     return;
@@ -473,6 +504,7 @@ async function route() {
     }
     myId = acc.tiktok_id;
     myUserId = uid;
+    syncOnlinePresence({ tiktokId: acc.tiktok_id, tab: 'home' });
     switchProfileTab('home');
     await loadProfile(acc.tiktok_id);
     startProfileWatch(acc.tiktok_id, uid);
@@ -496,6 +528,9 @@ async function route() {
     return;
   }
   await sb.auth.signOut();
+  myId = '';
+  myUserId = '';
+  syncOnlinePresence({ tiktokId: '', displayName: '', tab: 'auth' });
   show('viewAuth');
   setMsg($('authMsg'), 'Tài khoản này không còn gắn với ID TikTok nào. Hãy đăng nhập hoặc tạo lại.');
 }
@@ -1058,6 +1093,9 @@ function renderProfile(tiktokId, row) {
   lastProfileStamp = row?.updated_at || '';
   const d = row?.data || null;
   const displayName = row?.display_name || tiktokId;
+  if (myId === tiktokId) {
+    syncOnlinePresence({ tiktokId, displayName: row?.display_name || '' });
+  }
   $('pName').textContent = displayName;
   $('pHandle').textContent = '@' + tiktokId;
   if ($('hubPlayerName')) $('hubPlayerName').textContent = displayName;
@@ -2364,6 +2402,7 @@ let guestReturnView = 'viewAuth';
 function switchProfileTab(name) {
   mountCodexPanel(false);
   const target = name || 'home';
+  syncOnlinePresence({ tab: target });
   document.querySelectorAll('.ptab').forEach((x) => {
     const on = x.dataset.ptab === target;
     x.classList.toggle('on', on);
@@ -3254,23 +3293,23 @@ $('codexDialog')?.addEventListener('click', (e) => {
 });
 $('codexDialog')?.addEventListener('close', () => { openCxAbilityId = null; });
 
-// ---- Trang chủ Hub, Số dư xu, Cửa hàng & Nạp xu VietQR (TPBank)
+// ---- Trang chủ Hub, Số dư xu, Cửa hàng & Quyên góp VietQR (TPBank)
 const TOPUP_BANK = {
   bankId: 'TPB',
   bankName: 'TPBank',
   accountNo: '13324092000',
   accountName: 'PHAM VAN TRUONG',
 };
-// 1 xu = 1.000đ. Khuyến mãi nạp đầu: 50 xu chỉ 20.000đ, mỗi tài khoản 1 lần.
+// 1 xu = 1.000đ. Ưu đãi ủng hộ đầu: 50 xu chỉ 20.000đ, mỗi tài khoản 1 lần.
 const TOPUP_PACKAGES = [
-  { id: 'pack_first', name: 'Khuyến mãi nạp đầu', coins: 50, bonus: 0, priceVnd: 20000, listPriceVnd: 50000, badge: '−60%', firstOnly: true },
-  { id: 'pack_50', name: 'Gói Khởi Đầu', coins: 50, bonus: 0, priceVnd: 50000, badge: '' },
-  { id: 'pack_150', name: 'Gói Chiến Binh', coins: 150, bonus: 0, priceVnd: 150000, badge: 'Phổ biến' },
-  { id: 'pack_350', name: 'Gói Đại Gia', coins: 350, bonus: 0, priceVnd: 350000, badge: '' },
+  { id: 'pack_first', name: 'Ưu đãi ủng hộ đầu', coins: 50, bonus: 0, priceVnd: 20000, listPriceVnd: 50000, badge: '−60%', firstOnly: true },
+  { id: 'pack_50', name: 'Mức Khởi Đầu', coins: 50, bonus: 0, priceVnd: 50000, badge: '' },
+  { id: 'pack_150', name: 'Mức Chiến Binh', coins: 150, bonus: 0, priceVnd: 150000, badge: 'Phổ biến' },
+  { id: 'pack_350', name: 'Mức Đại Gia', coins: 350, bonus: 0, priceVnd: 350000, badge: '' },
 ];
 
-// Đã dùng khuyến mãi nạp đầu chưa: đọc cờ do máy chủ nạp xu ghi vào hồ sơ (khi có webhook SePay/payOS).
-// Máy chủ PHẢI tự chặn giá 20.000đ từ lần nạp thứ 2 — đây chỉ là ẩn/hiện trên web.
+// Đã dùng ưu đãi ủng hộ đầu chưa: đọc cờ do máy chủ ghi vào hồ sơ (khi có webhook SePay/payOS).
+// Máy chủ PHẢI tự chặn giá 20.000đ từ lần ủng hộ thứ 2 — đây chỉ là ẩn/hiện trên web.
 function hasUsedFirstTopup(d = lastProfile) {
   if (walletReady) return Boolean(wallet?.first_topup_done) || n0(wallet?.topup_count) > 0;
   return Boolean(d?.firstTopupDone || d?.wallet?.firstTopupDone)
@@ -3367,11 +3406,11 @@ function syncCoinDisplay(d) {
   if ($('topCoinCount')) $('topCoinCount').textContent = fmtNum(currentCoins);
   if ($('hubCoins')) $('hubCoins').textContent = fmtNum(currentCoins);
   if ($('topupBalance')) $('topupBalance').textContent = fmtNum(currentCoins);
-  // Đã dùng khuyến mãi nạp đầu → trang chủ quảng cáo giá thường
+  // Đã dùng ưu đãi ủng hộ đầu → trang chủ hiển thị mức thường
   const firstUsed = hasUsedFirstTopup(d);
-  if ($('hubTopupBadge')) $('hubTopupBadge').textContent = firstUsed ? '50 xu · 50k' : 'Nạp đầu 50 xu · 20k';
-  if ($('hubTopupEvTag')) $('hubTopupEvTag').textContent = firstUsed ? 'NẠP XU' : 'KHUYẾN MÃI NẠP ĐẦU';
-  if ($('hubTopupEvTitle')) $('hubTopupEvTitle').textContent = firstUsed ? 'Gói 50 xu · 50.000đ' : '50 xu chỉ 20.000đ';
+  if ($('hubTopupBadge')) $('hubTopupBadge').textContent = firstUsed ? '50 xu · 50k' : 'Ủng hộ đầu 50 xu · 20k';
+  if ($('hubTopupEvTag')) $('hubTopupEvTag').textContent = firstUsed ? 'QUYÊN GÓP' : 'ƯU ĐÃI ỦNG HỘ ĐẦU';
+  if ($('hubTopupEvTitle')) $('hubTopupEvTitle').textContent = firstUsed ? 'Mức 50 xu · 50.000đ' : '50 xu chỉ 20.000đ';
   if ($('hubTopupEv')) $('hubTopupEv').dataset.quickTopup = firstUsed ? 'pack_50' : 'pack_first';
   checkActiveInvoicePaid(d);
 }
@@ -3578,7 +3617,7 @@ function updateShopItemTotals() {
       ? '🔒 Tạm khóa'
       : it.marketType
         ? (it.actionLabel || 'Vào sàn')
-        : (megaLocked ? 'Đang thuê' : (lacking ? 'Nạp thêm xu' : `Mua${qty > 1 ? ` ×${qty}` : ''} · ${fmtNum(total)} xu`));
+        : (megaLocked ? 'Đang thuê' : (lacking ? 'Ủng hộ thêm' : `Mua${qty > 1 ? ` ×${qty}` : ''} · ${fmtNum(total)} xu`));
   }
   const msg = $('sidMsg');
   if (msg) setMsg(msg, shopSel.msg, shopSel.ok);
@@ -3716,9 +3755,9 @@ function buildVietQrUrl(amountVnd, content) {
   return `https://img.vietqr.io/image/${TOPUP_BANK.bankId}-${TOPUP_BANK.accountNo}-compact2.png?amount=${encodeURIComponent(amountVnd)}&addInfo=${encodeURIComponent(content)}&accountName=${encodeURIComponent(TOPUP_BANK.accountName)}`;
 }
 
-// Nội dung chuyển khoản = tiền tố ngẫu nhiên + mã số 6 chữ số. Máy chủ nạp xu (webhook) đối soát theo MÃ SỐ
+// Nội dung chuyển khoản = tiền tố ngẫu nhiên + mã số 6 chữ số. Máy chủ (webhook) đối soát theo MÃ SỐ
 // (orderNumber), không theo tiền tố — ngân hàng có thể đổi hoa/thường hoặc cắt bớt chữ trong nội dung.
-const TOPUP_CODE_PREFIXES = ['Chuyentien', 'Naptien', 'Napxu', 'Quetma'];
+const TOPUP_CODE_PREFIXES = ['Chuyentien', 'Quetma'];
 
 function makeOrderCode() {
   const used = new Set(loadTopupOrders().map((o) => String(o.orderNumber || String(o.orderCode || '').replace(/\D/g, ''))));
@@ -3744,8 +3783,8 @@ function updateInvoiceTimer() {
   el.textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
-// ---- Trạng thái hóa đơn: "Tôi đã chuyển khoản" → chờ xác nhận → "Nạp thành công" khi hồ sơ báo đơn đã trả.
-// Máy chủ nạp xu (webhook SePay/payOS) ghi vào hồ sơ: coins mới + topupHistory [{ orderNumber, orderCode, coins, amount, status: 'PAID', paidAt }].
+// ---- Trạng thái ủng hộ: "Tôi đã chuyển khoản" → chờ xác nhận → "Ủng hộ thành công" khi hồ sơ báo đã ghi nhận.
+// Máy chủ (webhook SePay/payOS) ghi vào hồ sơ: coins mới + topupHistory [{ orderNumber, orderCode, coins, amount, status: 'PAID', paidAt }].
 function updateLocalOrder(orderCode, patch) {
   const list = loadTopupOrders();
   const idx = list.findIndex((o) => o.orderCode === orderCode);
@@ -3779,7 +3818,7 @@ function renderInvoiceStatus() {
       <div>
         <b>Đang chờ ngân hàng xác nhận…</b>
         <small>${expired
-          ? 'Hóa đơn đã hết hạn — nếu bạn đã chuyển đúng số tiền và nội dung, xu vẫn được cộng khi tiền về.'
+          ? 'Mã ủng hộ đã hết hạn — nếu bạn đã chuyển đúng số tiền và nội dung, xu vẫn được cộng khi tiền về.'
           : 'Thường mất 10–60 giây. Cứ để nguyên trang này, xu sẽ tự cộng và báo thành công.'}</small>
       </div>
     </div>`;
@@ -3946,11 +3985,11 @@ function renderTopup() {
         <span class="tp-promo-shine" aria-hidden="true"></span>
         <div class="tp-promo-art">${coinPileSvg(2)}</div>
         <div class="tp-promo-body">
-          <span class="tp-promo-tag">Khuyến mãi nạp đầu · chỉ 1 lần</span>
+          <span class="tp-promo-tag">Ưu đãi ủng hộ đầu · chỉ 1 lần</span>
           <div class="tp-promo-coins tnum">${fmtNum(promo.coins + promo.bonus)}<small> xu</small></div>
           <div class="tp-promo-price tnum">${promo.listPriceVnd ? `<s>${fmtVnd(promo.listPriceVnd)}</s>` : ''}<b>${fmtVnd(promo.priceVnd)}</b>${promo.badge ? `<span class="tp-off">${esc(promo.badge)}</span>` : ''}</div>
         </div>
-        <button type="button" class="tp-btn is-gold" data-topup-pkg="${esc(promo.id)}">Nạp ngay</button>
+        <button type="button" class="tp-btn is-gold" data-topup-pkg="${esc(promo.id)}">Ủng hộ ngay</button>
       </div>` : '';
     const tierHtml = tiers.map((p, i) => {
       const lvl = Math.min(3, i + 1);
@@ -3961,12 +4000,12 @@ function renderTopup() {
           <div class="tp-tier-art">${coinPileSvg(lvl)}</div>
           <div class="tp-tier-coins tnum">${fmtNum(p.coins + p.bonus)}<small> xu</small></div>
           <div class="tp-tier-price tnum">${fmtVnd(p.priceVnd)}</div>
-          <button type="button" class="tp-btn${lvl === 3 ? ' is-gold' : ''}" data-topup-pkg="${esc(p.id)}">Nạp</button>
+          <button type="button" class="tp-btn${lvl === 3 ? ' is-gold' : ''}" data-topup-pkg="${esc(p.id)}">Ủng hộ</button>
         </div>`;
     }).join('');
     pkgHost.innerHTML = `${promoHtml}<div class="tp-tiers">${tierHtml}</div>`;
   }
-  // Chỉ hiện đơn đã nạp thành công (máy chủ nạp xu xác nhận), không hiện đơn mới tạo / chưa thanh toán.
+  // Chỉ hiện lượt đã ủng hộ thành công (máy chủ xác nhận), không hiện mã mới tạo / chưa chuyển.
   const histHost = $('topupHistory');
   if (histHost) {
     const fromProfile = walletReady
@@ -4002,7 +4041,7 @@ function renderTopup() {
             <span class="topup-paid">Đã cộng xu</span>
           </div>`;
       }).join('')
-      : '<p class="muted" style="margin:0;">Chưa có đơn nạp thành công nào.</p>';
+      : '<p class="muted" style="margin:0;">Chưa có lượt ủng hộ thành công nào.</p>';
   }
 }
 
@@ -4590,7 +4629,7 @@ $('marketDialog')?.addEventListener('click', (e) => {
     const listing = getAllMarketListings(marketState.type).find((x) => x.id === buyBtn.dataset.mktBuy);
     if (!listing) return;
     if (currentCoins < listing.price) {
-      marketState.error = `Bạn cần ${fmtNum(listing.price)} xu để mua "${listing.name}" (hiện có ${fmtNum(currentCoins)} xu). Hãy nạp thêm xu nhé!`;
+      marketState.error = `Bạn cần ${fmtNum(listing.price)} xu để mua "${listing.name}" (hiện có ${fmtNum(currentCoins)} xu). Hãy vào Quyên góp để ủng hộ thêm nhé!`;
       marketState.okMsg = '';
       renderMarketDialog();
       return;
@@ -4615,7 +4654,7 @@ $('marketDialog')?.addEventListener('click', (e) => {
       return;
     }
     if (currentCoins < MARKET_FEE_COINS) {
-      marketState.error = `Cần ${MARKET_FEE_COINS} xu phí đăng (hiện có ${fmtNum(currentCoins)} xu). Hãy nạp thêm xu nhé!`;
+      marketState.error = `Cần ${MARKET_FEE_COINS} xu phí đăng (hiện có ${fmtNum(currentCoins)} xu). Hãy vào Quyên góp để ủng hộ thêm nhé!`;
       marketState.okMsg = '';
       renderMarketDialog();
       return;
@@ -4701,7 +4740,7 @@ function playChestAnimation(isDemo, qty = 1) {
   const count = Math.max(1, Math.min(5, Math.floor(Number(qty) || 1)));
   const cost = 30 * count;
   if (!isDemo && currentCoins < cost) {
-    renderChestDialog([], 'idle', `Bạn cần ${cost} xu để mở ${count} rương (hiện có ${currentCoins} xu). Hãy bấm "Xem thử hiệu ứng" hoặc vào Nạp xu!`);
+    renderChestDialog([], 'idle', `Bạn cần ${cost} xu để mở ${count} rương (hiện có ${currentCoins} xu). Hãy bấm "Xem thử hiệu ứng" hoặc vào Quyên góp!`);
     return;
   }
   if (!isDemo && isLocalAdminTest()) {
