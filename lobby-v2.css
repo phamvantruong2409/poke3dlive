@@ -814,6 +814,40 @@ button.ghost:hover:not(:disabled), .ghost:hover:not(:disabled) {
 .pz-lead-box { background: rgba(7, 11, 22, 0.65); border-color: rgba(148, 163, 184, 0.20); }
 .board-note { background: rgba(7, 11, 22, 0.62); border: 1px solid rgba(148, 163, 184, 0.20); color: #e2e8f0; }
 
+/* Peer Public Profile states */
+.peer-state {
+  padding: 28px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+}
+.peer-state p { margin: 0; color: #cbd5e1; font-size: 13px; }
+.peer-state-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 4px; }
+.peer-loading-sec {
+  margin-top: 12px;
+  padding: 20px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: #cbd5e1;
+  font-size: 13px;
+}
+.peer-loading-sec .spinner { width: 20px; height: 20px; margin: 0; }
+.peer-msg-sec {
+  margin-top: 12px;
+  padding: 18px 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+}
+.peer-msg-sec p { margin: 0; }
+.peer-err { color: #fca5a5; font-size: 13px; }
+
 /* Codex & Modals */
 .codex-card {
   background: rgba(13, 20, 40, 0.78);

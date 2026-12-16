@@ -19,8 +19,8 @@
     // Giải Pokémon Champions: banner + kết quả hiện tới hết 20/12. Hạn gửi đội hình (00:00 ngày 19/12) do máy chủ quyết định.
     window.PKM_CHAMPIONS_ON = Date.now() < Date.parse('2026-12-21T00:00:00+07:00');
   </script>
-  <link rel="stylesheet" href="style.css?v=20261215stat1">
-  <link rel="stylesheet" href="lobby-v2.css?v=20261216cupdemo2">
+  <link rel="stylesheet" href="style.css?v=20261216peer1">
+  <link rel="stylesheet" href="lobby-v2.css?v=20261216peer1">
   <link rel="stylesheet" href="cup-bracket.css?v=20261216sync1">
 </head>
 <body>
@@ -562,12 +562,22 @@
           <div class="sec-bar">
             <div class="sec-title-wrap">
               <h2 class="sec">Xếp hạng tuần <span id="bCount" class="muted"></span></h2>
+              <span class="sec-sub">Bấm vào người chơi để xem hồ sơ</span>
             </div>
           </div>
           <div id="bTop" class="board-card"></div>
         </section>
 
         <div id="bLast"></div>
+      </div>
+
+      <!-- 5b. Hồ sơ người chơi khác (mở khi bấm từ Bảng xếp hạng) -->
+      <div id="tabPlayer" hidden>
+        <div class="page-back-bar">
+          <button type="button" class="ghost btn-sm" id="btnPlayerBack">← Xếp hạng</button>
+          <span class="page-crumb">Hồ sơ người chơi</span>
+        </div>
+        <div id="peerProfileHost"></div>
       </div>
 
       <!-- 6. Quyên góp (VietQR TPBank) -->
@@ -765,6 +775,6 @@
   <script src="type-chart.js?v=20261214dex1"></script>
   <script src="exp-rules.js?v=20261215candy1"></script>
   <script src="cup-bracket.js?v=20261216cup4"></script>
-  <script type="module" src="app.js?v=20261216cupdemo2"></script>
+  <script type="module" src="app.js?v=20261216peer1"></script>
 </body>
 </html>

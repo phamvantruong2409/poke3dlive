@@ -2237,6 +2237,7 @@ button.bk:hover { background: var(--surface-2); border-color: var(--line-strong)
   border-radius: var(--radius-lg);
   text-align: center;
   min-width: 0;
+  cursor: pointer;
   box-shadow: var(--highlight);
   transition: transform .16s ease, border-color .16s ease, background-color .16s ease;
 }
@@ -2283,15 +2284,22 @@ button.bk:hover { background: var(--surface-2); border-color: var(--line-strong)
 
 .pz-lead-box {
   margin-top: 5px;
-  padding-top: 7px;
+  padding: 6px 8px;
   width: 100%;
-  border-top: 1px solid var(--line-soft);
+  border-radius: 8px;
+  border: 1px solid var(--line-soft);
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
   min-width: 0;
 }
+button.pz-lead-box:hover:not(:disabled) {
+  border-color: rgba(56, 189, 248, 0.55);
+  background: rgba(15, 23, 42, 0.9);
+}
+button.pz-lead-box:hover:not(:disabled) .pz-lead-text b { color: #bae6fd; }
+button.pz-lead-box:active:not(:disabled) { transform: none; }
 .pz-lead-box .av { width: 22px; height: 22px; font-size: 9.5px; }
 .pz-lead-text { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; line-height: 1.2; text-align: left; }
 .pz-lead-text small { font-size: 9.5px; color: var(--muted); }
@@ -2345,11 +2353,32 @@ button.bk:hover { background: var(--surface-2); border-color: var(--line-strong)
   border-top: 1px solid var(--line-soft);
   min-width: 0;
 }
-.brow:first-of-type { border-top: 0; }
-.brow:hover { background: rgba(255, 255, 255, 0.025); }
+button.brow {
+  width: 100%;
+  border: 0;
+  border-top: 1px solid var(--line-soft);
+  border-radius: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+.brow:first-of-type,
+.board-head + .brow,
+.bgap + .brow { border-top: 0; }
+.brow:hover,
+button.brow:hover:not(:disabled) {
+  border-color: var(--line-soft);
+  background: rgba(56, 189, 248, 0.08);
+}
+button.brow:hover:not(:disabled) .bname b { color: #bae6fd; }
+button.brow:active:not(:disabled) { transform: none; }
+button.brow:focus-visible { outline: 2px solid rgba(56, 189, 248, 0.75); outline-offset: -2px; }
 .brow.me {
   background: linear-gradient(90deg, rgba(234, 182, 77, 0.1) 0%, rgba(234, 182, 77, 0.02) 55%);
   box-shadow: inset 3px 0 0 var(--accent);
+}
+button.brow.me:hover:not(:disabled) {
+  background: linear-gradient(90deg, rgba(234, 182, 77, 0.16) 0%, rgba(56, 189, 248, 0.07) 60%);
 }
 
 .bplace {
@@ -2432,6 +2461,19 @@ button.bk:hover { background: var(--surface-2); border-color: var(--line-strong)
   min-width: 0;
 }
 .champ-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+button.champ-top {
+  width: calc(100% + 8px);
+  border: 0;
+  border-radius: 8px;
+  padding: 4px;
+  margin: -4px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+button.champ-top:hover:not(:disabled) { background: rgba(56, 189, 248, 0.1); }
+button.champ-top:hover:not(:disabled) .bname b { color: #bae6fd; }
+button.champ-top:active:not(:disabled) { transform: none; }
 .champ-place {
   font: 700 11px/1 var(--font-mono);
   padding: 4px 7px;
@@ -2978,7 +3020,7 @@ button.champ-reward:hover { border-color: var(--accent-line); color: var(--text)
   .pz-place { font-size: 8px; padding: 1px 5px; }
   .pz-name, .prize.p1 .pz-name { font-size: 10px; }
   .pz-sub { font-size: 8.5px; }
-  .pz-lead-box { flex-direction: column; gap: 2px; margin-top: 4px; padding-top: 5px; }
+  .pz-lead-box { flex-direction: column; gap: 2px; margin-top: 4px; padding: 4px 5px; }
   .pz-lead-box .av { display: none; }
   .pz-lead-text { align-items: center; text-align: center; width: 100%; }
   .pz-lead-text small { font-size: 8px; }
