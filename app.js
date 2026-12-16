@@ -2518,8 +2518,7 @@ function renderMoveSwapPanel(m) {
       ${msgHtml}
     </div>`;
   }
-  const cap = Number(m?.movePowerCap) || 0;
-  const lockTip = `Bị khóa${cap > 0 ? ` (sức mạnh > ${cap})` : ''} — Tiến hóa để mở khóa`;
+  const lockTip = 'Tiến hóa để mở khóa';
   const chip = (info) => {
     const on = info.id === to;
     const badge = info.power > 0 ? `<em>${info.power}</em>` : (info.cd > 0 ? `<em class="is-cd">${info.cd}s</em>` : '');
@@ -2541,7 +2540,7 @@ function renderMoveSwapPanel(m) {
   }
   const hasAnyChip = lib.length > 0 || lockedLib.length > 0;
   const lockNoteHtml = lockedLib.length
-    ? `<p class="move-swap-lock-note">🔒 ${lockedLib.length} chiêu mạnh${cap > 0 ? ` (> ${cap})` : ''} đang bị khóa — <b>tiến hóa để mở khóa</b>.</p>`
+    ? '<p class="move-swap-lock-note">🔒 Tiến hóa để mở khóa</p>'
     : '';
   const emptyNoteHtml = !lib.length
     ? `<p class="move-swap-empty">${fromTac ? 'Loài này không có chiêu hỗ trợ nào khác trong bộ skill.' : (lockedLib.length ? 'Chưa có chiêu tấn công nào khác mở khóa ở dạng hiện tại.' : 'Loài này không còn chiêu tấn công nào khác để đổi.')}</p>`
