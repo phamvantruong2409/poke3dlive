@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#060913">
   <meta name="color-scheme" content="dark">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
   <title>Poke3D Live — Hồ sơ người chơi</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2312141a'/%3E%3Ccircle cx='16' cy='16' r='10' fill='none' stroke='%23eab64d' stroke-width='2.2'/%3E%3Cpath d='M6 16h6.2M19.8 16H26' stroke='%23eab64d' stroke-width='2.2'/%3E%3Ccircle cx='16' cy='16' r='3.2' fill='%23eab64d'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -13,15 +16,157 @@
   <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <script>
+    // Phiên bản cổng web & tự động tải lại khi có bản mới (tránh người chơi giữ tab/cache cũ).
+    (function () {
+      const CUR = '20261216r1';
+      window.PKM_PORTAL_VERSION = CUR;
+      if (location.protocol !== 'http:' && location.protocol !== 'https:') return;
+      const RELOAD_KEY = 'pkm_portal_reloaded_v';
+      const CHECK_INTERVAL_MS = 60000;
+      const MIN_GAP_MS = 15000;
+      let lastCheck = 0;
+      let inFlight = false;
+      let reloading = false;
+      let pendingVer = '';
+      let deferTimer = null;
+      let noticeTimer = null;
+      let noticeEl = null;
+
+      try {
+        const clean = new URL(location.href);
+        if (clean.searchParams.get('_v') === CUR) {
+          clean.searchParams.delete('_v');
+          clean.searchParams.delete('_r');
+          history.replaceState(null, '', clean.pathname + clean.search + clean.hash);
+        }
+      } catch {}
+
+      function shouldDefer(nextVer) {
+        try {
+          return typeof window.PKM_DEFER_RELOAD === 'function' && Boolean(window.PKM_DEFER_RELOAD(nextVer));
+        } catch {
+          return false;
+        }
+      }
+
+      async function applyReload(nextVer, manual) {
+        if (reloading || !nextVer || nextVer === CUR) return;
+        const curParam = new URLSearchParams(location.search).get('_v');
+        if (!manual) {
+          let blocked = curParam === nextVer;
+          if (!blocked) {
+            try { blocked = sessionStorage.getItem(RELOAD_KEY) === nextVer; } catch {}
+          }
+          if (blocked) {
+            showUpdateNotice();
+            return;
+          }
+        }
+        reloading = true;
+        clearInterval(deferTimer);
+        clearTimeout(noticeTimer);
+        try { sessionStorage.setItem(RELOAD_KEY, nextVer); } catch {}
+        try {
+          if ('serviceWorker' in navigator && navigator.serviceWorker.getRegistrations) {
+            const base = location.origin + location.pathname.replace(/[^/]*$/, '');
+            const regs = await navigator.serviceWorker.getRegistrations();
+            await Promise.all(regs.filter((r) => r && r.scope && r.scope.startsWith(base)).map((r) => r.unregister()));
+          }
+        } catch {}
+        const u = new URL(location.href);
+        u.searchParams.set('_v', nextVer);
+        if (manual && curParam === nextVer) u.searchParams.set('_r', String(Date.now()));
+        else u.searchParams.delete('_r');
+        location.replace(u.toString());
+      }
+
+      function showUpdateNotice() {
+        if (noticeEl || !pendingVer || reloading) return;
+        const mount = () => {
+          if (noticeEl || !pendingVer || reloading || !document.body) return;
+          const bar = document.createElement('div');
+          bar.id = 'pkmUpdateNotice';
+          bar.setAttribute('role', 'status');
+          bar.style.cssText = 'position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:99998;display:flex;align-items:center;gap:10px;padding:9px 14px;border-radius:999px;background:rgba(12,16,28,.96);border:1px solid rgba(234,182,77,.55);color:#f8fafc;font:600 13px/1.2 "Be Vietnam Pro",system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.5);max-width:calc(100vw - 24px)';
+          const txt = document.createElement('span');
+          txt.textContent = 'Đã có bản cập nhật mới';
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.textContent = 'Tải lại ngay';
+          btn.style.cssText = 'border:0;border-radius:999px;padding:6px 12px;background:#eab64d;color:#12141a;font:700 12px/1 "Be Vietnam Pro",system-ui,sans-serif;cursor:pointer;white-space:nowrap';
+          btn.addEventListener('click', () => { void applyReload(pendingVer, true); });
+          bar.append(txt, btn);
+          document.body.appendChild(bar);
+          noticeEl = bar;
+        };
+        if (document.body) mount();
+        else document.addEventListener('DOMContentLoaded', mount, { once: true });
+      }
+
+      function triggerUpdate(nextVer) {
+        if (!nextVer || nextVer === CUR || reloading) return;
+        pendingVer = nextVer;
+        if (!shouldDefer(nextVer)) {
+          void applyReload(nextVer, false);
+          return;
+        }
+        if (!deferTimer) {
+          deferTimer = setInterval(() => {
+            if (pendingVer && !reloading && !shouldDefer(pendingVer)) void applyReload(pendingVer, false);
+          }, 2000);
+        }
+        if (!noticeTimer && !noticeEl) {
+          noticeTimer = setTimeout(showUpdateNotice, 1500);
+        }
+      }
+
+      async function checkUpdate(force) {
+        if (reloading || inFlight) return;
+        if (navigator.onLine === false) return;
+        if (pendingVer) {
+          triggerUpdate(pendingVer);
+          return;
+        }
+        const now = Date.now();
+        if (!force && now - lastCheck < MIN_GAP_MS) return;
+        lastCheck = now;
+        inFlight = true;
+        try {
+          const url = new URL('version.json', location.href);
+          url.searchParams.set('t', String(now));
+          const res = await fetch(url.toString(), { cache: 'no-store' });
+          if (!res.ok) return;
+          const data = await res.json();
+          const nextVer = String(data && data.version || '').trim();
+          if (!nextVer) return;
+          if (nextVer === CUR) {
+            try { if (sessionStorage.getItem(RELOAD_KEY) === CUR) sessionStorage.removeItem(RELOAD_KEY); } catch {}
+            return;
+          }
+          triggerUpdate(nextVer);
+        } catch {
+          /* bỏ qua lỗi mạng tạm thời */
+        } finally {
+          inFlight = false;
+        }
+      }
+
+      window.PKM_CHECK_UPDATE = checkUpdate;
+      void checkUpdate(true);
+      window.addEventListener('pageshow', (e) => { if (e && e.persisted) void checkUpdate(true); });
+      window.addEventListener('online', () => { void checkUpdate(false); });
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) void checkUpdate(false); });
+      setInterval(() => { if (!document.hidden) void checkUpdate(false); }, CHECK_INTERVAL_MS);
+    })();
     // Sự kiện Giáng Sinh 2026 (giờ Việt Nam): đổi nền + mở điểm danh; hết hạn tự trở về giao diện thường.
     window.PKM_EVENT_ON = Date.now() < Date.parse('2026-12-26T00:00:00+07:00');
     if (window.PKM_EVENT_ON) document.documentElement.classList.add('ev-noel');
     // Giải Pokémon Champions: banner + kết quả hiện tới hết 20/12. Hạn gửi đội hình (00:00 ngày 19/12) do máy chủ quyết định.
     window.PKM_CHAMPIONS_ON = Date.now() < Date.parse('2026-12-21T00:00:00+07:00');
   </script>
-  <link rel="stylesheet" href="style.css?v=20261216peer1">
-  <link rel="stylesheet" href="lobby-v2.css?v=20261216peer1">
-  <link rel="stylesheet" href="cup-bracket.css?v=20261216sync1">
+  <link rel="stylesheet" href="style.css?v=20261216r1">
+  <link rel="stylesheet" href="lobby-v2.css?v=20261216r1">
+  <link rel="stylesheet" href="cup-bracket.css?v=20261216r1">
 </head>
 <body>
   <div class="bg-grid" aria-hidden="true"></div>
@@ -765,16 +910,16 @@
   </main>
   </div>
 
-  <script src="config.js?v=20261216live1"></script>
-  <script src="form-art.js?v=20261215ash1"></script>
-  <script src="rank-medals.js"></script>
-  <script src="pvp-abilities.js?v=20261216sync1"></script>
-  <script src="move-effects-catalog.js?v=20261216sync1"></script>
-  <script src="bikip-catalog.js?v=20261216sync1"></script>
-  <script src="mega-forms-catalog.js?v=20261214fusion2"></script>
-  <script src="type-chart.js?v=20261214dex1"></script>
-  <script src="exp-rules.js?v=20261215candy1"></script>
-  <script src="cup-bracket.js?v=20261216cup4"></script>
-  <script type="module" src="app.js?v=20261216peer1"></script>
+  <script src="config.js?v=20261216r1"></script>
+  <script src="form-art.js?v=20261216r1"></script>
+  <script src="rank-medals.js?v=20261216r1"></script>
+  <script src="pvp-abilities.js?v=20261216r1"></script>
+  <script src="move-effects-catalog.js?v=20261216r1"></script>
+  <script src="bikip-catalog.js?v=20261216r1"></script>
+  <script src="mega-forms-catalog.js?v=20261216r1"></script>
+  <script src="type-chart.js?v=20261216r1"></script>
+  <script src="exp-rules.js?v=20261216r1"></script>
+  <script src="cup-bracket.js?v=20261216r1"></script>
+  <script type="module" src="app.js?v=20261216r1"></script>
 </body>
 </html>

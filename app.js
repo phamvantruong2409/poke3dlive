@@ -1,6 +1,6 @@
 // Cổng người chơi Poke3D Live — đăng ký bằng ID TikTok + mật khẩu, xác minh bằng mã bình luận, xem hồ sơ realtime.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261213geomancy';
+import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261216r1';
 
 const CFG = window.PKM_PORTAL_CONFIG || {};
 const $ = (id) => document.getElementById(id);
@@ -381,6 +381,10 @@ onlineChannel
     }
     $('onlineCount').textContent = String(viewers.size);
     $('onlineBadge').classList.add('is-connected');
+  })
+  .on('broadcast', { event: 'portal_update' }, () => {
+    // Luôn xác minh lại với version.json (có giới hạn tần suất) để tránh bị ép tải lại giả.
+    window.PKM_CHECK_UPDATE?.(false);
   })
   .subscribe(async (status) => {
     if (status === 'SUBSCRIBED') {
@@ -3759,7 +3763,8 @@ function getOwnedDexCounts() {
 
 function loadPokedex() {
   if (cxDexEntries || cxDexLoading) return cxDexLoading;
-  cxDexLoading = fetch('assets/pokedex.json?v=20261214dex1')
+  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261216r1').trim());
+  cxDexLoading = fetch(`assets/pokedex.json?v=${dexVer}`)
     .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
     .then((rows) => {
       cxDexById = new Map();
@@ -6623,4 +6628,18 @@ document.addEventListener('visibilitychange', () => {
     void loadChampion();
   }
 });
+// Hoãn tự động tải lại khi người chơi đang gửi thao tác, mở mã QR nạp hoặc đang gõ liệu.
+window.PKM_DEFER_RELOAD = () => {
+  if (optimisticInFlight > 0 || walletOptimisticPending > 0 || expQueuePending > 0) return true;
+  if (itemUse.busy || moveSwap.busy || checkin.busy || champion.busy) return true;
+  if (activeProfileTab === 'invoice') return true;
+  const el = document.activeElement;
+  if (el && !el.disabled && !el.readOnly) {
+    if (el.tagName === 'TEXTAREA' || el.tagName === 'SELECT') return true;
+    if (el.tagName === 'INPUT' && !['button', 'submit', 'reset', 'checkbox', 'radio'].includes(String(el.type || '').toLowerCase())) {
+      return true;
+    }
+  }
+  return false;
+};
 route();
