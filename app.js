@@ -413,6 +413,7 @@ let boxQuery = '';
 let boxType = 'all';
 let boxSort = 'default';
 let bkFilter = 'all';
+let activeProfileTab = 'home';
 let activeMeTab = 'team';
 let renderedBoxUids = [];
 const BOX_COUNT = 6;
@@ -435,6 +436,85 @@ let swapMode = false;
 let swapSource = null; // { slot, label }
 let swapBusy = false;
 let swapStatusTimer = null;
+
+// Ghi nhớ tab / sub-tab đang mở (URL hash + sessionStorage) để F5 / reload vẫn ở đúng trang đó.
+const NAV_STORAGE_KEY = 'pkm_portal_nav_v1';
+const PERSIST_PROFILE_TABS = new Set(['home', 'me', 'team', 'bikip', 'shop', 'bag', 'board', 'topup', 'codex']);
+const PERSIST_ME_TABS = new Set(['team', 'box']);
+const PERSIST_CX_TABS = new Set(['abilities', 'moves', 'pokedex', 'types']);
+
+function readSavedNav() {
+  let tab = '';
+  let meTab = '';
+  let boxTab = '';
+  let cx = '';
+  const rawHash = String(location.hash || '').replace(/^#/, '').trim();
+  if (rawHash && !rawHash.includes('=')) {
+    const parts = rawHash.split('/').filter(Boolean);
+    if (PERSIST_PROFILE_TABS.has(parts[0])) {
+      tab = parts[0];
+      if (tab === 'team') {
+        if (PERSIST_ME_TABS.has(parts[1])) meTab = parts[1];
+        if (meTab === 'box' && parts[2]) {
+          boxTab = parts[2] === 'all' ? 'all' : String(Math.max(1, Math.min(BOX_COUNT, Number(parts[2]) || 1)));
+        }
+      } else if (tab === 'codex' && PERSIST_CX_TABS.has(parts[1])) {
+        cx = parts[1];
+      }
+    }
+  }
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(NAV_STORAGE_KEY) || 'null');
+    if (saved && typeof saved === 'object') {
+      if (!tab && PERSIST_PROFILE_TABS.has(saved.tab)) tab = saved.tab;
+      if (!meTab && PERSIST_ME_TABS.has(saved.meTab)) meTab = saved.meTab;
+      if (!boxTab && saved.boxTab != null) {
+        boxTab = saved.boxTab === 'all' ? 'all' : String(Math.max(1, Math.min(BOX_COUNT, Number(saved.boxTab) || 1)));
+      }
+      if (!cx && PERSIST_CX_TABS.has(saved.cxTab)) cx = saved.cxTab;
+    }
+  } catch { /* ignore */ }
+  return {
+    tab: PERSIST_PROFILE_TABS.has(tab) ? tab : 'home',
+    meTab: PERSIST_ME_TABS.has(meTab) ? meTab : 'team',
+    boxTab: boxTab === 'all' ? 'all' : Math.max(1, Math.min(BOX_COUNT, Number(boxTab) || 1)),
+    cxTab: PERSIST_CX_TABS.has(cx) ? cx : 'abilities',
+  };
+}
+
+function saveNavState({ guestCodex = false } = {}) {
+  const tab = guestCodex
+    ? 'codex'
+    : (activeProfileTab === 'invoice' ? 'topup' : (PERSIST_PROFILE_TABS.has(activeProfileTab) ? activeProfileTab : 'home'));
+  const meTab = PERSIST_ME_TABS.has(activeMeTab) ? activeMeTab : 'team';
+  const boxTab = activeBoxTab === 'all' ? 'all' : Math.max(1, Math.min(BOX_COUNT, Number(activeBoxTab) || 1));
+  const cx = PERSIST_CX_TABS.has(cxTab) ? cxTab : 'abilities';
+  if (!guestCodex) {
+    try {
+      sessionStorage.setItem(NAV_STORAGE_KEY, JSON.stringify({ tab, meTab, boxTab, cxTab: cx }));
+    } catch { /* ignore */ }
+  }
+  if (String(location.hash || '').includes('=')) return; // không ghi đè hash OAuth / auth token
+  let hash = '';
+  if (tab === 'team') {
+    hash = meTab === 'box' ? (boxTab === 1 ? '#team/box' : `#team/box/${boxTab}`) : '#team';
+  } else if (tab === 'codex') {
+    hash = cx === 'abilities' ? '#codex' : `#codex/${cx}`;
+  } else if (tab !== 'home') {
+    hash = `#${tab}`;
+  }
+  const wantUrl = `${location.pathname}${location.search}${hash}`;
+  if (`${location.pathname}${location.search}${location.hash}` !== wantUrl) {
+    try { history.replaceState(null, '', wantUrl); } catch { /* ignore */ }
+  }
+}
+
+function clearSavedNav() {
+  try { sessionStorage.removeItem(NAV_STORAGE_KEY); } catch { /* ignore */ }
+  if (location.hash && !String(location.hash).includes('=')) {
+    try { history.replaceState(null, '', `${location.pathname}${location.search}`); } catch { /* ignore */ }
+  }
+}
 
 // ----------------------------------------------------------------------------- điều hướng chính
 const ERR_VI = {
@@ -515,6 +595,17 @@ async function route() {
     myUserId = '';
     syncOnlinePresence({ tiktokId: '', displayName: '', tab: 'auth' });
     $('who').hidden = true;
+    const rawHash = String(location.hash || '').replace(/^#/, '').trim();
+    if (rawHash === 'codex' || rawHash.startsWith('codex/')) {
+      const nav = readSavedNav();
+      cxTab = nav.cxTab;
+      document.querySelectorAll('[data-cx-tab]').forEach((x) => x.classList.toggle('on', x.dataset.cxTab === cxTab));
+      guestReturnView = 'viewAuth';
+      mountCodexPanel(true);
+      show('viewCodexGuest');
+      renderCodex();
+      return;
+    }
     show('viewAuth');
     return;
   }
@@ -536,8 +627,13 @@ async function route() {
     }
     myId = acc.tiktok_id;
     myUserId = uid;
-    syncOnlinePresence({ tiktokId: acc.tiktok_id, tab: 'home' });
-    switchProfileTab('home');
+    const nav = readSavedNav();
+    activeBoxTab = nav.boxTab;
+    cxTab = nav.cxTab;
+    document.querySelectorAll('[data-cx-tab]').forEach((x) => x.classList.toggle('on', x.dataset.cxTab === cxTab));
+    switchMeTab(nav.meTab, { save: false });
+    syncOnlinePresence({ tiktokId: acc.tiktok_id, tab: nav.tab });
+    switchProfileTab(nav.tab);
     startProfileWatch(acc.tiktok_id, uid);
     startWalletWatch(acc.tiktok_id);
     startBoardWatch();
@@ -560,6 +656,7 @@ async function route() {
     return;
   }
   await sb.auth.signOut();
+  clearSavedNav();
   myId = '';
   myUserId = '';
   syncOnlinePresence({ tiktokId: '', displayName: '', tab: 'auth' });
@@ -660,7 +757,7 @@ function stopLive() {
   clearInterval(boardTimer); boardTimer = null;
 }
 
-function switchMeTab(name) {
+function switchMeTab(name, { save = true } = {}) {
   activeMeTab = name || 'team';
   document.querySelectorAll('[data-me-tab]').forEach((btn) => {
     const on = btn.dataset.meTab === activeMeTab;
@@ -670,6 +767,7 @@ function switchMeTab(name) {
   document.querySelectorAll('#tabTeam [data-me-panel]').forEach((panel) => {
     panel.hidden = panel.dataset.mePanel !== activeMeTab;
   });
+  if (save) saveNavState();
 }
 
 function resetFilters() {
@@ -688,7 +786,7 @@ function resetFilters() {
   if ($('boxSort')) $('boxSort').value = 'default';
   document.querySelectorAll('[data-box-filter]').forEach((b) => b.classList.toggle('on', b.dataset.boxFilter === 'all'));
   document.querySelectorAll('[data-bk-filter]').forEach((b) => b.classList.toggle('on', b.dataset.bkFilter === 'all'));
-  switchMeTab('team');
+  switchMeTab('team', { save: false });
   updateSwapUi();
 }
 
@@ -791,6 +889,7 @@ $('btnLogout').addEventListener('click', async () => {
   stopLive();
   pendingTakenId = '';
   resetFilters();
+  clearSavedNav();
   await sb.auth.signOut();
   resetOptimisticState();
   lastProfile = null;
@@ -1393,6 +1492,7 @@ $('boxTabs')?.addEventListener('click', (e) => {
   if (!btn) return;
   const raw = btn.dataset.boxTab;
   activeBoxTab = raw === 'all' ? 'all' : (Number(raw) || 1);
+  saveNavState();
   if (lastProfile) renderBoxList(lastProfile.box || []);
 });
 // Box đang khóa → mở thẳng vật phẩm "Mở rộng +1 Box" trong cửa hàng
@@ -2891,6 +2991,8 @@ let guestReturnView = 'viewAuth';
 function switchProfileTab(name) {
   mountCodexPanel(false);
   const target = name || 'home';
+  activeProfileTab = target;
+  saveNavState();
   syncOnlinePresence({ tab: target });
   document.querySelectorAll('.ptab').forEach((x) => {
     const on = x.dataset.ptab === target;
@@ -2948,11 +3050,13 @@ $('btnTopCodex')?.addEventListener('click', () => {
   guestReturnView = !$('viewVerify').hidden ? 'viewVerify' : 'viewAuth';
   mountCodexPanel(true);
   show('viewCodexGuest');
+  saveNavState({ guestCodex: true });
   renderCodex();
 });
 
 $('btnCodexBack')?.addEventListener('click', () => {
   mountCodexPanel(false);
+  clearSavedNav();
   show(guestReturnView || 'viewAuth');
 });
 
@@ -3771,6 +3875,7 @@ document.querySelectorAll('[data-cx-tab]').forEach((btn) => btn.addEventListener
   cxTab = btn.dataset.cxTab;
   cxLimit = 60;
   document.querySelectorAll('[data-cx-tab]').forEach((x) => x.classList.toggle('on', x === btn));
+  saveNavState({ guestCodex: !$('viewCodexGuest')?.hidden });
   renderCodex();
 }));
 let cxTimer = null;
