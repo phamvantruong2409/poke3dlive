@@ -3173,6 +3173,48 @@ details[open] .cp-mini { display: none; }
 .cp-now b { color: #fde68a; }
 .cp-peek { margin-top: 10px; }
 .cp-peek > b { display: block; margin-bottom: 6px; font-size: 14px; }
+.cp-demo-head { display: flex; align-items: center; gap: 9px; margin: 0 0 10px; padding: 9px 11px; border-radius: 12px; border: 1px solid rgba(251, 191, 36, 0.32); background: linear-gradient(135deg, rgba(251, 191, 36, 0.12), rgba(15, 23, 42, 0.6)); }
+.cp-demo-badge { flex: none; padding: 2px 8px; border-radius: 999px; border: 1px solid rgba(251, 191, 36, 0.5); background: rgba(251, 191, 36, 0.16); color: #fde047; font-size: 10.5px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; }
+.cp-demo-head p { margin: 0; font-size: 12.5px; line-height: 1.4; color: #e2e8f0; }
+.cp-demo-head b { color: #fde68a; }
+.cp-demo-card { padding: 8px 6px 6px; border-radius: 14px; border: 1px solid rgba(125, 147, 200, 0.24); background: radial-gradient(95% 54% at 50% 50%, #162758 0%, #0b1430 56%, #070e23 100%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05); }
+.cp-demo-svg { width: 100%; max-width: 396px; height: auto; margin: 0 auto; font-family: var(--font-body, 'Be Vietnam Pro', sans-serif); }
+.cp-demo-orbit { fill: none; stroke: rgba(251, 191, 36, 0.34); stroke-width: 1.2; stroke-dasharray: 3.5 3.5; }
+.cp-demo-guide { stroke: rgba(148, 163, 184, 0.32); stroke-width: 1.2; stroke-dasharray: 3 3; }
+.cp-demo-guide.is-gold { stroke: rgba(251, 191, 36, 0.42); }
+.cp-demo-svg .cbk-seat.is-demo-win .cbk-ring { stroke: #fbbf24; stroke-width: 2.1; }
+.cp-demo-svg .cbk-face-bg.is-gold { fill: #2f2408; }
+.cp-demo-svg .cbk-face-bg.is-live { fill: #331638; }
+.cp-demo-ball .is-top { fill: #93c5fd; }
+.cp-demo-ball .is-bot { fill: rgba(203, 213, 225, 0.34); }
+.cp-demo-ball .is-core { fill: #e2e8f0; }
+.cp-demo-ball.is-won .is-top { fill: #fde047; }
+.cp-demo-ball.is-won .is-bot { fill: rgba(253, 224, 71, 0.36); }
+.cp-demo-ball.is-won .is-core { fill: #fffbeb; }
+.cp-demo-ball.is-cur .is-top { fill: #fb7185; }
+.cp-demo-ball.is-cur .is-bot { fill: rgba(255, 255, 255, 0.42); }
+.cp-demo-ball.is-cur .is-core { fill: #fff; }
+.cp-demo-q { fill: #64748b; font-size: 11.5px; font-weight: 700; text-anchor: middle; }
+.cp-demo-pill rect { fill: rgba(11, 20, 48, 0.92); stroke: rgba(125, 147, 200, 0.36); stroke-width: 1; }
+.cp-demo-pill text { fill: #cbd5e1; font-size: 8.6px; font-weight: 700; letter-spacing: 0.03em; text-anchor: middle; }
+.cp-demo-vs { fill: #64748b; font-size: 9px; font-weight: 800; letter-spacing: 0.05em; text-anchor: middle; }
+.cp-demo-live rect { fill: #e11d48; stroke: #fda4af; stroke-width: 0.9; animation: cp-demo-live 1.2s ease-in-out infinite alternate; }
+.cp-demo-live text { fill: #fff; font-size: 8.4px; font-weight: 800; letter-spacing: 0.06em; text-anchor: middle; }
+@keyframes cp-demo-live { from { fill: #e11d48; } to { fill: #f43f5e; } }
+.cp-demo-side text { text-anchor: middle; }
+.cp-demo-side .is-title { fill: #e2e8f0; font-size: 10px; font-weight: 800; letter-spacing: 0.04em; }
+.cp-demo-side .is-sub { fill: #94a3b8; font-size: 8.8px; font-weight: 600; }
+.cp-demo-side.is-champ .is-title { fill: #fde047; }
+.cp-demo-side.is-champ .is-sub { fill: #fde68a; opacity: 0.86; }
+.cp-demo-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 12px; margin: 10px 0 6px; padding: 8px 10px; list-style: none; border-radius: 10px; background: rgba(148, 163, 184, 0.08); font-size: 11.5px; font-weight: 600; color: #cbd5e1; }
+.cp-demo-legend li { display: inline-flex; align-items: center; gap: 5px; }
+.cp-demo-legend i { display: inline-block; flex: none; }
+.cp-demo-legend i.is-won { width: 14px; height: 3px; border-radius: 2px; background: #fbbf24; }
+.cp-demo-legend i.is-cur { width: 10px; height: 10px; border-radius: 50%; border: 2px solid #f43f5e; background: #331638; }
+.cp-demo-legend i.is-lost { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid #55617f; background: #1e293b; opacity: 0.7; }
+.cp-demo-legend i.is-empty { width: 10px; height: 10px; border-radius: 50%; border: 1.5px dashed #64748b; }
+.cp-demo-note { margin: 6px 0 0; font-size: 12px; text-align: center; color: #94a3b8; }
+@media (prefers-reduced-motion: reduce) { .cp-demo-live rect { animation: none; } }
 .cp-prizes, .cp-rules { margin: 0; padding: 0; list-style: none; }
 .cp-prizes li { display: grid; grid-template-columns: 62px minmax(0, 1fr); align-items: baseline; gap: 8px; padding: 9px 11px; border-radius: 10px; background: #16224a; font-size: 13.5px; line-height: 1.45; }
 .cp-prizes li + li { margin-top: 5px; }

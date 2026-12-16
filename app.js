@@ -5805,7 +5805,7 @@ $('checkinDialog')?.addEventListener('click', (e) => {
 // Pokémon trong đội giải rời Túi / Box sang lastProfile.cup; sửa đội được tới lúc khóa sổ.
 const CHAMPION_OFF = () => ({
   open: false, joined: false, mySquad: null, players: [], legends: new Set(), bracket: null, known: null,
-  loaded: false, busy: false, msg: '', ok: false, pick: null, tab: '', peek: -1,
+  loaded: false, busy: false, msg: '', ok: false, pick: null, tab: '', peek: -1, demoSeen: false,
 });
 const champion = { id: '', ...CHAMPION_OFF() };
 let championTimer = 0;
@@ -5933,9 +5933,114 @@ function championListTab() {
     }).join('')}</ol>`;
 }
 
+function championBracketDemo(animate) {
+  const pathD = (a, b, my) => {
+    const dir = b.y > a.y ? 1 : -1;
+    const sy = a.y + dir * a.r;
+    const ey = b.y - dir * b.r;
+    const dx = b.x - a.x;
+    if (Math.abs(dx) < 0.5) return `M${a.x} ${sy}L${b.x} ${ey}`;
+    const sx = Math.sign(dx);
+    const rr = Math.min(7, Math.abs(dx) / 2, Math.abs(my - sy), Math.abs(ey - my));
+    return `M${a.x} ${sy}L${a.x} ${my - dir * rr}Q${a.x} ${my} ${a.x + sx * rr} ${my}L${b.x - sx * rr} ${my}Q${b.x} ${my} ${b.x} ${my + dir * rr}L${b.x} ${ey}`;
+  };
+  const N = {
+    t1: { x: 52, y: 32, r: 17, kind: 'leaf', st: 'won' },
+    t2: { x: 134, y: 32, r: 17, kind: 'leaf', st: 'lost' },
+    t3: { x: 266, y: 32, r: 17, kind: 'leaf', st: 'cur' },
+    t4: { x: 348, y: 32, r: 17, kind: 'leaf', st: 'cur' },
+    tb1: { x: 93, y: 94, r: 16, kind: 'exit', st: 'won' },
+    tb2: { x: 307, y: 94, r: 16, kind: 'exit', st: 'empty' },
+    tf: { x: 200, y: 144, r: 14, kind: 'exit', st: 'empty' },
+    ch: { x: 200, y: 195, r: 25, kind: 'champ', st: 'champ' },
+    bf: { x: 200, y: 246, r: 14, kind: 'exit', st: 'empty' },
+    bb1: { x: 93, y: 296, r: 16, kind: 'exit', st: 'empty' },
+    bb2: { x: 307, y: 296, r: 16, kind: 'exit', st: 'won' },
+    b1: { x: 52, y: 358, r: 17, kind: 'leaf', st: 'wait' },
+    b2: { x: 134, y: 358, r: 17, kind: 'leaf', st: 'wait' },
+    b3: { x: 266, y: 358, r: 17, kind: 'leaf', st: 'won' },
+    b4: { x: 348, y: 358, r: 17, kind: 'leaf', st: 'lost' },
+  };
+  const edges = [
+    ['t1', 'tb1', 64, true], ['t2', 'tb1', 64, false], ['t3', 'tb2', 64, false], ['t4', 'tb2', 64, false],
+    ['tb1', 'tf', 120, false], ['tb2', 'tf', 120, false], ['tf', 'ch', 170, false],
+    ['bf', 'ch', 220, false], ['bb1', 'bf', 270, false], ['bb2', 'bf', 270, false],
+    ['b1', 'bb1', 326, false], ['b2', 'bb1', 326, false], ['b3', 'bb2', 326, true], ['b4', 'bb2', 326, false],
+  ].map(([a, b, my, won]) => ({ d: pathD(N[a], N[b], my), won }));
+  const ballSvg = (r, st) => `<g class="cp-demo-ball is-${st}" transform="scale(${((r * 1.02) / 24).toFixed(3)}) translate(-12 -12)">
+    <path class="is-top" d="M3 11.1a9 9 0 0 1 18 0h-5.3a3.8 3.8 0 0 0-7.4 0Z"/>
+    <path class="is-bot" d="M21 12.9a9 9 0 0 1-18 0h5.3a3.8 3.8 0 0 0 7.4 0Z"/>
+    <circle class="is-core" cx="12" cy="12" r="2.2"/></g>`;
+  const seat = (s) => {
+    const empty = s.st === 'empty';
+    const cls = `cbk-seat is-${s.kind}${empty ? ' is-empty' : ''}${s.st === 'lost' ? ' is-lost' : ''}${s.st === 'cur' ? ' is-cur' : ''}${s.st === 'won' && s.kind === 'leaf' ? ' is-demo-win' : ''}`;
+    const ir = (s.r - 1.8).toFixed(1);
+    const body = s.kind === 'champ'
+      ? `<circle class="cp-demo-orbit" r="${s.r + 5}"/><circle class="cbk-ring" r="${s.r}"/>
+         <g class="cbk-cup" transform="scale(${((s.r * 1.18) / 24).toFixed(3)}) translate(-12 -12)"><path d="M7 3h10v2h3v3a4 4 0 0 1-3.6 4A5 5 0 0 1 13 14.9V18h3v3H8v-3h3v-3.1A5 5 0 0 1 7.6 12 4 4 0 0 1 4 8V5h3V3Zm0 4H6v1a2 2 0 0 0 1 1.7V7Zm10 0v2.7A2 2 0 0 0 18 8V7h-1Z"/></g>`
+      : empty
+        ? `<circle class="cbk-ring" r="${s.r}"/><text class="cp-demo-q" y="4">?</text>`
+        : `<circle class="cbk-ring" r="${s.r}"/><g class="cbk-face">
+            <circle class="cbk-face-bg${s.st === 'won' ? ' is-gold' : s.st === 'cur' ? ' is-live' : ''}" r="${ir}"/>
+            ${ballSvg(s.r, s.st)}
+          </g>`;
+    return `<g class="${cls}" transform="translate(${s.x} ${s.y})">${body}</g>`;
+  };
+  const pill = (x, y, w, text) => `<g class="cp-demo-pill" transform="translate(${x} ${y})"><rect x="${-w / 2}" y="-9.5" width="${w}" height="19" rx="9.5"/><text y="3.3">${text}</text></g>`;
+  return `
+    <div class="cp-demo-head">
+      <span class="cp-demo-badge">Minh họa</span>
+      <p>Nhánh đấu chính thức mở khi giải bắt đầu, <b>20:00 Thứ Bảy 19/12</b>.</p>
+    </div>
+    <div class="cp-demo-card">
+      <svg class="cbk-svg cp-demo-svg" viewBox="0 0 400 390" role="img" aria-label="Minh họa nhánh đấu Pokémon Champions">
+        <defs>
+          <radialGradient id="cpDemoGlow" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#fbbf24" stop-opacity="0.34"/>
+            <stop offset="55%" stop-color="#f59e0b" stop-opacity="0.1"/>
+            <stop offset="100%" stop-color="#fbbf24" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+        <circle cx="200" cy="195" r="58" fill="url(#cpDemoGlow)"/>
+        <line class="cp-demo-guide" x1="138" y1="195" x2="167" y2="195"/>
+        <line class="cp-demo-guide is-gold" x1="233" y1="195" x2="262" y2="195"/>
+        <g>${edges.map((e) => `<path class="cbk-link" d="${e.d}"/>`).join('')}</g>
+        <g class="cbk-won">${edges.filter((e) => e.won).map((e) => `<path class="cbk-link is-won${animate ? ' is-new' : ''}" d="${e.d}" pathLength="100"/>`).join('')}</g>
+        ${pill(200, 32, 82, 'VÒNG 1 · 3v3')}
+        ${pill(200, 94, 92, 'BÁN KẾT · 6v6')}
+        ${pill(200, 296, 92, 'BÁN KẾT · 6v6')}
+        ${pill(200, 358, 82, 'VÒNG 1 · 3v3')}
+        <text class="cp-demo-vs" x="93" y="35">VS</text>
+        <text class="cp-demo-vs" x="93" y="361">VS</text>
+        <text class="cp-demo-vs" x="307" y="361">VS</text>
+        <g class="cp-demo-live" transform="translate(307 32)"><rect x="-18" y="-8.5" width="36" height="17" rx="8.5"/><text y="3">LIVE</text></g>
+        <g class="cp-demo-side" transform="translate(76 195)">
+          <text class="is-title" y="-3">CHUNG KẾT</text>
+          <text class="is-sub" y="11">Đánh 6 vs 6</text>
+        </g>
+        <g class="cp-demo-side is-champ" transform="translate(324 195)">
+          <text class="is-title" y="-3">NHÀ VÔ ĐỊCH</text>
+          <text class="is-sub" y="11">Top 1 · Master Ball</text>
+        </g>
+        <g>${Object.values(N).map(seat).join('')}</g>
+      </svg>
+    </div>
+    <ul class="cp-demo-legend" aria-label="Chú thích ký hiệu nhánh đấu">
+      <li><i class="is-won"></i>Thắng đi tiếp</li>
+      <li><i class="is-cur"></i>Đang thi đấu</li>
+      <li><i class="is-lost"></i>Bị loại</li>
+      <li><i class="is-empty"></i>Chờ cặp đấu</li>
+    </ul>
+    <p class="cp-note cp-demo-note">Loại trực tiếp 2 nhánh hội tụ về Chung kết. Khi giải bắt đầu, ảnh và tên tuyển thủ sẽ hiện trực tiếp trên nhánh.</p>`;
+}
+
 function championBracketTab() {
   const b = champion.bracket;
-  if (!b) return '<p class="cp-empty">Nhánh đấu hiện ở đây khi giải bắt đầu, 20:00 Thứ Bảy 19/12.</p>';
+  if (!b) {
+    const animate = !champion.demoSeen;
+    champion.demoSeen = true;
+    return championBracketDemo(animate);
+  }
   const cur = b.status === 'running' && b.cur !== null ? b.nodes[b.cur] : null;
   const champ = b.players.find((p) => p.place === 1);
   const won = new Set(b.nodes.filter((n) => n.w !== null).map((n) => n.id));
@@ -6059,7 +6164,7 @@ async function cancelChampion() {
 }
 
 document.querySelectorAll('[data-open-champions]').forEach((b) => b.addEventListener('click', () => {
-  Object.assign(champion, { msg: '', tab: '', peek: -1 });
+  Object.assign(champion, { msg: '', tab: '', peek: -1, demoSeen: false });
   if (!$('championDialog').open) $('championDialog').showModal();
   renderChampion();
   void loadChampion();
@@ -6077,7 +6182,7 @@ $('championDialog')?.addEventListener('click', (e) => {
   else if (t.closest('[data-cp-save]')) void saveChampion();
   else if (t.closest('[data-cp-cancel]')) void cancelChampion();
   else if (t.closest('[data-cp-shop]')) { $('championDialog').close(); switchProfileTab('shop'); }
-  else if (champion.tab === 'bracket' && t.closest('.cbk-seat[data-p]')) {
+  else if (champion.tab === 'bracket' && champion.bracket && t.closest('.cbk-seat[data-p]')) {
     champion.peek = Number(t.closest('.cbk-seat').dataset.p);
     renderChampion();
     $('championDetail').querySelector('.cp-peek')?.scrollIntoView({ block: 'nearest' });
