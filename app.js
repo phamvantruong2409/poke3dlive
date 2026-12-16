@@ -167,6 +167,27 @@ function getMoveLibraryForMon(m) {
     .sort((a, b) => (Number(MOVE_FX[b]?.p) || 0) - (Number(MOVE_FX[a]?.p) || 0));
 }
 
+function getLockedMoveSetForMon(m) {
+  const out = new Set();
+  if (Array.isArray(m?.lockedMoves)) {
+    for (const id of m.lockedMoves) {
+      const k = String(id || '').trim().toLowerCase();
+      if (k) out.add(k);
+    }
+    return out;
+  }
+  const cap = Number(m?.movePowerCap);
+  if (cap > 0 && Array.isArray(m?.moveLibrary)) {
+    const isPika = Number(m?.dexId) === 25;
+    for (const raw of m.moveLibrary) {
+      const id = String(raw || '').trim().toLowerCase();
+      if (!id || BIKIP[id] || (isPika && id === 'iron-tail')) continue;
+      if ((Number(MOVE_FX[id]?.p) || 0) > cap) out.add(id);
+    }
+  }
+  return out;
+}
+
 function resolveMonAbility(dexId, formKey = null, fallback = null) {
   const id = Number(dexId) || 0;
   const ab = id && ABILITIES_API?.resolve ? ABILITIES_API.resolve(id, formKey || null, null) : null;
@@ -430,7 +451,7 @@ const ERR_VI = {
   box_locked: 'Box này đang khóa — mua "Mở rộng +1 Box" trong Cửa hàng để mở.',
   box_empty: 'Cả hai ô đều trống.',
   fuse_missing: 'Cần có đủ 2 Pokémon chưa dung hợp trong Túi hoặc Box.',
-  move_not_allowed: 'Pokémon này không dùng được chiêu đó.',
+  move_not_allowed: 'Chiêu này không dùng được hoặc đang bị khóa (cần tiến hóa để mở khóa).',
   moves_original: 'Pokémon đang dùng bộ chiêu gốc.',
   bikip_not_open: 'Bí kíp này chưa mở khóa hoặc không dùng được cho Pokémon này.',
   no_item: 'Bạn đã hết vật phẩm này.',
@@ -2476,12 +2497,15 @@ function renderMoveSwapPanel(m) {
   const tacticals = (m.tactical || []).slice(0, 1).map((mv) => resolveMoveInfo({ ...mv, type: '', power: 0 }, { isTactical: true })).filter((x) => x.id);
   const fromTac = tacticals.find((x) => x.id === moveSwap.from) || null;
   const fromInfo = attacks.find((x) => x.id === moveSwap.from) || fromTac;
-  // Chiêu tấn công → thư viện chiêu tấn công của loài; chiêu hỗ trợ → chiêu hỗ trợ trong bộ skill của loài.
+  // Chiêu tấn công → thư viện chiêu tấn công của loài (tách chiêu mở khóa & chiêu mạnh bị khóa); chiêu hỗ trợ → chiêu hỗ trợ của loài.
+  const lockedSet = fromTac ? new Set() : getLockedMoveSetForMon(m);
+  const rawAttackLib = fromTac ? [] : getMoveLibraryForMon(m).map((id) => resolveMoveInfo({ id }));
+  const lockedLib = fromTac ? [] : rawAttackLib.filter((x) => lockedSet.has(x.id));
   const lib = fromTac
     ? (Array.isArray(m.tacticalLibrary) ? m.tacticalLibrary : [])
       .filter((t) => t?.id && !tacticals.some((x) => x.id === t.id))
       .map((t) => resolveMoveInfo({ ...t, type: '', power: 0 }, { isTactical: true }))
-    : getMoveLibraryForMon(m).map((id) => resolveMoveInfo({ id }));
+    : rawAttackLib.filter((x) => !lockedSet.has(x.id));
   const to = fromInfo && lib.some((x) => x.id === moveSwap.to) ? moveSwap.to : null;
   const toInfo = to ? lib.find((x) => x.id === to) : null;
   const busy = moveSwap.busy;
@@ -2494,10 +2518,16 @@ function renderMoveSwapPanel(m) {
       ${msgHtml}
     </div>`;
   }
+  const cap = Number(m?.movePowerCap) || 0;
+  const lockTip = `Bị khóa${cap > 0 ? ` (sức mạnh > ${cap})` : ''} — Tiến hóa để mở khóa`;
   const chip = (info) => {
     const on = info.id === to;
     const badge = info.power > 0 ? `<em>${info.power}</em>` : (info.cd > 0 ? `<em class="is-cd">${info.cd}s</em>` : '');
     return `<button type="button" class="move-lib-chip${on ? ' is-on' : ''}" data-pick-lib-move="${esc(info.id)}"${busy ? ' disabled' : ''} aria-pressed="${on ? 'true' : 'false'}" title="${esc(info.mainText || '')}">${info.type ? typeIcon(info.type) : ''}<span>${esc(info.name)}</span>${badge}</button>`;
+  };
+  const lockedChip = (info) => {
+    const badge = info.power > 0 ? `<em>${info.power}</em>` : '';
+    return `<button type="button" class="move-lib-chip is-locked" disabled aria-disabled="true" title="${esc(lockTip)}"><i class="move-lock-ico" aria-hidden="true">🔒</i>${info.type ? typeIcon(info.type) : ''}<span>${esc(info.name)}</span>${badge}</button>`;
   };
   let actionBtn = '';
   if (lib.length) {
@@ -2509,11 +2539,18 @@ function renderMoveSwapPanel(m) {
       actionBtn = `<button type="button" class="primary btn-sm move-swap-go" data-move-swap-go${!to || busy ? ' disabled' : ''}>${esc(label)}</button>`;
     }
   }
+  const hasAnyChip = lib.length > 0 || lockedLib.length > 0;
+  const lockNoteHtml = lockedLib.length
+    ? `<p class="move-swap-lock-note">🔒 ${lockedLib.length} chiêu mạnh${cap > 0 ? ` (> ${cap})` : ''} đang bị khóa — <b>tiến hóa để mở khóa</b>.</p>`
+    : '';
+  const emptyNoteHtml = !lib.length
+    ? `<p class="move-swap-empty">${fromTac ? 'Loài này không có chiêu hỗ trợ nào khác trong bộ skill.' : (lockedLib.length ? 'Chưa có chiêu tấn công nào khác mở khóa ở dạng hiện tại.' : 'Loài này không còn chiêu tấn công nào khác để đổi.')}</p>`
+    : '';
   return `<div id="moveLibPanel" class="move-swap-box">
     <div class="move-swap-hint"><span class="move-swap-from">Thay <b>${esc(fromInfo.name)}</b> bằng:</span>${cardsHtml}</div>
-    ${lib.length
-      ? `<div class="move-lib-grid${fromTac ? ' is-tac' : ''}">${lib.map(chip).join('')}</div>`
-      : `<p class="move-swap-empty">${fromTac ? 'Loài này không có chiêu hỗ trợ nào khác trong bộ skill.' : 'Loài này không còn chiêu tấn công nào khác để đổi.'}</p>`}
+    ${hasAnyChip ? `<div class="move-lib-grid${fromTac ? ' is-tac' : ''}">${lib.map(chip).join('')}${lockedLib.map(lockedChip).join('')}</div>` : ''}
+    ${lockNoteHtml}
+    ${emptyNoteHtml}
     ${moveSwapDescHtml(toInfo || fromInfo, Boolean(toInfo))}
     ${actionBtn}
     ${msgHtml}
@@ -2810,7 +2847,7 @@ $('monDialog').addEventListener('click', (e) => {
     return;
   }
   const libBtn = e.target.closest('[data-pick-lib-move]');
-  if (libBtn) {
+  if (libBtn && !libBtn.disabled && !libBtn.classList.contains('is-locked')) {
     const id = libBtn.dataset.pickLibMove;
     moveSwap.to = moveSwap.to === id ? null : id;
     moveSwap.msg = '';
@@ -4052,7 +4089,13 @@ function renderShopItemDialog() {
         </div>
       </div>
       <div class="sid-chips">${[1, 5, 10, max].filter((n, i, a) => n <= max && a.indexOf(n) === i).map((n) => `<button type="button" class="sid-chip" data-sid-set="${n}">${n === max && n > 10 ? 'Tối đa' : `×${n}`}</button>`).join('')}</div>` : '';
-  const noteHtml = max === 1 ? `<p class="sid-note">${megaRem > 0 ? `Gói hiện tại còn ${esc(fmtHoursLeft(megaRem))} — chỉ mua được gói mới khi hết giờ.` : 'Mỗi lần mua 1 gói (3 giờ online live).'}</p>` : '';
+  const noteHtml = max === 1
+    ? (it.id === 'mega_stone_3h'
+      ? `<p class="sid-note">${megaRem > 0 ? `Gói hiện tại còn ${esc(fmtHoursLeft(megaRem))} — chỉ mua được gói mới khi hết giờ.` : 'Mỗi lần mua 1 gói (3 giờ online live).'}</p>`
+      : (it.id === 'expand_box'
+        ? '<p class="sid-note">Mỗi lần mua mở khóa vĩnh viễn +1 Box (16 ô), tối đa 6 Box.</p>'
+        : ''))
+    : '';
   host.innerHTML = `
     <div class="sid tone-${esc(it.tone || 'cyan')}">
       <button type="button" class="sid-close" data-sid-close aria-label="Đóng">
@@ -4203,10 +4246,6 @@ function buyShopItem() {
   const say = (text, ok = false) => { shopSel.msg = text; shopSel.ok = ok; updateShopItemTotals(); };
   if (it.locked) {
     say('Vật phẩm này đang tạm khóa — sẽ mở lại trong bản cập nhật tới.');
-    return;
-  }
-  if (it.id === 'mega_stone_3h' && getMegaRentalRemainingSec(lastProfile) > 0) {
-    say('Đá Mega vẫn còn giờ thuê — chỉ mua được gói mới khi hết giờ.');
     return;
   }
   if (it.id === 'expand_box' && lastProfile && boxUnlockedNow >= BOX_COUNT) {

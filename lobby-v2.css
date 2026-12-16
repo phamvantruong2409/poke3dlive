@@ -2195,7 +2195,30 @@ button:focus-visible {
   box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.45), 0 0 10px rgba(56, 189, 248, 0.25);
 }
 .move-lib-chip:disabled { opacity: 0.55; cursor: wait; }
-.move-swap-empty { margin: 0; font-size: 12px; color: #94a3b8; }
+.move-lib-chip.is-locked,
+.move-lib-chip.is-locked:disabled,
+.move-lib-chip.is-locked:hover {
+  opacity: 0.56;
+  cursor: not-allowed;
+  border-style: dashed;
+  border-color: rgba(148, 163, 184, 0.24);
+  background: rgba(15, 23, 42, 0.45);
+  color: #94a3b8;
+}
+.move-lib-chip.is-locked em { color: #94a3b8; }
+.move-lock-ico { font-style: normal; font-size: 11px; flex: none; line-height: 1; }
+.move-swap-lock-note {
+  margin: 6px 0 0;
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: rgba(251, 191, 36, 0.08);
+  border: 1px solid rgba(251, 191, 36, 0.24);
+  font-size: 11.5px;
+  color: #fde68a;
+  line-height: 1.4;
+}
+.move-swap-lock-note b { color: #fef08a; }
+.move-swap-empty { margin: 6px 0 0; font-size: 12px; color: #94a3b8; }
 .move-lib-chip em.is-cd { color: #7dd3fc; }
 /* Chế độ đổi chiêu: chạm chiêu trong danh sách 4 chiêu để chọn chiêu cần thay */
 .mlist.is-swap-mode li:has(> .is-swap-pick) { border-style: dashed; border-color: rgba(56, 189, 248, 0.5); }
