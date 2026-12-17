@@ -1,6 +1,6 @@
 // Cổng người chơi Poke3D Live — đăng ký bằng ID TikTok + mật khẩu, xác minh bằng mã bình luận, xem hồ sơ realtime.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261217r6';
+import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261217r7';
 
 const CFG = window.PKM_PORTAL_CONFIG || {};
 const $ = (id) => document.getElementById(id);
@@ -456,7 +456,7 @@ let swapStatusTimer = null;
 const NAV_STORAGE_KEY = 'pkm_portal_nav_v1';
 const PERSIST_PROFILE_TABS = new Set(['home', 'me', 'team', 'bikip', 'shop', 'bag', 'board', 'player', 'topup', 'codex']);
 const PERSIST_ME_TABS = new Set(['team', 'box']);
-const PERSIST_CX_TABS = new Set(['abilities', 'moves', 'pokedex', 'types']);
+const PERSIST_CX_TABS = new Set(['abilities', 'moves', 'pokedex', 'types', 'guide']);
 
 function readSavedNav() {
   let tab = '';
@@ -3128,7 +3128,15 @@ function switchProfileTab(name, { restoreScrollY = null } = {}) {
 }
 
 document.querySelectorAll('.ptab').forEach((t) => t.addEventListener('click', () => switchProfileTab(t.dataset.ptab)));
-document.querySelectorAll('[data-go-tab]').forEach((b) => b.addEventListener('click', () => switchProfileTab(b.dataset.goTab)));
+document.querySelectorAll('[data-go-tab]').forEach((b) => b.addEventListener('click', () => {
+  const nextCx = b.dataset.goCx;
+  if (nextCx && PERSIST_CX_TABS.has(nextCx)) {
+    cxTab = nextCx;
+    cxLimit = 60;
+    document.querySelectorAll('[data-cx-tab]').forEach((x) => x.classList.toggle('on', x.dataset.cxTab === cxTab));
+  }
+  switchProfileTab(b.dataset.goTab);
+}));
 document.querySelectorAll('[data-me-tab]').forEach((t) => t.addEventListener('click', () => switchMeTab(t.dataset.meTab)));
 $('coinBadge')?.addEventListener('click', () => switchProfileTab('topup'));
 $('btnGoBoard')?.addEventListener('click', () => switchProfileTab('board'));
@@ -3747,13 +3755,15 @@ function renderMegaDetail(mg) {
     </div>`;
 }
 
-// ---- Từ điển Tra cứu (Đặc tính · Chiêu thức · Khắc hệ · Pokédex)
+// ---- Từ điển Tra cứu (Đặc tính · Chiêu thức · Khắc hệ · Pokédex · Hướng dẫn)
 let cxTab = 'abilities';
 let cxLimit = 60;
 let cxInited = false;
 let cxSpeciesNames = null;
 let cxAbEntries = [];
 let cxMvEntries = [];
+let cxGuideEntries = [];
+let cxGuideCatMap = new Map();
 let cxDexEntries = null;
 let cxDexLoading = null;
 let cxDexById = new Map();
@@ -3778,7 +3788,7 @@ function getOwnedDexCounts() {
 
 function loadPokedex() {
   if (cxDexEntries || cxDexLoading) return cxDexLoading;
-  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261217r6').trim());
+  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261217r7').trim());
   cxDexLoading = fetch(`assets/pokedex.json?v=${dexVer}`)
     .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
     .then((rows) => {
@@ -3825,7 +3835,7 @@ function renderTypeChart() {
   if ($('codexMoreWrap')) $('codexMoreWrap').hidden = true;
   const listEl = $('codexList');
   if (!listEl) return;
-  listEl.classList.remove('compact-grid', 'dex-grid');
+  listEl.classList.remove('compact-grid', 'dex-grid', 'guide-grid');
   listEl.classList.add('is-types');
   listEl.innerHTML = `<div class="type-chart-scroll"><table class="type-chart" aria-label="Bảng khắc hệ: hàng tấn công, cột phòng thủ"><thead><tr><th>Đánh ↓ / Thủ →</th>${types.map((t) => `<th title="${esc(TYPE_VI[t])}">${typeIcon(t)}</th>`).join('')}</tr></thead><tbody>${types.map((atk) => `<tr><th>${typeIcon(atk)}<span>${esc(TYPE_VI[atk])}</span></th>${types.map((def) => {
     const n = typeMultiplier(atk, def);
@@ -3900,6 +3910,30 @@ function initCodexData() {
   const typeOptions = Object.entries(TYPE_VI).map(([id, name]) => `<option value="${id}">${esc(name)}</option>`).join('');
   $('cxAtkType').innerHTML = typeOptions;
   $('cxDefType').innerHTML = typeOptions;
+
+  const guideData = window.PKM_GAME_GUIDE || { categories: [], entries: [] };
+  cxGuideCatMap = new Map((guideData.categories || []).map((c) => [c.id, c]));
+  const flattenGuideText = (g) => {
+    const parts = [g.title, g.short, cxGuideCatMap.get(g.cat)?.name || '', g.intro || '', g.note || '', ...(g.tags || [])];
+    for (const sec of (g.sections || [])) {
+      if (sec.heading) parts.push(sec.heading);
+      if (sec.text) parts.push(sec.text);
+      for (const b of (sec.bullets || [])) parts.push(b);
+      for (const st of (sec.steps || [])) { parts.push(st.label || '', st.text || ''); }
+      for (const row of (sec.table?.rows || [])) parts.push(...row);
+      if (sec.dynamic === 'shop') {
+        for (const it of SHOP_ITEMS) parts.push(it.name, it.tag, it.desc);
+      } else if (sec.dynamic === 'rocket') {
+        for (const rx of (ROCKET_SHADOW?.ITEMS || [])) parts.push(rx.code, rx.nameVi, rx.trainerName, rx.serumName, rx.machineName);
+      }
+    }
+    return normSearch(parts.join(' '));
+  };
+  cxGuideEntries = (guideData.entries || []).map((g) => ({ ...g, searchBlob: flattenGuideText(g) }));
+  if ($('cxGuideCat')) {
+    $('cxGuideCat').innerHTML = '<option value="all">Mọi chủ đề</option>'
+      + (guideData.categories || []).map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
+  }
 }
 
 function renderCodex() {
@@ -3913,16 +3947,20 @@ function renderCodex() {
 
   const hasProfile = Boolean(lastProfile);
   $('cxSearchWrap').hidden = cxTab === 'types';
+  if ($('cxSearch')) {
+    $('cxSearch').placeholder = cxTab === 'guide' ? 'Tìm hướng dẫn, lệnh, vật phẩm…' : 'Tìm trong mục này…';
+  }
   if ($('cxAbCat')) $('cxAbCat').hidden = cxTab !== 'abilities';
   if ($('cxMvType')) $('cxMvType').hidden = cxTab !== 'moves';
   if ($('cxMvRole')) $('cxMvRole').hidden = cxTab !== 'moves';
   $('cxDexFilter').hidden = cxTab !== 'pokedex' || !hasProfile;
   $('cxAtkType').hidden = cxTab !== 'types';
   $('cxDefType').hidden = cxTab !== 'types';
+  if ($('cxGuideCat')) $('cxGuideCat').hidden = cxTab !== 'guide';
 
   if (cxTab === 'types') return renderTypeChart();
   if (cxTab === 'pokedex' && !cxDexEntries) {
-    listEl.classList.remove('compact-grid', 'dex-grid', 'is-types');
+    listEl.classList.remove('compact-grid', 'dex-grid', 'is-types', 'guide-grid');
     listEl.innerHTML = '<div class="empty-filter">Đang tải Pokédex…</div>';
     sumEl.textContent = '';
     moreWrap.hidden = true;
@@ -3966,13 +4004,17 @@ function renderCodex() {
       });
       if (pillEl) pillEl.textContent = `${caught.size}/${cxDexEntries.length} đã bắt`;
     }
+  } else if (cxTab === 'guide') {
+    const cat = $('cxGuideCat')?.value || 'all';
+    items = cxGuideEntries.filter((g) => (cat === 'all' || g.cat === cat) && (!q || g.searchBlob.includes(q)));
+    if (pillEl) pillEl.textContent = `${cxGuideEntries.length} mục`;
   }
 
   const shown = items.slice(0, cxLimit);
   if (sumEl) {
     const guestHint = cxTab === 'pokedex' && !hasProfile ? ' Đăng nhập để theo dõi tiến độ đã bắt.' : '';
     // Không lọc thì khỏi ghi số lượng: nhãn cạnh tiêu đề và nút "Xem thêm" đã có.
-    const total = { abilities: cxAbEntries, moves: cxMvEntries, pokedex: cxDexEntries }[cxTab].length;
+    const total = { abilities: cxAbEntries, moves: cxMvEntries, pokedex: cxDexEntries, guide: cxGuideEntries }[cxTab].length;
     sumEl.textContent = (items.length && items.length < total ? `${items.length} kết quả.` : '') + guestHint;
   }
   if (moreWrap) {
@@ -3983,8 +4025,9 @@ function renderCodex() {
   listEl.classList.remove('is-types');
   listEl.classList.toggle('compact-grid', cxTab === 'abilities' || cxTab === 'moves');
   listEl.classList.toggle('dex-grid', cxTab === 'pokedex');
+  listEl.classList.toggle('guide-grid', cxTab === 'guide');
   if (!shown.length) {
-    listEl.classList.remove('compact-grid', 'dex-grid');
+    listEl.classList.remove('compact-grid', 'dex-grid', 'guide-grid');
     listEl.innerHTML = '<div class="empty-filter">Không có dữ liệu khớp bộ lọc hiện tại.</div>';
     return;
   }
@@ -4015,6 +4058,116 @@ function renderCodex() {
         <span class="dex-types">${isUnlocked ? (sp.types || []).map(typeIcon).join('') : 'Chưa bắt'}</span>
       </button>`;
     }).join('');
+  } else if (cxTab === 'guide') {
+    listEl.innerHTML = shown.map((g) => {
+      const cat = cxGuideCatMap.get(g.cat);
+      const art = g.img
+        ? `<img src="${esc(g.img)}" alt="" loading="lazy" decoding="async">`
+        : `<span aria-hidden="true">${esc(g.icon || '📘')}</span>`;
+      return `<button type="button" class="guide-card tone-${esc(cat?.tone || 'cyan')}" data-cx-guide="${esc(g.id)}" aria-label="Xem hướng dẫn ${esc(g.title)}">
+        <span class="guide-card-art">${art}</span>
+        <span class="guide-card-body">
+          <span class="guide-card-cat">${esc(cat?.name || 'Hướng dẫn')}</span>
+          <b>${esc(g.title)}</b>
+          <small>${esc(g.short)}</small>
+        </span>
+        <span class="guide-card-chev" aria-hidden="true">›</span>
+      </button>`;
+    }).join('');
+  }
+}
+
+function renderGuideDynamic(kind) {
+  if (kind === 'shop') {
+    const rows = SHOP_ITEMS.map((it) => {
+      const price = it.locked
+        ? 'Sắp mở'
+        : `${fmtNum(it.cost)} xu${it.badge ? ` (${it.badge})` : ''}`;
+      return `<tr>
+        <td><b>${esc(it.name)}</b></td>
+        <td class="tnum gd-nowrap">${esc(price)}</td>
+        <td>${esc(it.desc)}</td>
+      </tr>`;
+    }).join('');
+    return `<div class="gd-table-wrap"><table class="gd-table"><thead><tr><th>Vật phẩm</th><th>Giá</th><th>Công dụng</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  }
+  if (kind === 'rocket') {
+    const list = ROCKET_SHADOW?.ITEMS || [];
+    if (!list.length) return '';
+    return `<div class="gd-rx-grid">${list.map((rx) => `
+      <div class="gd-rx-item">
+        <img src="${esc(rx.thumb)}" alt="" loading="lazy" decoding="async">
+        <div class="gd-rx-info">
+          <span class="gd-rx-code">${esc(rx.code)} · ${esc(rx.trainerName)}</span>
+          <b>${esc(rx.nameVi)}</b>
+          <small>${esc(rx.serumName)}</small>
+        </div>
+      </div>`).join('')}</div>`;
+  }
+  return '';
+}
+
+function openCodexGuide(guideId) {
+  initCodexData();
+  const g = cxGuideEntries.find((x) => x.id === guideId);
+  if (!g) return;
+  openCxAbilityId = null;
+  const cat = cxGuideCatMap.get(g.cat);
+  const isGuest = !lastProfile;
+  const headArt = g.img
+    ? `<img src="${esc(g.img)}" alt="" style="width:44px;height:44px;object-fit:contain">`
+    : `<span class="tile-icon" style="font-size:32px" aria-hidden="true">${esc(g.icon || '📘')}</span>`;
+
+  const secHtml = (g.sections || []).map((sec) => {
+    const parts = [];
+    if (sec.heading) parts.push(`<h3>${esc(sec.heading)}</h3>`);
+    if (sec.text) parts.push(`<p class="gd-text">${esc(sec.text)}</p>`);
+    if (sec.steps?.length) {
+      parts.push(`<ol class="gd-steps">${sec.steps.map((st, i) => `<li><span class="gd-step-n">${i + 1}</span><div><b>${esc(st.label)}</b><p>${esc(st.text)}</p></div></li>`).join('')}</ol>`);
+    }
+    if (sec.bullets?.length) {
+      parts.push(`<ul class="gd-list">${sec.bullets.map((b) => `<li>${esc(b)}</li>`).join('')}</ul>`);
+    }
+    if (sec.table?.rows?.length) {
+      parts.push(`<div class="gd-table-wrap"><table class="gd-table"><thead><tr>${(sec.table.head || []).map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${sec.table.rows.map((r) => `<tr>${r.map((c, ci) => `<td${ci === 0 ? ' class="gd-key"' : ''}>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`);
+    }
+    if (sec.dynamic) parts.push(renderGuideDynamic(sec.dynamic));
+    return `<div class="gd-sec">${parts.join('')}</div>`;
+  }).join('');
+
+  const visibleActions = (g.actions || []).filter((a) => !a.tab || !isGuest);
+  const actHtml = visibleActions.length
+    ? `<div class="gd-actions">${visibleActions.map((a) => {
+        if (a.guide) return `<button type="button" class="ghost btn-sm" data-cx-guide="${esc(a.guide)}">${esc(a.label)}</button>`;
+        if (a.cx) return `<button type="button" class="ghost btn-sm" data-cx-go-sub="${esc(a.cx)}">${esc(a.label)}</button>`;
+        return `<button type="button" class="primary btn-sm" data-cx-go-tab="${esc(a.tab)}">${esc(a.label)}</button>`;
+      }).join('')}</div>`
+    : '';
+
+  $('codexDetail').innerHTML = `
+    <div class="d-toolbar">
+      <span class="ab-cat">${esc(cat?.name || 'Hướng dẫn')}</span>
+      <button type="button" class="close-inline" aria-label="Đóng" data-close>×</button>
+    </div>
+    <div class="d-body">
+      <div class="d-head">
+        <div class="d-art-wrap">${headArt}</div>
+        <div class="d-head-main">
+          <h2>${esc(g.title)}</h2>
+          <div class="mon-sub">${esc(g.short)}</div>
+        </div>
+      </div>
+      ${g.intro ? `<div class="bk-effect-box"><div class="mdesc-main">${esc(g.intro)}</div></div>` : ''}
+      ${secHtml}
+      ${g.note ? `<div class="gd-note"><b>Lưu ý:</b> ${esc(g.note)}</div>` : ''}
+      ${actHtml}
+    </div>`;
+  const dlg = $('codexDialog');
+  if (dlg) {
+    if (!dlg.open) dlg.showModal();
+    dlg.scrollTop = 0;
+    const db = dlg.querySelector('.d-body');
+    if (db) db.scrollTop = 0;
   }
 }
 
@@ -4228,11 +4381,13 @@ $('cxSearch')?.addEventListener('input', () => {
   clearTimeout(cxTimer);
   cxTimer = setTimeout(() => { cxLimit = 60; renderCodex(); }, 120);
 });
-for (const selId of ['cxAbCat', 'cxMvType', 'cxMvRole', 'cxDexFilter', 'cxAtkType', 'cxDefType']) {
+for (const selId of ['cxAbCat', 'cxMvType', 'cxMvRole', 'cxDexFilter', 'cxAtkType', 'cxDefType', 'cxGuideCat']) {
   $(selId)?.addEventListener('change', () => { cxLimit = 60; renderCodex(); });
 }
 $('btnCodexMore')?.addEventListener('click', () => { cxLimit += 80; renderCodex(); });
 $('codexList')?.addEventListener('click', (e) => {
+  const gdEl = e.target.closest('[data-cx-guide]');
+  if (gdEl && gdEl.dataset.cxGuide) { openCodexGuide(gdEl.dataset.cxGuide); return; }
   const abEl = e.target.closest('[data-cx-ability]');
   if (abEl && abEl.dataset.cxAbility) { openCodexAbility(abEl.dataset.cxAbility); return; }
   const mvEl = e.target.closest('[data-cx-move]');
@@ -4269,7 +4424,24 @@ $('codexDialog')?.addEventListener('click', (e) => {
     return;
   }
   const abBtn = e.target.closest('[data-cx-open-ability]');
-  if (abBtn) openCodexAbility(abBtn.dataset.cxOpenAbility);
+  if (abBtn) { openCodexAbility(abBtn.dataset.cxOpenAbility); return; }
+  const gdBtn = e.target.closest('[data-cx-guide]');
+  if (gdBtn) { openCodexGuide(gdBtn.dataset.cxGuide); return; }
+  const subBtn = e.target.closest('[data-cx-go-sub]');
+  if (subBtn && PERSIST_CX_TABS.has(subBtn.dataset.cxGoSub)) {
+    $('codexDialog').close();
+    cxTab = subBtn.dataset.cxGoSub;
+    cxLimit = 60;
+    document.querySelectorAll('[data-cx-tab]').forEach((x) => x.classList.toggle('on', x.dataset.cxTab === cxTab));
+    saveNavState({ guestCodex: !$('viewCodexGuest')?.hidden });
+    renderCodex();
+    return;
+  }
+  const tabBtn = e.target.closest('[data-cx-go-tab]');
+  if (tabBtn && lastProfile) {
+    $('codexDialog').close();
+    switchProfileTab(tabBtn.dataset.cxGoTab);
+  }
 });
 $('codexDialog')?.addEventListener('close', () => { openCxAbilityId = null; });
 

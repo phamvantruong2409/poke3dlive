@@ -18,7 +18,7 @@
   <script>
     // Phiên bản cổng web & tự động tải lại khi có bản mới (tránh người chơi giữ tab/cache cũ).
     (function () {
-      const CUR = '20261217r6';
+      const CUR = '20261217r7';
       window.PKM_PORTAL_VERSION = CUR;
       if (location.protocol !== 'http:' && location.protocol !== 'https:') return;
       const RELOAD_KEY = 'pkm_portal_reloaded_v';
@@ -164,9 +164,9 @@
     // Giải Pokémon Champions: banner + kết quả hiện tới hết 20/12. Hạn gửi đội hình (00:00 ngày 19/12) do máy chủ quyết định.
     window.PKM_CHAMPIONS_ON = Date.now() < Date.parse('2026-12-21T00:00:00+07:00');
   </script>
-  <link rel="stylesheet" href="style.css?v=20261217r6">
-  <link rel="stylesheet" href="lobby-v2.css?v=20261217r6">
-  <link rel="stylesheet" href="cup-bracket.css?v=20261217r6">
+  <link rel="stylesheet" href="style.css?v=20261217r7">
+  <link rel="stylesheet" href="lobby-v2.css?v=20261217r7">
+  <link rel="stylesheet" href="cup-bracket.css?v=20261217r7">
 </head>
 <body>
   <div class="bg-grid" aria-hidden="true"></div>
@@ -199,7 +199,7 @@
             <span class="online-dot" aria-hidden="true"></span>
             <strong id="onlineCount">—</strong><span class="online-label">đang online</span>
           </div>
-          <button id="btnTopCodex" class="ghost btn-sm top-codex-btn" type="button" title="Tra cứu Đặc tính, Chiêu thức, Khắc hệ &amp; Pokédex" aria-label="Tra cứu Đặc tính, Chiêu thức, Khắc hệ &amp; Pokédex">
+          <button id="btnTopCodex" class="ghost btn-sm top-codex-btn" type="button" title="Tra cứu Đặc tính, Chiêu thức, Khắc hệ, Pokédex &amp; Hướng dẫn" aria-label="Tra cứu Đặc tính, Chiêu thức, Khắc hệ, Pokédex &amp; Hướng dẫn">
             <svg viewBox="0 0 18 18" width="14" height="14" aria-hidden="true"><path d="M3.5 4.2A1.7 1.7 0 0 1 5.2 2.5h3.3v12.5H5.2a1.7 1.7 0 0 0-1.7 1.5V4.2Zm11 0a1.7 1.7 0 0 0-1.7-1.7H9.5v12.5h3.3a1.7 1.7 0 0 1 1.7 1.5V4.2Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
             <span>Tra cứu</span>
           </button>
@@ -467,11 +467,21 @@
             <svg viewBox="0 0 18 18" width="16" height="16" aria-hidden="true"><path d="M4 7.4A4 4 0 0 1 8 3.6h2a4 4 0 0 1 4 3.8v6.4a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 13.8V7.4ZM6.8 3.6V2.4h4.4v1.2M6.4 10.4h5.2v5.2H6.4zM7.4 7h3.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>
             <span>Túi đồ</span><b class="hub-count tnum" id="hubBagCount" hidden></b>
           </button>
-          <button type="button" class="hub-codex-btn" data-go-tab="codex" title="Tra cứu Pokédex · Chiêu thức · Đặc tính · Khắc hệ">
+          <button type="button" class="hub-codex-btn" data-go-tab="codex" title="Tra cứu Pokédex · Chiêu thức · Đặc tính · Khắc hệ · Hướng dẫn">
             <svg viewBox="0 0 18 18" width="16" height="16" aria-hidden="true"><path d="M3.2 4A1.6 1.6 0 0 1 4.8 2.4h3.5v12.4H4.8a1.6 1.6 0 0 0-1.6 1.4V4Zm11.6 0a1.6 1.6 0 0 0-1.6-1.6H9.7v12.4h3.5a1.6 1.6 0 0 1 1.6 1.4V4Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
             <span>Tra cứu</span>
           </button>
         </div>
+
+        <!-- Phần 4: Tag mở nhanh Hướng dẫn chơi game -->
+        <button type="button" class="hub-guide-tag" data-go-tab="codex" data-go-cx="guide" title="Xem hướng dẫn chơi game, lệnh chat, vật phẩm và cơ chế">
+          <span class="hub-guide-tag-ico" aria-hidden="true">
+            <svg viewBox="0 0 18 18" width="15" height="15"><circle cx="9" cy="9" r="7" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M6.9 6.9a2.2 2.2 0 1 1 3.2 1.9c-.7.4-1.1.8-1.1 1.6v.3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="9" cy="13.2" r="0.9" fill="currentColor"/></svg>
+          </span>
+          <span class="hub-guide-tag-label">Hướng dẫn chơi game</span>
+          <span class="hub-guide-tag-pill">Lệnh chat · Vật phẩm · Cơ chế</span>
+          <span class="hub-guide-tag-chev" aria-hidden="true">›</span>
+        </button>
       </div>
 
       <!-- 1. Hồ sơ (điểm, trận đánh, thắng/thua, thống kê & lịch sử) -->
@@ -842,6 +852,7 @@
               <button type="button" class="fchip" data-cx-tab="moves">Chiêu thức</button>
               <button type="button" class="fchip" data-cx-tab="types">Khắc hệ</button>
               <button type="button" class="fchip" data-cx-tab="pokedex">Pokédex</button>
+              <button type="button" class="fchip" data-cx-tab="guide">Hướng dẫn</button>
             </div>
           </div>
           <div id="codexTools" class="sec-tools codex-tools">
@@ -873,6 +884,9 @@
             </select>
             <select id="cxAtkType" class="tool-select" aria-label="Hệ tấn công" hidden></select>
             <select id="cxDefType" class="tool-select" aria-label="Hệ phòng thủ" hidden></select>
+            <select id="cxGuideCat" class="tool-select" aria-label="Chủ đề hướng dẫn" hidden>
+              <option value="all">Mọi chủ đề</option>
+            </select>
           </div>
           <div id="codexSummary" class="codex-summary"></div>
           <div id="codexList" class="codex-grid"></div>
@@ -886,7 +900,7 @@
     <section id="viewCodexGuest" hidden>
       <div class="codex-guest-bar">
         <button type="button" id="btnCodexBack" class="ghost btn-sm">← Quay lại đăng nhập</button>
-        <span class="sec-sub">Từ điển Đặc tính, Chiêu thức, Khắc hệ &amp; Pokédex</span>
+        <span class="sec-sub">Từ điển Đặc tính, Chiêu thức, Khắc hệ, Pokédex &amp; Hướng dẫn</span>
       </div>
       <div id="codexGuestHost"></div>
     </section>
@@ -920,17 +934,18 @@
   </main>
   </div>
 
-  <script src="config.js?v=20261217r6"></script>
-  <script src="form-art.js?v=20261217r6"></script>
-  <script src="rank-medals.js?v=20261217r6"></script>
-  <script src="pvp-abilities.js?v=20261217r6"></script>
-  <script src="move-effects-catalog.js?v=20261217r6"></script>
-  <script src="bikip-catalog.js?v=20261217r6"></script>
-  <script src="mega-forms-catalog.js?v=20261217r6"></script>
-  <script src="type-chart.js?v=20261217r6"></script>
-  <script src="exp-rules.js?v=20261217r6"></script>
-  <script src="cup-bracket.js?v=20261217r6"></script>
-  <script src="rocket-shadow-catalog.js?v=20261217r6"></script>
-  <script type="module" src="app.js?v=20261217r6"></script>
+  <script src="config.js?v=20261217r7"></script>
+  <script src="form-art.js?v=20261217r7"></script>
+  <script src="rank-medals.js?v=20261217r7"></script>
+  <script src="pvp-abilities.js?v=20261217r7"></script>
+  <script src="move-effects-catalog.js?v=20261217r7"></script>
+  <script src="bikip-catalog.js?v=20261217r7"></script>
+  <script src="mega-forms-catalog.js?v=20261217r7"></script>
+  <script src="type-chart.js?v=20261217r7"></script>
+  <script src="exp-rules.js?v=20261217r7"></script>
+  <script src="cup-bracket.js?v=20261217r7"></script>
+  <script src="rocket-shadow-catalog.js?v=20261217r7"></script>
+  <script src="game-guide.js?v=20261217r7"></script>
+  <script type="module" src="app.js?v=20261217r7"></script>
 </body>
 </html>
