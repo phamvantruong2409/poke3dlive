@@ -216,7 +216,7 @@
             'PvP đánh đơn (hoặc khi đồng đội đã ngất): mỗi đòn tấn công có 20% cuồng loạn tự gây sát thương bản thân (80% đánh địch bình thường).',
             'PvP đánh đồng đội (2v2 còn đồng đội trên sân): mỗi đòn tấn công có 20% đánh đồng đội, 20% tự đánh bản thân (60% đánh địch bình thường).',
             'Sát thương cuồng loạn bằng 10% HP tối đa mục tiêu (đòn thường) hoặc 15% (tuyệt kỹ, tiêu hao thanh Nộ) — có thể đánh gục luôn (về 0 HP) cả bản thân lẫn đồng đội.',
-            'Pokémon dạng Rocket Shadow không thể tiến hóa Mega.',
+            'Pokémon dạng Rocket Shadow không thể tiến hóa Mega và không thể trùng sinh thêm (nếu con thường đã có sao ★ trước khi tiêm thì vẫn giữ nguyên số sao đó, nhưng không lên thêm được nữa).',
           ],
         },
         {
@@ -362,11 +362,12 @@
           bullets: [
             'Bắt buộc đúng loài tương ứng với Cỗ máy, là dạng thường (chưa có form đặc biệt) và không phải Shiny.',
             'Giữ nguyên: cấp độ (Lv), EXP, số sao trùng sinh (★), tính cách, người bắt, chiêu Bí kíp ưu tiên và chiêu đã đổi.',
-            'Gỡ bỏ tùy chọn Mega cũ vì Pokémon Rocket Shadow không thể tiến hóa Mega.',
+            'Gỡ bỏ tùy chọn Mega cũ vì Pokémon Rocket Shadow không thể tiến hóa Mega và không thể trùng sinh thêm sau khi tiêm.',
             'Lưu ý: chỉ ống huyết thanh lẻ mới đăng bán được trên Chợ; Cỗ máy đã ghép không giao dịch.',
           ],
         },
       ],
+      note: 'Mẹo: vì Pokémon Rocket Shadow không thể trùng sinh thêm sau khi tiêm — nhưng vẫn giữ nguyên số sao ★ cũ (nhân +5%/sao trực tiếp lên bộ chỉ số Rocket) — hãy cân nhắc trùng sinh con thường lên số sao mong muốn trước khi tiêm!',
       actions: [
         { label: 'Mở Túi đồ → Huyết thanh', tab: 'bag' },
         { label: 'Mở Chợ trao đổi', tab: 'shop' },
@@ -445,7 +446,7 @@
           heading: 'Điều kiện & Hiệu quả',
           bullets: [
             'Pokémon phải ở bậc tiến hóa cuối, đạt Lv.100 và đang nằm trong Đội hình chính (ô #1–#6).',
-            'Không thể trùng sinh trong lúc bạn đang tham gia vòng PvP / Rank.',
+            'Không thể trùng sinh trong lúc bạn đang tham gia vòng PvP / Rank, và Pokémon dạng Rocket Shadow không thể trùng sinh.',
             'Mỗi lần trùng sinh: Pokémon quay về Lv.1 và tăng +1★.',
             'Mỗi sao cộng +5% tổng chỉ số — tối đa 5★ (+25% tổng chỉ số).',
             'Màu viền thông báo tăng dần theo bậc sao: đồng (1★), bạc (2★), vàng (3★), ngọc lam (4★), cầu vồng (5★).',
