@@ -15,8 +15,14 @@
   const BOSS_HP_MUL = 4.0;     // HP gấp 4 lần boss thường
   const BOSS_DMG_MUL = 1.25;   // Sát thương tăng 25% so với boss thường
   const BOSS_SIZE_MUL = 2.0;   // Kích cỡ Boss Rocket to thêm 100% (×2 so với Boss thường)
-  const PVP_RANK_OFF_MUL = 1.10; // PvP Rank Lv.50 / Champions: +10% Công / Công ĐB
-  const PVP_RANK_DEF_MUL = 0.90; // PvP Rank Lv.50 / Champions: -10% Thủ / Thủ ĐB
+  // Cơ chế Cuồng loạn (chỉ kích hoạt trong PvP khi tung đòn gây sát thương):
+  // - Đánh đơn (không có đồng đội còn sống): 20% tự đánh bản thân, 80% đánh địch.
+  // - Đánh đồng đội (có đồng đội còn sống): 20% đánh đồng đội, 20% tự đánh bản thân, 60% đánh địch.
+  const BERSERK_SOLO_SELF_CHANCE = 0.20;
+  const BERSERK_TEAM_ALLY_CHANCE = 0.20;
+  const BERSERK_TEAM_SELF_CHANCE = 0.20;
+  const BERSERK_BASIC_HP_PCT = 0.10; // 10% HP tối đa mục tiêu khi cuồng loạn đòn thường
+  const BERSERK_ULT_HP_PCT = 0.15;   // 15% HP tối đa mục tiêu khi cuồng loạn tuyệt kỹ
 
   const ITEMS = [
     {
@@ -41,7 +47,7 @@
       machineIcon: 'assets/rocket-shadow/serum-machine.png',
       modelUrl: '3D/imports/rocket-shadow/094_rocket_shadow_gengar.glb',
       baseStats: { hp: 60, atk: 65, def: 60, spa: 130, spd: 75, spe: 110 },
-      stats: { hp: 64, atk: 70, def: 56, spa: 161, spd: 78, spe: 130 },
+      stats: { hp: 77, atk: 81, def: 72, spa: 163, spd: 90, spe: 123 },
     },
     {
       dexId: 68,
@@ -65,7 +71,7 @@
       machineIcon: 'assets/rocket-shadow/serum-machine.png',
       modelUrl: '3D/imports/rocket-shadow/068_rocket_shadow_machamp.glb',
       baseStats: { hp: 90, atk: 130, def: 80, spa: 65, spd: 85, spe: 55 },
-      stats: { hp: 101, atk: 164, def: 86, spa: 65, spd: 82, spe: 61 },
+      stats: { hp: 115, atk: 163, def: 96, spa: 81, spd: 102, spe: 62 },
     },
     {
       dexId: 9,
@@ -89,7 +95,7 @@
       machineIcon: 'assets/rocket-shadow/serum-machine.png',
       modelUrl: '3D/imports/rocket-shadow/009_rocket_shadow_blastoise.glb',
       baseStats: { hp: 79, atk: 83, def: 100, spa: 85, spd: 105, spe: 78 },
-      stats: { hp: 90, atk: 91, def: 116, spa: 100, spd: 116, spe: 75 },
+      stats: { hp: 101, atk: 104, def: 120, spa: 106, spd: 126, spe: 87 },
     },
     {
       dexId: 6,
@@ -113,7 +119,7 @@
       machineIcon: 'assets/rocket-shadow/serum-machine.png',
       modelUrl: '3D/imports/rocket-shadow/006_rocket_shadow_charizard.glb',
       baseStats: { hp: 78, atk: 84, def: 78, spa: 109, spd: 85, spe: 100 },
-      stats: { hp: 86, atk: 99, def: 74, spa: 131, spd: 81, spe: 112 },
+      stats: { hp: 100, atk: 105, def: 94, spa: 136, spd: 102, spe: 112 },
     },
     {
       dexId: 248,
@@ -137,7 +143,7 @@
       machineIcon: 'assets/rocket-shadow/serum-machine.png',
       modelUrl: '3D/imports/rocket-shadow/248_rocket_shadow_tyranitar.glb',
       baseStats: { hp: 100, atk: 134, def: 110, spa: 95, spd: 100, spe: 61 },
-      stats: { hp: 115, atk: 163, def: 125, spa: 105, spd: 106, spe: 64 },
+      stats: { hp: 128, atk: 168, def: 132, spa: 119, spd: 120, spe: 68 },
     },
     {
       dexId: 3,
@@ -161,7 +167,7 @@
       machineIcon: 'assets/rocket-shadow/serum-machine.png',
       modelUrl: '3D/imports/rocket-shadow/003_rocket_shadow_venusaur.glb',
       baseStats: { hp: 80, atk: 82, def: 83, spa: 100, spd: 100, spe: 80 },
-      stats: { hp: 91, atk: 89, def: 93, spa: 120, spd: 112, spe: 82 },
+      stats: { hp: 102, atk: 103, def: 100, spa: 125, spd: 120, spe: 90 },
     },
     {
       dexId: 306,
@@ -185,7 +191,7 @@
       machineIcon: 'assets/rocket-shadow/serum-machine.png',
       modelUrl: '3D/imports/rocket-shadow/306_rocket_shadow_aggron.glb',
       baseStats: { hp: 70, atk: 110, def: 180, spa: 60, spd: 60, spe: 50 },
-      stats: { hp: 77, atk: 130, def: 216, spa: 60, spd: 65, spe: 52 },
+      stats: { hp: 90, atk: 138, def: 216, spa: 75, spd: 72, spe: 56 },
     },
     {
       dexId: 445,
@@ -209,7 +215,7 @@
       machineIcon: 'assets/rocket-shadow/serum-machine.png',
       modelUrl: '3D/imports/rocket-shadow/445_rocket_shadow_garchomp.glb',
       baseStats: { hp: 108, atk: 130, def: 95, spa: 80, spd: 85, spe: 102 },
-      stats: { hp: 119, atk: 156, def: 99, spa: 90, spd: 87, spe: 120 },
+      stats: { hp: 138, atk: 163, def: 114, spa: 100, spd: 102, spe: 114 },
     },
     {
       dexId: 464,
@@ -233,7 +239,7 @@
       machineIcon: 'assets/rocket-shadow/serum-machine.png',
       modelUrl: '3D/imports/rocket-shadow/464_rocket_shadow_rhyperior.glb',
       baseStats: { hp: 115, atk: 140, def: 130, spa: 55, spd: 55, spe: 40 },
-      stats: { hp: 133, atk: 174, def: 151, spa: 55, spd: 58, spe: 40 },
+      stats: { hp: 147, atk: 175, def: 156, spa: 69, spd: 66, spe: 45 },
     },
     {
       dexId: 553,
@@ -257,7 +263,7 @@
       machineIcon: 'assets/rocket-shadow/serum-machine.png',
       modelUrl: '3D/imports/rocket-shadow/553_rocket_shadow_krookodile.glb',
       baseStats: { hp: 95, atk: 117, def: 80, spa: 65, spd: 70, spe: 92 },
-      stats: { hp: 103, atk: 143, def: 83, spa: 68, spd: 73, spe: 107 },
+      stats: { hp: 122, atk: 146, def: 96, spa: 81, spd: 84, spe: 103 },
     },
   ];
 
@@ -303,21 +309,23 @@
     return null;
   }
 
-  // Chỉ số cân bằng cho PvP Rank Lv.50 & Giải Champions: +10% Công/Công ĐB, -10% Thủ/Thủ ĐB.
+  // Quay tỉ lệ Cuồng loạn trong PvP: trả về 'ally' | 'self' | 'none'.
+  function rollPvpBerserk(hasLivingAlly, randomFn) {
+    const r = typeof randomFn === 'function' ? randomFn() : Math.random();
+    if (hasLivingAlly) {
+      if (r < BERSERK_TEAM_ALLY_CHANCE) return 'ally';
+      if (r < BERSERK_TEAM_ALLY_CHANCE + BERSERK_TEAM_SELF_CHANCE) return 'self';
+      return 'none';
+    }
+    return r < BERSERK_SOLO_SELF_CHANCE ? 'self' : 'none';
+  }
+
+  // Giữ lại hàm tương thích cũ: trả về nguyên bộ chỉ số cường hóa Rocket Shadow.
   function getPvpRankBalancedStats(dexOrForm) {
     const it = typeof dexOrForm === 'string' && dexOrForm.includes(':')
       ? getByForm(dexOrForm)
       : getByDex(dexOrForm);
-    if (!it) return null;
-    const b = it.baseStats;
-    return {
-      hp: b.hp,
-      atk: Math.round(b.atk * PVP_RANK_OFF_MUL),
-      def: Math.round(b.def * PVP_RANK_DEF_MUL),
-      spa: Math.round(b.spa * PVP_RANK_OFF_MUL),
-      spd: Math.round(b.spd * PVP_RANK_DEF_MUL),
-      spe: b.spe,
-    };
+    return it ? { ...it.stats } : null;
   }
 
   function pickRandom(randomFn) {
@@ -337,14 +345,18 @@
     BOSS_HP_MUL,
     BOSS_DMG_MUL,
     BOSS_SIZE_MUL,
-    PVP_RANK_OFF_MUL,
-    PVP_RANK_DEF_MUL,
+    BERSERK_SOLO_SELF_CHANCE,
+    BERSERK_TEAM_ALLY_CHANCE,
+    BERSERK_TEAM_SELF_CHANCE,
+    BERSERK_BASIC_HP_PCT,
+    BERSERK_ULT_HP_PCT,
     ITEMS: Object.freeze(ITEMS),
     DEX_IDS: Object.freeze(ITEMS.map((x) => x.dexId)),
     isRocketFormKey,
     getByDex,
     getByForm,
     getByRef,
+    rollPvpBerserk,
     getPvpRankBalancedStats,
     pickRandom,
   });

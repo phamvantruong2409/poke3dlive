@@ -209,10 +209,13 @@
           ],
         },
         {
-          heading: 'Chỉ số & Cân bằng khi sở hữu',
+          heading: 'Chỉ số & Cơ chế Cuồng loạn khi sở hữu',
           bullets: [
-            'Khi đánh Boss Raid: dùng bộ chỉ số cường hóa mạnh của dạng Rocket Shadow.',
-            'Khi đánh PvP Rank Lv.50 & Champions Cup: giữ nguyên HP, Tốc độ và bậc sức mạnh gốc; tăng +10% Công / Công ĐB và giảm −10% Thủ / Thủ ĐB.',
+            'Chỉ số cơ bản được cường hóa mạnh và trâu hơn bản thường ở mọi chế độ (kể cả PvP Rank & Champions Cup): HP +28%, Công / Công ĐB +25%, Thủ / Thủ ĐB +20%, Tốc độ +12%.',
+            'Đánh Boss Raid (PvE): chiến đấu bình thường, không bị cuồng loạn.',
+            'PvP đánh đơn (hoặc khi đồng đội đã ngất): mỗi đòn tấn công có 20% cuồng loạn tự gây sát thương bản thân (80% đánh địch bình thường).',
+            'PvP đánh đồng đội (2v2 còn đồng đội trên sân): mỗi đòn tấn công có 20% đánh đồng đội, 20% tự đánh bản thân (60% đánh địch bình thường).',
+            'Sát thương cuồng loạn bằng 10% HP tối đa mục tiêu (đòn thường) hoặc 15% (tuyệt kỹ, tiêu hao thanh Nộ) — có thể đánh gục luôn (về 0 HP) cả bản thân lẫn đồng đội.',
             'Pokémon dạng Rocket Shadow không thể tiến hóa Mega.',
           ],
         },
