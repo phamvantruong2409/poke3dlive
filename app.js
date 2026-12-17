@@ -1,6 +1,6 @@
 // Cổng người chơi Poke3D Live — đăng ký bằng ID TikTok + mật khẩu, xác minh bằng mã bình luận, xem hồ sơ realtime.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261217r1';
+import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261217r6';
 
 const CFG = window.PKM_PORTAL_CONFIG || {};
 const $ = (id) => document.getElementById(id);
@@ -69,6 +69,7 @@ const BIKIP = window.PKM_BIKIP || {};
 const ABILITIES_API = window.PvpAbilities || null;
 const MOVE_FX = window.PKM_MOVE_EFFECTS || {};
 const MEGA_FORMS = window.PKM_MEGA_FORMS || {};
+const ROCKET_SHADOW = window.PKM_ROCKET_SHADOW || null;
 const MEGA_GROUP_VI = { mega: 'Mega', primal: 'Nguyên Thủy', transform: 'Biến hình' };
 
 function megaFormArtAttr(dexId, formKey, isShiny = false) {
@@ -258,6 +259,11 @@ function resolveMoveInfo(mv, { isReward = false, isTactical = false } = {}) {
 }
 
 function monArt(m) {
+  const rxForm = m?.formKey && ROCKET_SHADOW?.getByForm?.(m.formKey);
+  if (rxForm) {
+    const fb = `${SPRITE_BASE}/home/${Number(rxForm.dexId) || 0}.png`;
+    return `src="${esc(rxForm.thumb)}" onerror="this.onerror=null;this.src='${fb}'"`;
+  }
   const file = (m.formKey && FORM_ART[m.formKey]) || String(Number(m.dexId) || 0);
   const shiny = Boolean(m.isShiny) && !NO_SHINY.has(m.formKey);
   const src = `${SPRITE_BASE}/home/${shiny ? 'shiny/' : ''}${file}.png`;
@@ -568,6 +574,14 @@ const ERR_VI = {
   invalid_ball_pref: 'Bóng không hợp lệ, hãy tải lại trang.',
   checkin_closed: 'Hôm nay không có quà điểm danh (sự kiện từ 16/12 đến 25/12).',
   champion_closed: 'Đã khóa đăng ký và đội hình.',
+  no_serum: 'Không còn ống huyết thanh này trong túi.',
+  not_enough_serum: 'Cần đủ 10 ống huyết thanh cùng loài để ghép 1 cỗ máy.',
+  no_machine: 'Bạn chưa có cỗ máy huyết thanh này trong túi.',
+  wrong_species: 'Cỗ máy huyết thanh này không đúng loài Pokémon.',
+  already_special_form: 'Pokémon này đã ở dạng đặc biệt, không thể tiêm huyết thanh.',
+  shiny_blocked: 'Không thể tiêm huyết thanh lên Pokémon Shiny.',
+  rocket_no_mega: 'Pokémon dạng Rocket Shadow không thể Tiến hóa Mega.',
+  invalid_serum: 'Loại huyết thanh không hợp lệ.',
   champion_squad_size: 'Hãy chọn đủ 6 Pokémon.',
   champion_min_owned: 'Bạn cần có đủ ít nhất 10 Pokémon trong Túi và Box để đăng ký thi đấu — hãy vào live bắt tiếp hoặc vào Shop / Chợ mua thêm Pokémon!',
   champion_duplicate: 'Đội hình không được có 2 Pokémon trùng loài.',
@@ -3764,7 +3778,7 @@ function getOwnedDexCounts() {
 
 function loadPokedex() {
   if (cxDexEntries || cxDexLoading) return cxDexLoading;
-  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261217r1').trim());
+  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261217r6').trim());
   cxDexLoading = fetch(`assets/pokedex.json?v=${dexVer}`)
     .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
     .then((rows) => {
@@ -4314,6 +4328,7 @@ const shopPackQty = (it) => Math.max(1, n0(it?.packQty || 1));
 const SHOP_MARKETS = [
   { type: 'pokemon', art: 'trade', tone: 'emerald', name: 'Pokémon' },
   { type: 'bikip', img: 'assets/shop/bikip-shard.webp', tone: 'gold', name: 'Mảnh Bí Kíp' },
+  { type: 'rocket_serum', img: 'assets/rocket-shadow/serum-vial.png', tone: 'rocket', name: 'Huyết Thanh R' },
 ];
 
 let currentCoins = 0;
@@ -5171,23 +5186,30 @@ const MARKET_STATUS_VI = {
 function marketRowView(r) {
   const s = r?.snapshot && typeof r.snapshot === 'object' ? r.snapshot : {};
   const isPkm = r.kind === 'pokemon';
-  const cat = isPkm ? null : BIKIP[r.ref];
+  const isSerum = r.kind === 'rocket_serum';
+  const rx = isSerum ? (ROCKET_SHADOW?.getByRef?.(r.ref) || null) : null;
+  const cat = (!isPkm && !isSerum) ? BIKIP[r.ref] : null;
   const nat = isPkm ? resolvePortalNature(s) : null;
   return {
     id: r.id,
-    type: isPkm ? 'pokemon' : 'bikip',
+    type: isPkm ? 'pokemon' : (isSerum ? 'rocket_serum' : 'bikip'),
     ref: String(r.ref || ''),
     status: r.status,
     delivery: r.delivery || null,
     sellerPaid: r.seller_paid !== false,
     message: r.message || '',
-    dexId: n0(s.dexId) || null,
+    dexId: n0(s.dexId || rx?.dexId) || null,
     formKey: s.formKey || null,
     isShiny: Boolean(s.isShiny),
-    move: isPkm ? null : r.ref,
-    legendary: isPkm ? false : Boolean(cat?.l ?? s.legendary),
-    name: isPkm ? (s.name || 'Pokémon') : `Mảnh ${cat?.n || s.name || r.ref}`,
-    sub: isPkm ? `Lv.${n0(s.level) || 1}${nat ? ` · ${nat.nameVi}` : ''}${s.stats ? ` · Tổng ${statTotal(s)}` : ''}` : '',
+    move: (!isPkm && !isSerum) ? r.ref : null,
+    serumId: isSerum ? (rx?.serumId || String(r.ref || '')) : null,
+    legendary: (!isPkm && !isSerum) ? Boolean(cat?.l ?? s.legendary) : false,
+    name: isPkm
+      ? (s.name || 'Pokémon')
+      : (isSerum ? (rx?.serumName || s.name || `Huyết thanh #${r.ref}`) : `Mảnh ${cat?.n || s.name || r.ref}`),
+    sub: isPkm
+      ? `Lv.${n0(s.level) || 1}${nat ? ` · ${nat.nameVi}` : ''}${s.stats ? ` · Tổng ${statTotal(s)}` : ''}`
+      : (isSerum ? `${rx?.code || s.code || 'RX'} · ${rx?.baseName || s.baseName || ''} · 10 ống = 1 cỗ máy` : ''),
     qty: 1,
     price: n0(r.price),
     seller: r.seller_tid,
@@ -5245,6 +5267,7 @@ async function loadMarketRemote() {
 }
 
 function stallImgAttr(item) {
+  if (item.type === 'rocket_serum') return 'src="assets/rocket-shadow/serum-vial.png"';
   if (item.type === 'bikip' && item.move) return `src="${bikipIcon(item.move)}"`;
   if (item.dexId) return monArt({ dexId: item.dexId, formKey: item.formKey || null, isShiny: Boolean(item.isShiny) });
   return `src="assets/mega-thumbs/026-raichu-mega_x.png"`;
@@ -5294,6 +5317,21 @@ function getMarketInventory(type) {
       };
     });
   }
+  if (type === 'rocket_serum') {
+    const serums = d.rocketSerums && typeof d.rocketSerums === 'object' ? d.rocketSerums : {};
+    return (ROCKET_SHADOW?.ITEMS || [])
+      .map((rx) => ({ rx, avail: Math.max(0, n0(serums[rx.serumId])) }))
+      .filter((x) => x.avail > 0)
+      .map(({ rx, avail }) => ({
+        key: rx.serumId,
+        serumId: rx.serumId,
+        dexId: rx.dexId,
+        name: rx.serumName,
+        sub: `${rx.code} · ${rx.baseName} · Đang có ${avail} ống`,
+        short: `Có ${avail} ống`,
+        imgAttr: `src="${esc(rx.serumIcon)}"`,
+      }));
+  }
   // Đồ đã đăng bán đã rời hồ sơ. Bí kíp đã mở khóa không bán mảnh được.
   return bikipItems(d.bikip)
     .filter((b) => !b.unlocked)
@@ -5339,7 +5377,9 @@ async function marketBuy(listing) {
     }
     marketState.okMsg = `Đã mua "${listing.name}" (−${fmtNum(listing.price)} xu)! ${listing.type === 'pokemon'
       ? `Pokémon đã vào ${slot ? slotPlaceLabel(slot) : 'kho của bạn'}.`
-      : (data?.unlocked ? 'Đủ mảnh — bí kíp đã tự mở khóa, Pokémon dùng được có chiêu thứ 5 ngay!' : 'Mảnh đã vào kho của bạn.')}`;
+      : listing.type === 'rocket_serum'
+        ? 'Ống huyết thanh đã vào Túi đồ (đủ 10 ống cùng loài để ghép Cỗ máy!).'
+        : (data?.unlocked ? 'Đủ mảnh — bí kíp đã tự mở khóa, Pokémon dùng được có chiêu thứ 5 ngay!' : 'Mảnh đã vào kho của bạn.')}`;
     marketState.pickId = '';
   } catch (err) {
     Object.assign(marketState, { error: errText(err), okMsg: '' });
@@ -5386,7 +5426,7 @@ async function marketSubmitListing(selected, price) {
   try {
     await walletActionQueue;
     const { error } = await sb.rpc('market_list', {
-      p_kind: marketState.type === 'pokemon' ? 'pokemon' : 'bikip',
+      p_kind: marketState.type === 'pokemon' ? 'pokemon' : (marketState.type === 'rocket_serum' ? 'rocket_serum' : 'bikip'),
       p_ref: selected.key,
       p_price: price,
     });
@@ -5461,7 +5501,8 @@ function renderMarketDialog() {
     return;
   }
   const isPkm = marketState.type === 'pokemon';
-  const title = isPkm ? 'Chợ Trao Đổi Pokémon' : 'Chợ Trao Đổi Mảnh Bí Kíp';
+  const isSerum = marketState.type === 'rocket_serum';
+  const title = isPkm ? 'Chợ Trao Đổi Pokémon' : (isSerum ? 'Chợ Trao Đổi Huyết Thanh Rocket' : 'Chợ Trao Đổi Mảnh Bí Kíp');
   const items = getMarketInventory(marketState.type);
   if (!items.some((x) => x.key === marketState.selectedKey)) {
     marketState.selectedKey = items[0]?.key || '';
@@ -5487,7 +5528,7 @@ function renderMarketDialog() {
   const boardBody = `
     <div class="mkt-toolbar">
       <input id="mktSearch" class="tool-search" type="search" value="${esc(marketState.query)}" placeholder="Tìm tên / @người bán" aria-label="Tìm trong chợ">
-      <select id="mktFilter" class="tool-select" aria-label="Lọc">
+      <select id="mktFilter" class="tool-select" aria-label="Lọc"${isSerum ? ' hidden' : ''}>
         <option value="all"${marketState.filter === 'all' ? ' selected' : ''}>Tất cả</option>
         <option value="special"${marketState.filter === 'special' ? ' selected' : ''}>${isPkm ? 'Shiny' : 'Huyền thoại'}</option>
       </select>
@@ -5529,7 +5570,8 @@ function renderMarketDialog() {
         <strong class="mkt-pop-name">${esc(picked.name)}${picked.isShiny ? ' <em>✦ Shiny</em>' : (picked.legendary ? ' <em>★ Huyền thoại</em>' : '')}</strong>
         <div class="mkt-pop-detail">${picked.type === 'bikip' ? marketBikipDetailHtml(picked.move) : marketDetailHtml(picked.sub)}</div>
         ${picked.type === 'bikip' ? `<div class="mkt-pop-qty">Số lượng: <b>${Math.max(1, n0(picked.qty))} mảnh</b></div>` : ''}
-        <div class="mkt-pop-seller">${picked.isMine ? `<b class="is-mine">${picked.type === 'pokemon' ? 'Pokémon' : 'Mảnh bí kíp'} của bạn${picked.status === 'active' ? ' · đang rao bán' : ''}</b>` : `Người bán: <b>${esc(picked.sellerName || picked.seller)}</b>`}${!picked.isMine && picked.sellerName && picked.sellerName !== picked.seller ? ` <span class="muted">@${esc(picked.seller)}</span>` : ''}</div>
+        ${picked.type === 'rocket_serum' ? '<div class="mkt-pop-qty">Số lượng: <b>1 ống</b></div>' : ''}
+        <div class="mkt-pop-seller">${picked.isMine ? `<b class="is-mine">${picked.type === 'pokemon' ? 'Pokémon' : (picked.type === 'rocket_serum' ? 'Ống huyết thanh' : 'Mảnh bí kíp')} của bạn${picked.status === 'active' ? ' · đang rao bán' : ''}</b>` : `Người bán: <b>${esc(picked.sellerName || picked.seller)}</b>`}${!picked.isMine && picked.sellerName && picked.sellerName !== picked.seller ? ` <span class="muted">@${esc(picked.seller)}</span>` : ''}</div>
         <div class="mkt-pop-time${picked.status === 'active' ? '' : ' is-status'}">${esc(marketStatusLine(picked))}</div>
         <div class="mkt-pop-price tnum">${coinSvg} ${fmtNum(picked.price)} xu</div>
         ${popMsg ? `<p class="msg${marketState.okMsg ? ' ok' : ''}" role="alert">${esc(popMsg)}</p>` : ''}
@@ -5556,18 +5598,20 @@ function renderMarketDialog() {
     </div>
     <div class="mkt-sell-box">
       <div class="mkt-sell-head">
-        <span>Bán: <strong>${esc(selected?.name || '—')}</strong>${!isPkm && selected ? ' <span class="muted">× 1 mảnh</span>' : ''}</span>
+        <span>Bán: <strong>${esc(selected?.name || '—')}</strong>${!isPkm && selected ? ` <span class="muted">× 1 ${isSerum ? 'ống' : 'mảnh'}</span>` : ''}</span>
         <span class="muted">Bán được nhận: <strong id="mktNetRecv">${net} xu</strong></span>
       </div>
-      ${selected ? `<div class="mkt-sell-detail">${isPkm ? marketDetailHtml(selected.sub) : marketBikipDetailHtml(selected.move)}</div>` : ''}
+      ${selected ? `<div class="mkt-sell-detail">${isPkm || isSerum ? marketDetailHtml(selected.sub) : marketBikipDetailHtml(selected.move)}</div>` : ''}
       <div class="mkt-sell-row">
         <input id="mktPriceInput" class="tool-search tnum" type="number" min="${MARKET_MIN_PRICE}" step="1" value="50" aria-label="Giá bán (xu)" placeholder="Giá > 20 xu">
         <button type="button" class="primary btn-sm" id="btnMktListSubmit"${marketBusy ? ' disabled' : ''}>Đăng bán · trả ${MARKET_FEE_COINS} xu</button>
       </div>
-      <div class="mkt-sell-note">Phí đăng ${MARKET_FEE_COINS} xu/lần, không hoàn. ${isPkm ? 'Pokémon' : 'Mảnh'} rời ${isPkm ? 'Box' : 'kho'} trong lúc rao bán; bán được thì nhận đủ giá, sau ${MARKET_LISTING_DAYS} ngày chưa bán thì tự trở về.</div>
+      <div class="mkt-sell-note">Phí đăng ${MARKET_FEE_COINS} xu/lần, không hoàn. ${isPkm ? 'Pokémon' : (isSerum ? 'Ống huyết thanh' : 'Mảnh')} rời ${isPkm ? 'Box' : 'kho'} trong lúc rao bán; bán được thì nhận đủ giá, sau ${MARKET_LISTING_DAYS} ngày chưa bán thì tự trở về.</div>
     </div>` : `<p class="muted mkt-empty">${isPkm
       ? 'Box chưa có Pokémon nào để bán (chỉ bán Pokémon trong Box — chuyển từ Túi vào Box bằng lệnh "xep" trên live).'
-      : 'Chưa có mảnh bí kíp nào bán được (chỉ bán mảnh của bí kíp chưa mở khóa).'}</p>`;
+      : (isSerum
+          ? 'Bạn chưa có ống huyết thanh nào để bán (trở thành người hạ gục boss cuối cùng ở Boss Rocket trên live để nhận ống).'
+          : 'Chưa có mảnh bí kíp nào bán được (chỉ bán mảnh của bí kíp chưa mở khóa).')}</p>`;
 
   const oldCells = host.querySelector('.mkt-cells');
   const oldTop = oldCells && host.dataset.tab === marketState.tab ? oldCells.scrollTop : 0;
@@ -5870,6 +5914,9 @@ const BAG_ITEMS = [
 ];
 const bagCount = (it) => walletItemCount(it.id);
 const ballCount = (id) => Math.max(0, n0(lastProfile?.balls?.[id]));
+const rocketSerumCount = (id) => Math.max(0, n0(lastProfile?.rocketSerums?.[String(id)]));
+const rocketMachineCount = (id) => Math.max(0, n0(lastProfile?.rocketMachines?.[String(id)]));
+const rocketUi = { busy: false, msg: '', ok: false };
 let bagOpenId = '';
 let bagView = 'ball';
 
@@ -5941,11 +5988,165 @@ function renderBallList() {
     <p class="ball-msg${ballSave.ok ? ' is-ok' : ''}" role="status">${esc(ballSave.draft ? 'Đang lưu…' : ballSave.msg)}</p>`;
 }
 
+async function craftRocketMachine(serumId) {
+  const rx = ROCKET_SHADOW?.getByRef?.(serumId);
+  if (!rx || rocketUi.busy || !sb || !myId) return;
+  if (rocketSerumCount(rx.serumId) < 10) return;
+  rocketUi.busy = true;
+  Object.assign(rocketUi, { msg: `Đang ghép ${rx.machineName}…`, ok: false });
+  refreshBag();
+  try {
+    await walletActionQueue;
+    const { data, error } = await sb.rpc('craft_rocket_machine', { p_dex: rx.serumId });
+    if (error) throw error;
+    if (lastProfile) {
+      if (!lastProfile.rocketSerums) lastProfile.rocketSerums = {};
+      if (!lastProfile.rocketMachines) lastProfile.rocketMachines = {};
+      const left = Math.max(0, rocketSerumCount(rx.serumId) - 10);
+      if (left > 0) lastProfile.rocketSerums[rx.serumId] = left;
+      else delete lastProfile.rocketSerums[rx.serumId];
+      lastProfile.rocketMachines[rx.serumId] = rocketMachineCount(rx.serumId) + 1;
+    }
+    Object.assign(rocketUi, { msg: data?.message || `Đã ghép thành công 1 ${rx.machineName}!`, ok: true });
+  } catch (err) {
+    const missing = err && (err.code === 'PGRST202' || /craft_rocket_machine/.test(err.message || ''));
+    Object.assign(rocketUi, { msg: missing ? 'Chức năng ghép Cỗ máy chưa được chạy SQL trên máy chủ.' : errText(err), ok: false });
+  } finally {
+    rocketUi.busy = false;
+    refreshBag();
+    if (myId) void loadProfile(myId, { force: true }).then(() => refreshBag());
+  }
+}
+
+async function useRocketMachineOnMon(serumId, monUid) {
+  const rx = ROCKET_SHADOW?.getByRef?.(serumId);
+  if (!rx || rocketUi.busy || !sb || !myId) return;
+  const mon = [...(lastProfile?.team || []), ...(lastProfile?.box || [])].find((m) => m && m.uid === monUid);
+  if (!mon) return;
+  const okAsk = await askConfirm({
+    img: rx.thumb,
+    title: `Tiêm ${rx.machineName}?`,
+    rows: [
+      ['Pokémon', `${mon.name} (Lv.${n0(mon.level)})`],
+      ['Biến thành', `${rx.nameVi} (Vĩnh viễn)`],
+      ['Giữ nguyên', 'Level, EXP, Sao trùng sinh, Bí kíp'],
+      ['Tiêu hao', `1 ${rx.machineName}`],
+    ],
+    note: 'Biến đổi không thể hoàn tác và không thể Tiến hóa Mega sau khi hóa Rocket Shadow.',
+    ok: 'Tiêm ngay',
+  });
+  if (!okAsk) return;
+  rocketUi.busy = true;
+  Object.assign(rocketUi, { msg: `Đang tiêm ${rx.machineName} cho ${mon.name}…`, ok: false });
+  renderBagDialog();
+  try {
+    await walletActionQueue;
+    const { data, error } = await sb.rpc('use_rocket_machine', { p_dex: rx.serumId, p_mon_uid: monUid });
+    if (error) throw error;
+    if (lastProfile) {
+      if (!lastProfile.rocketMachines) lastProfile.rocketMachines = {};
+      const leftM = Math.max(0, rocketMachineCount(rx.serumId) - 1);
+      if (leftM > 0) lastProfile.rocketMachines[rx.serumId] = leftM;
+      else delete lastProfile.rocketMachines[rx.serumId];
+      mon.formKey = rx.formKey;
+      mon.name = rx.nameVi;
+      mon.megaForms = [];
+      mon.preferredMegaKey = null;
+      mon.evoChain = [];
+    }
+    Object.assign(rocketUi, { msg: data?.message || `Tiêm thành công! ${rx.baseName} đã hóa thành ${rx.nameVi}!`, ok: true });
+    $('bagDialog')?.close();
+    refreshBag();
+  } catch (err) {
+    const missing = err && (err.code === 'PGRST202' || /use_rocket_machine/.test(err.message || ''));
+    Object.assign(rocketUi, { msg: missing ? 'Chức năng tiêm Cỗ máy chưa được chạy SQL trên máy chủ.' : errText(err), ok: false });
+    renderBagDialog();
+  } finally {
+    rocketUi.busy = false;
+    if (myId) void loadProfile(myId, { force: true }).then(() => refreshBag());
+  }
+}
+
+function renderRocketBag() {
+  const host = $('bagRocket');
+  if (!host) return;
+  const list = ROCKET_SHADOW?.ITEMS || [];
+  const need = Number(ROCKET_SHADOW?.SERUMS_PER_MACHINE) || 10;
+  const machinesOwned = list.filter((rx) => rocketMachineCount(rx.serumId) > 0);
+  host.innerHTML = `
+    <p class="rx-bag-msg${rocketUi.ok ? ' is-ok' : ''}" role="status">${esc(rocketUi.msg || '')}</p>
+    <section>
+      <div class="rx-bag-sec-head">
+        <h3>⚙️ Cỗ máy huyết thanh</h3>
+        <small>Tiêu hao · 1 máy biến 1 Pokémon thường thành Rocket</small>
+      </div>
+      ${machinesOwned.length ? `
+        <div class="rx-bag-grid">
+          ${machinesOwned.map((rx) => {
+            const cnt = rocketMachineCount(rx.serumId);
+            return `
+              <article class="rx-card is-ready">
+                <div class="rx-card-top">
+                  <span class="rx-card-art">
+                    <img class="rx-main-ico" src="${esc(rx.machineIcon)}" alt="">
+                    <img class="rx-mini-mon" src="${esc(rx.thumb)}" alt="">
+                  </span>
+                  <div class="rx-card-info">
+                    <span class="rx-card-code">${esc(rx.code)} · ×${fmtNum(cnt)}</span>
+                    <strong class="rx-card-name">${esc(rx.machineName)}</strong>
+                    <span class="rx-card-sub">Dành cho ${esc(rx.baseName)} thường</span>
+                  </div>
+                </div>
+                <div class="rx-card-actions">
+                  <button type="button" class="rx-btn-use" data-rx-use="${esc(rx.serumId)}"${rocketUi.busy ? ' disabled' : ''}>Sử dụng</button>
+                </div>
+              </article>`;
+          }).join('')}
+        </div>` : '<p class="rx-empty-note">Chưa có Cỗ máy huyết thanh nào. Sưu tầm đủ <b>10 ống cùng loài</b> bên dưới rồi bấm <b>Ghép Cỗ Máy</b>.</p>'}
+    </section>
+    <section>
+      <div class="rx-bag-sec-head">
+        <h3>🧪 Mảnh ống huyết thanh</h3>
+        <small>Giữ dư thoải mái · Có thể đăng bán lẻ trên Chợ</small>
+      </div>
+      <div class="rx-bag-grid">
+        ${list.map((rx) => {
+          const cnt = rocketSerumCount(rx.serumId);
+          const pct = Math.min(100, (cnt / need) * 100);
+          const ready = cnt >= need;
+          return `
+            <article class="rx-card${ready ? ' is-ready' : (cnt === 0 ? ' is-empty' : '')}">
+              <div class="rx-card-top">
+                <span class="rx-card-art">
+                  <img class="rx-main-ico" src="${esc(rx.serumIcon)}" alt="">
+                  <img class="rx-mini-mon" src="${esc(rx.thumb)}" alt="">
+                </span>
+                <div class="rx-card-info">
+                  <span class="rx-card-code">${esc(rx.code)} · ${esc(rx.baseName)}</span>
+                  <strong class="rx-card-name">${esc(rx.serumName)}</strong>
+                  <span class="rx-card-sub">${esc(rx.trainerName)}</span>
+                </div>
+              </div>
+              <div class="rx-card-prog">
+                <span class="rx-card-bar"><i style="width:${pct.toFixed(1)}%"></i></span>
+                <span class="rx-card-qty tnum">${fmtNum(cnt)} / ${need}</span>
+              </div>
+              <div class="rx-card-actions">
+                <button type="button" class="rx-btn-craft" data-rx-craft="${esc(rx.serumId)}"${!ready || rocketUi.busy ? ' disabled' : ''}>Ghép máy (${need})</button>
+                <button type="button" class="rx-btn-sell" data-rx-sell="${esc(rx.serumId)}"${cnt < 1 || rocketUi.busy ? ' disabled' : ''}>Bán</button>
+              </div>
+            </article>`;
+        }).join('')}
+      </div>
+    </section>`;
+}
+
 function refreshBag() {
   const owned = BAG_ITEMS.filter((it) => bagCount(it) > 0);
   const itemTotal = owned.reduce((s, it) => s + bagCount(it), 0);
   const ballTotal = BALLS.reduce((s, b) => s + ballCount(b.id), 0);
-  const total = itemTotal + ballTotal;
+  const rocketTotal = (ROCKET_SHADOW?.ITEMS || []).reduce((s, rx) => s + rocketSerumCount(rx.serumId) + rocketMachineCount(rx.serumId), 0);
+  const total = itemTotal + ballTotal + rocketTotal;
   if ($('hubBagCount')) {
     $('hubBagCount').hidden = !total;
     $('hubBagCount').textContent = total > 99 ? '99+' : String(total);
@@ -5954,13 +6155,16 @@ function refreshBag() {
   if (grid && !$('tabBag').hidden) {
     $('bagBallCount').textContent = fmtNum(ballTotal);
     $('bagItemCount').textContent = fmtNum(itemTotal);
+    if ($('bagRocketCount')) $('bagRocketCount').textContent = fmtNum(rocketTotal);
     document.querySelectorAll('[data-bag-view]').forEach((b) => {
       b.classList.toggle('on', b.dataset.bagView === bagView);
       b.setAttribute('aria-selected', String(b.dataset.bagView === bagView));
     });
     $('bagBalls').hidden = bagView !== 'ball';
     grid.hidden = bagView !== 'item';
+    if ($('bagRocket')) $('bagRocket').hidden = bagView !== 'rocket';
     renderBallList();
+    if (bagView === 'rocket') renderRocketBag();
     grid.classList.toggle('is-empty', !owned.length);
     grid.innerHTML = owned.length ? owned.map((it) => `
       <button type="button" class="shop-card tone-${it.tone}" data-bag-item="${it.id}" aria-haspopup="dialog">
@@ -5980,6 +6184,42 @@ function refreshBag() {
 
 function renderBagDialog() {
   const host = $('bagDetail');
+  if (host && String(bagOpenId || '').startsWith('rocket_machine:')) {
+    const sid = String(bagOpenId).slice('rocket_machine:'.length);
+    const rx = ROCKET_SHADOW?.getByRef?.(sid);
+    if (!rx) return;
+    const have = rocketMachineCount(rx.serumId);
+    const allMons = [...(lastProfile?.team || []), ...(lastProfile?.box || [])].filter(Boolean);
+    const eligible = have > 0 ? allMons.filter((m) => Number(m.dexId) === rx.dexId && !m.formKey && !m.isShiny) : [];
+    const blockedCount = have > 0 ? allMons.filter((m) => Number(m.dexId) === rx.dexId && (m.formKey || m.isShiny)).length : 0;
+    host.innerHTML = `
+      <div class="sid tone-rocket">
+        <button type="button" class="sid-close" data-bag-close aria-label="Đóng">
+          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        </button>
+        <div class="sid-hero">
+          <span class="shop-art sid-art" aria-hidden="true"><span class="shop-art-halo"></span><span class="shop-art-ring"></span>${shopArtHtml({ img: rx.machineIcon })}</span>
+          <div class="sid-hero-text">
+            <span class="shop-tag">${esc(rx.code)} · Project RX</span>
+            <h2 class="sid-name">${esc(rx.machineName)}</h2>
+            <span class="sid-owned">Đang có: <b class="tnum">${fmtNum(have)}</b> máy</span>
+          </div>
+        </div>
+        <p class="sid-desc">Biến đổi vĩnh viễn 1 <b>${esc(rx.baseName)} thường</b> thành <b>${esc(rx.nameVi)}</b>. Giữ nguyên Level, EXP, Sao trùng sinh và Bí kíp. Không áp dụng cho Pokémon Shiny; sau khi hóa không thể Tiến hóa Mega.</p>
+        ${rocketUi.msg ? `<p class="rx-bag-msg${rocketUi.ok ? ' is-ok' : ''}" role="status">${esc(rocketUi.msg)}</p>` : ''}
+        ${have > 0 ? `
+          <div class="bag-pick">Chọn ${esc(rx.baseName)} thường để cho vào máy</div>
+          ${eligible.length ? `<div class="bag-mons">${eligible.map((m) => `
+            <button type="button" class="mkt-cell" data-bag-rx-mon="${esc(m.uid)}" data-bag-rx-sid="${esc(rx.serumId)}"${rocketUi.busy ? ' disabled' : ''}>
+              <img ${monArt(m)} alt="" loading="lazy">
+              <b>${esc(m.name)}</b>
+              <span class="mkt-cell-sub">Lv.${n0(m.level)}${n0(m.stars) ? ` · ★${n0(m.stars)}` : ''}</span>
+            </button>`).join('')}</div>`
+            : `<p class="sid-note">Bạn chưa có <b>${esc(rx.baseName)} thường</b> nào hợp lệ trong Túi hoặc Box.${blockedCount ? ` (${blockedCount} con Shiny hoặc đã ở dạng đặc biệt đã bị ẩn để bảo vệ.)` : ''}</p>`}
+        ` : '<p class="sid-note">Bạn đã hết cỗ máy này.</p>'}
+      </div>`;
+    return;
+  }
   const it = BAG_ITEMS.find((x) => x.id === bagOpenId);
   if (!host || !it) return;
   const have = bagCount(it);
@@ -6026,7 +6266,22 @@ $('tabBag')?.addEventListener('click', (e) => {
   const v = e.target.closest('[data-bag-view]');
   if (v) { bagView = v.dataset.bagView; refreshBag(); return; }
   const pick = e.target.closest('[data-ball-pick]')?.dataset.ballPick;
-  if (pick) void saveBallPick(pick);
+  if (pick) { void saveBallPick(pick); return; }
+  const craftSid = e.target.closest('[data-rx-craft]')?.dataset.rxCraft;
+  if (craftSid) { void craftRocketMachine(craftSid); return; }
+  const useSid = e.target.closest('[data-rx-use]')?.dataset.rxUse;
+  if (useSid) {
+    Object.assign(rocketUi, { msg: '', ok: false });
+    openBagItem(`rocket_machine:${useSid}`);
+    return;
+  }
+  const sellSid = e.target.closest('[data-rx-sell]')?.dataset.rxSell;
+  if (sellSid) {
+    openMarketDialog('rocket_serum');
+    marketState.tab = 'sell';
+    marketState.selectedKey = String(sellSid);
+    renderMarketDialog();
+  }
 });
 
 $('bagGrid')?.addEventListener('click', (e) => {
@@ -6041,6 +6296,11 @@ $('bagDialog')?.addEventListener('click', (e) => {
     $('bagDialog').close();
     openChestDialog();
     void openRealChest();
+    return;
+  }
+  const rxMon = e.target.closest('[data-bag-rx-mon]');
+  if (rxMon) {
+    void useRocketMachineOnMon(rxMon.dataset.bagRxSid, rxMon.dataset.bagRxMon);
     return;
   }
   const b = e.target.closest('[data-bag-mon]');

@@ -159,6 +159,16 @@ window.PKM_FORM_ART = {
   "800:dawn_wings":"10156",
   "888:crowned":"10188",
   "889:crowned":"10189",
-  "964:hero":"10256"
+  "964:hero":"10256",
+  "6:rocket_shadow":"6",
+  "9:rocket_shadow":"9",
+  "68:rocket_shadow":"68",
+  "94:rocket_shadow":"94",
+  "248:rocket_shadow":"248",
+  "3:rocket_shadow":"3",
+  "306:rocket_shadow":"306",
+  "445:rocket_shadow":"445",
+  "464:rocket_shadow":"464",
+  "553:rocket_shadow":"553"
 };
-window.PKM_FORM_ART_NO_SHINY = ["25:hoenn_cap"];
+window.PKM_FORM_ART_NO_SHINY = ["25:hoenn_cap","6:rocket_shadow","9:rocket_shadow","68:rocket_shadow","94:rocket_shadow","248:rocket_shadow","3:rocket_shadow","306:rocket_shadow","445:rocket_shadow","464:rocket_shadow","553:rocket_shadow"];
