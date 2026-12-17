@@ -1,6 +1,6 @@
 // Cổng người chơi Poke3D Live — đăng ký bằng ID TikTok + mật khẩu, xác minh bằng mã bình luận, xem hồ sơ realtime.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261216r1';
+import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261217r1';
 
 const CFG = window.PKM_PORTAL_CONFIG || {};
 const $ = (id) => document.getElementById(id);
@@ -217,10 +217,10 @@ function resolveMoveInfo(mv, { isReward = false, isTactical = false } = {}) {
 
   const baseTags = isReward
     ? (bk?.tags?.length ? bk.tags : fx?.tags || [])
-    : (mv?.tags?.length ? mv.tags : fx?.tags || []);
+    : (isTactical && fx?.tags?.length ? fx.tags : (mv?.tags?.length ? mv.tags : fx?.tags || []));
   for (const tg of baseTags) pushTag(tg);
 
-  const cd = Number(mv?.cd || (isReward ? (bk?.cd || fx?.cd) : fx?.cd)) || 0;
+  const cd = Number(isReward ? (bk?.cd || fx?.cd || mv?.cd) : (isTactical ? (fx?.cd || mv?.cd) : (mv?.cd || fx?.cd))) || 0;
   if (cd > 0 && !tags.some((t) => t.startsWith('Hồi'))) pushTag(`Hồi ~${cd}s`);
 
   let mainText = '';
@@ -1546,6 +1546,7 @@ function renderProfile(tiktokId, row) {
   else profileDirty.bikip = true;
 
   refreshBag();
+  if ($('championDialog')?.open && !champion.busy) refreshChampion();
   if (activeProfileTab === 'player' && activePeerId === tiktokId) {
     renderPeerProfile(tiktokId, row);
   }
@@ -3763,7 +3764,7 @@ function getOwnedDexCounts() {
 
 function loadPokedex() {
   if (cxDexEntries || cxDexLoading) return cxDexLoading;
-  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261216r1').trim());
+  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261217r1').trim());
   cxDexLoading = fetch(`assets/pokedex.json?v=${dexVer}`)
     .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
     .then((rows) => {
@@ -4304,7 +4305,11 @@ const SHOP_ITEMS = [
   { id: 'bikip_chest', img: 'assets/shop/bikip-chest.webp', tone: 'gold', name: 'Rương Mảnh Bí Kíp Ngẫu Nhiên', cost: 30, tag: 'Bí kíp', chestModal: true, desc: 'Mở ra ngẫu nhiên 3 mảnh bí kíp bất kỳ với hiệu ứng mở hòm.' },
   { id: 'move_relearn', img: 'assets/shop/move-card.webp', tone: 'blue', name: 'Thẻ Đổi Chiêu Thức', cost: 10, tag: 'Chiến thuật', desc: 'Mỗi thẻ thay 1 trong 4 chiêu của Pokémon: chiêu tấn công đổi sang chiêu tấn công khác, chiêu hỗ trợ đổi sang chiêu hỗ trợ khác — miễn là nằm trong bộ skill của loài (không gồm Bí kíp). Dùng thẻ trong chi tiết Pokémon → Đổi chiêu. Đổi lỗi thì không mất thẻ.' },
   { id: 'expand_box', art: 'box', tone: 'indigo', name: 'Mở rộng +1 Box (Vĩnh viễn)', cost: 150, tag: 'Tiện ích', desc: 'Mở khóa thêm 1 Box (16 ô) vĩnh viễn trên web & live. Mặc định mở sẵn Box 1–2, tối đa 6 Box — mỗi lần mua mở thêm 1 Box. Nếu game không mở được thì tự hoàn xu.' },
+  { id: 'move_relearn_10', grantId: 'move_relearn', packQty: 10, unitLabel: 'Thẻ Đổi Chiêu', unitShort: 'thẻ', img: 'assets/shop/move-card.webp', tone: 'blue', name: 'Gói 10 Thẻ Đổi Chiêu', cost: 50, listCost: 100, badge: '−50%', tag: 'Gói ưu đãi', desc: 'Nhận ngay 10 Thẻ Đổi Chiêu Thức vào túi (chỉ 5 xu/thẻ, tiết kiệm 50 xu so với mua lẻ 10 xu/thẻ). Mỗi thẻ thay 1 trong 4 chiêu của Pokémon bằng chiêu khác trong bộ skill của loài.' },
+  { id: 'nature_stone_10', grantId: 'nature_stone', packQty: 10, unitLabel: 'Đá Đổi Tính Cách', unitShort: 'viên', img: 'assets/shop/nature-stone.webp', tone: 'emerald', name: 'Gói 10 Đá Đổi Tính Cách', cost: 50, listCost: 100, badge: '−50%', tag: 'Gói ưu đãi', desc: 'Nhận ngay 10 Đá Đổi Tính Cách Ngẫu Nhiên vào túi (chỉ 5 xu/viên, tiết kiệm 50 xu so với mua lẻ 10 xu/viên). Đổi ngẫu nhiên sang 1 trong 25 tính cách chuẩn Pokémon (+10% / -10% chỉ số).' },
 ];
+const shopGrantId = (it) => it?.grantId || it?.id || '';
+const shopPackQty = (it) => Math.max(1, n0(it?.packQty || 1));
 // Sàn trao đổi: không phải hàng bán — vào xem miễn phí, chỉ tính phí khi đăng bán.
 const SHOP_MARKETS = [
   { type: 'pokemon', art: 'trade', tone: 'emerald', name: 'Pokémon' },
@@ -4473,8 +4478,35 @@ const shopSel = { id: null, qty: 1, msg: '', ok: false };
 function renderShop() {
   const grid = $('shopGrid');
   if (!grid) return;
+  const bundles = SHOP_ITEMS.filter((it) => shopPackQty(it) > 1);
+  const singles = SHOP_ITEMS.filter((it) => shopPackQty(it) <= 1);
+  const bundleSec = $('shopBundlesSec');
+  const bundleHost = $('shopBundles');
+  if (bundleSec && bundleHost) {
+    bundleSec.hidden = !bundles.length;
+    bundleHost.innerHTML = bundles.map((it) => `
+      <button type="button" class="shop-bundle tone-${esc(it.tone || 'blue')}" data-shop-item="${esc(it.id)}" aria-haspopup="dialog">
+        ${it.badge ? `<span class="shop-bundle-badge">${esc(it.badge)}</span>` : ''}
+        <span class="shop-bundle-art" aria-hidden="true">
+          <span class="shop-bundle-halo"></span>
+          <span class="shop-bundle-ring"></span>
+          <img class="shop-bundle-ghost" src="${esc(it.img)}" alt="" loading="lazy" decoding="async" draggable="false">
+          <img class="shop-bundle-img" src="${esc(it.img)}" alt="" loading="lazy" decoding="async" draggable="false">
+          <span class="shop-bundle-qty tnum">×${fmtNum(it.packQty)}</span>
+        </span>
+        <span class="shop-bundle-body">
+          <span class="shop-bundle-tag">${esc(it.tag)}</span>
+          <span class="shop-bundle-name">${esc(it.name)}</span>
+          <span class="shop-bundle-sub">${fmtNum(Math.round(it.cost / it.packQty))}\u00a0xu/${esc(it.unitShort || 'cái')} · lợi ${fmtNum(Math.max(0, n0(it.listCost) - it.cost))}\u00a0xu</span>
+          <span class="shop-bundle-price tnum">
+            ${it.listCost ? `<s>${fmtNum(it.listCost)} xu</s>` : ''}
+            <span class="shop-bundle-now">${SHOP_COIN_SVG}<b>${fmtNum(it.cost)} xu</b></span>
+          </span>
+        </span>
+      </button>`).join('');
+  }
   const megaRemSec = getMegaRentalRemainingSec(lastProfile);
-  grid.innerHTML = SHOP_ITEMS.map((it) => {
+  grid.innerHTML = singles.map((it) => {
     const isMegaLocked = it.id === 'mega_stone_3h' && megaRemSec > 0;
     return `
     <button type="button" class="shop-card tone-${esc(it.tone || 'cyan')}${it.locked ? ' is-locked' : ''}" data-shop-item="${esc(it.id)}" aria-haspopup="dialog">
@@ -4512,6 +4544,8 @@ function renderShopItemDialog() {
   const it = SHOP_ITEMS.find((x) => x.id === shopSel.id);
   if (!host || !it) return;
   const max = shopMaxQty(it);
+  const gid = shopGrantId(it);
+  const pack = shopPackQty(it);
   const megaRem = it.id === 'mega_stone_3h' ? getMegaRentalRemainingSec(lastProfile) : 0;
   const qtyHtml = max > 1 ? `
       <div class="sid-row">
@@ -4540,12 +4574,13 @@ function renderShopItemDialog() {
           <span class="shop-art-halo"></span>
           <span class="shop-art-ring"></span>
           ${shopArtHtml(it)}
+          ${pack > 1 ? `<span class="shop-bundle-qty tnum">×${fmtNum(pack)}</span>` : ''}
         </span>
         <div class="sid-hero-text">
           <span class="shop-tag">${esc(it.tag)}</span>
           <h2 class="sid-name">${esc(it.name)}</h2>
-          <span class="shop-price tnum">${SHOP_COIN_SVG}<span>${fmtNum(it.cost)} xu</span><small>/ 1 vật phẩm</small></span>
-          ${walletReady ? `<span class="sid-owned">Trong túi: <b id="sidOwned" class="tnum">${fmtNum(walletItemCount(it.id))}</b></span>` : ''}
+          <span class="shop-price tnum">${it.listCost ? `<s class="sid-list-price">${fmtNum(it.listCost)}\u00a0xu</s>` : ''}<span class="sid-price-now">${SHOP_COIN_SVG}<span>${fmtNum(it.cost)}\u00a0xu</span></span><small>${pack > 1 ? '/ gói' : '/ 1 vật phẩm'}</small>${it.badge ? `<span class="sid-off">${esc(it.badge)}</span>` : ''}</span>
+          ${walletReady ? `<span class="sid-owned">Trong túi: <b id="sidOwned" class="tnum">${fmtNum(walletItemCount(gid))}</b>${pack > 1 ? ` ${esc(it.unitLabel || '')}` : ''}</span>` : ''}
         </div>
       </div>
       <p class="sid-desc">${esc(it.desc)}</p>
@@ -4556,7 +4591,7 @@ function renderShopItemDialog() {
         <button type="button" class="sid-buy" id="sidBuy" data-sid-buy></button>
         ${walletReady && it.id === 'bikip_chest' && walletItemCount('bikip_chest') > 0 ? `<button type="button" class="sid-use" data-sid-open-chest>Mở rương (còn ${fmtNum(walletItemCount('bikip_chest'))})</button>` : ''}
       </div>
-      ${walletReady && (EXP_CANDY_IDS.includes(it.id) || it.id === 'nature_stone') ? '<p class="sid-note">Cách dùng: mở chi tiết 1 Pokémon (Đội hình / Box) → bấm Tăng EXP hoặc Đổi tính cách.</p>' : ''}
+      ${walletReady && (EXP_CANDY_IDS.includes(gid) || gid === 'nature_stone') ? '<p class="sid-note">Cách dùng: mở chi tiết 1 Pokémon (Đội hình / Box) → bấm Tăng EXP hoặc Đổi tính cách.</p>' : ''}
       <p class="msg sid-msg" id="sidMsg" role="status"></p>
     </div>`;
   updateShopItemTotals();
@@ -4568,7 +4603,10 @@ function updateShopItemTotals() {
   const max = shopMaxQty(it);
   shopSel.qty = max > 1 ? Math.max(1, Math.min(max, Math.floor(Number(shopSel.qty) || 1))) : 1;
   const qty = shopSel.qty;
+  const pack = shopPackQty(it);
+  const gid = shopGrantId(it);
   const total = it.cost * qty;
+  const totalItems = qty * pack;
   const input = $('sidQty');
   if (input && Number(input.value) !== qty && document.activeElement !== input) input.value = String(qty);
   document.querySelectorAll('[data-sid-step]').forEach((b) => {
@@ -4579,17 +4617,17 @@ function updateShopItemTotals() {
   const lacking = currentCoins < total;
   const sum = $('sidSum');
   if (sum) {
-    sum.innerHTML = `<span>Tổng cộng</span><b class="tnum">${SHOP_COIN_SVG}${fmtNum(total)} xu</b>
+    sum.innerHTML = `<span>${pack > 1 ? `Tổng cộng <span class="sid-grant">(+${fmtNum(totalItems)} ${esc(it.unitLabel || 'vật phẩm')})</span>` : 'Tổng cộng'}</span><b class="tnum">${SHOP_COIN_SVG}${fmtNum(total)} xu</b>
          <span class="sid-bal${lacking ? ' is-low' : ''}">Số dư ${fmtNum(currentCoins)} xu${lacking ? ` · thiếu ${fmtNum(total - currentCoins)} xu` : ''}</span>`;
   }
-  if ($('sidOwned')) $('sidOwned').textContent = fmtNum(walletItemCount(it.id));
+  if ($('sidOwned')) $('sidOwned').textContent = fmtNum(walletItemCount(gid));
   const buy = $('sidBuy');
   if (buy) {
     buy.disabled = Boolean(it.locked) || megaLocked || shopBuyBusy;
     buy.classList.toggle('is-topup', lacking && !megaLocked && !it.locked);
     buy.textContent = it.locked
       ? '🔒 Tạm khóa'
-      : (megaLocked ? 'Đang thuê' : (lacking ? 'Ủng hộ thêm' : `Mua${qty > 1 ? ` ×${qty}` : ''} · ${fmtNum(total)} xu`));
+      : (megaLocked ? 'Đang thuê' : (lacking ? 'Ủng hộ thêm' : `Mua${pack > 1 ? (qty > 1 ? ` ×${qty} gói` : ' gói') : (qty > 1 ? ` ×${qty}` : '')} · ${fmtNum(total)} xu`));
   }
   const msg = $('sidMsg');
   if (msg) setMsg(msg, shopSel.msg, shopSel.ok);
@@ -4600,16 +4638,20 @@ let shopBuyBusy = false;
 async function buyShopItemViaWallet(it, qty) {
   const say = (text, ok = false) => { shopSel.msg = text; shopSel.ok = ok; updateShopItemTotals(); };
   const total = it.cost * qty;
+  const gid = shopGrantId(it);
+  const pack = shopPackQty(it);
+  const add = qty * pack;
+  const gotText = pack > 1 ? ` (+${fmtNum(add)} ${it.unitLabel || 'vật phẩm'})` : '';
   // Mua vật phẩm thường (không phải mở rộng Box): cập nhật số dư & túi đồ ngay 0ms, gửi tuần tự lên máy chủ.
   if (it.id !== 'expand_box' && wallet && currentCoins >= total) {
     const reqId = myId;
     wallet.coins = Math.max(0, n0(wallet.coins) - total);
-    wallet.items = { ...(wallet.items || {}), [it.id]: walletItemCount(it.id) + qty };
+    wallet.items = { ...(wallet.items || {}), [gid]: walletItemCount(gid) + add };
     applyWallet();
-    const have = walletItemCount(it.id);
+    const have = walletItemCount(gid);
     say(it.chestModal
       ? `Đã mua ${qty} × ${it.name}. Rương được cất trong túi (đang có ${have}) — bấm "Mở rương" để nhận mảnh.`
-      : `Đã mua ${qty} × ${it.name}. Vật phẩm đã vào túi (đang có ${have}).`, true);
+      : `Đã mua ${qty} × ${it.name}${gotText}. Vật phẩm đã vào túi (đang có ${have}).`, true);
     walletOptimisticPending += 1;
     walletActionQueue = walletActionQueue.then(async () => {
       if (myId !== reqId) return;
@@ -4656,7 +4698,7 @@ async function buyShopItemViaWallet(it, qty) {
     }
     shopBuyBusy = false;
     applyWallet();
-    const have = walletItemCount(it.id);
+    const have = walletItemCount(gid);
     if (data?.box_request) {
       if (myId) await loadProfile(myId, { force: true });
       say(`Đã mở thêm 1 Box (−${fmtNum(it.cost)} xu).`, true);
@@ -4664,7 +4706,7 @@ async function buyShopItemViaWallet(it, qty) {
     }
     say(it.chestModal
       ? `Đã mua ${qty} × ${it.name}. Rương được cất trong túi (đang có ${have}) — bấm "Mở rương" để nhận mảnh.`
-      : `Đã mua ${qty} × ${it.name}. Vật phẩm đã vào túi (đang có ${have}).`, true);
+      : `Đã mua ${qty} × ${it.name}${gotText}. Vật phẩm đã vào túi (đang có ${have}).`, true);
   } finally {
     shopBuyBusy = false;
     updateShopItemTotals();
@@ -4703,10 +4745,12 @@ function buyShopItem() {
   }
   if (isLocalAdminTest()) {
     spendLocalAdminCoins(total);
-    if (it.id === 'move_relearn') {
-      try { localStorage.setItem(LOCAL_ADMIN_CARDS_KEY, String(getMoveCardCount() + qty)); } catch { /* ignore */ }
+    const gid = shopGrantId(it);
+    const add = qty * shopPackQty(it);
+    if (gid === 'move_relearn') {
+      try { localStorage.setItem(LOCAL_ADMIN_CARDS_KEY, String(getMoveCardCount() + add)); } catch { /* ignore */ }
     }
-    say(`[ADMIN TEST] Đã mua ${qty} × ${it.name} (-${fmtNum(total)} xu).${it.id === 'move_relearn' ? ` Bạn có ${fmtNum(getMoveCardCount())} thẻ đổi chiêu.` : ''}`, true);
+    say(`[ADMIN TEST] Đã mua ${qty} × ${it.name} (-${fmtNum(total)} xu).${gid === 'move_relearn' ? ` Bạn có ${fmtNum(getMoveCardCount())} thẻ đổi chiêu.` : ''}`, true);
     renderShop();
     return;
   }
@@ -6451,19 +6495,29 @@ async function saveChampion() {
   }))) return;
   Object.assign(champion, { busy: true, msg: '', ok: false });
   renderChampion();
-  const { data, error } = await sb.rpc('champion_save', { p_uids: uids });
-  if (id !== myId) return;
-  champion.busy = false;
-  if (error) {
-    Object.assign(champion, { ok: false, msg: errText(error) });
-    refreshChampion();
-    void loadProfile(id, { force: true }).then(refreshChampion);
-  } else {
-    champion.pick = null;
-    applyChampion(data);
-    Object.assign(champion, { ok: true, msg: first ? 'Đăng ký thành công. Hẹn gặp bạn 20:00 ngày 19/12!' : 'Đã lưu đội hình mới.' });
-    refreshChampion();
-    void loadProfile(id, { force: true }).then(refreshChampion);
+  try {
+    const { data, error } = await sb.rpc('champion_save', { p_uids: uids });
+    if (id !== myId) return;
+    if (error) {
+      Object.assign(champion, { ok: false, msg: errText(error) || 'Không lưu được đội hình, hãy thử lại.' });
+      await loadProfile(id, { force: true });
+    } else {
+      applyChampion(data);
+      await loadProfile(id, { force: true });
+      if (id !== myId) return;
+      // Chỉ xóa pick tạm sau khi hồ sơ mới đã khớp đội vừa lưu — tránh refresh đọc lastProfile cũ rồi nhảy ngược về đội cũ.
+      champion.pick = championSaved().join() === uids.join() ? null : uids;
+      Object.assign(champion, { ok: true, msg: first ? 'Đăng ký thành công. Hẹn gặp bạn 20:00 ngày 19/12!' : 'Đã lưu đội hình mới.' });
+    }
+  } catch (err) {
+    if (id !== myId) return;
+    Object.assign(champion, { ok: false, msg: errText(err) || 'Không kết nối được máy chủ, hãy thử lại.' });
+  } finally {
+    if (id === myId) {
+      champion.busy = false;
+      refreshChampion();
+      $('championDetail')?.querySelector('.ck-msg')?.scrollIntoView({ block: 'nearest' });
+    }
   }
 }
 
@@ -6477,19 +6531,28 @@ async function cancelChampion() {
   }))) return;
   Object.assign(champion, { busy: true, msg: '', ok: false });
   renderChampion();
-  const { data, error } = await sb.rpc('champion_cancel');
-  if (id !== myId) return;
-  champion.busy = false;
-  if (error) {
-    Object.assign(champion, { ok: false, msg: errText(error) });
-    refreshChampion();
-    void loadProfile(id, { force: true }).then(refreshChampion);
-  } else {
-    champion.pick = null;
-    applyChampion(data);
-    Object.assign(champion, { ok: true, msg: 'Đã hủy đăng ký. 6 Pokémon đã quay về kho của bạn.' });
-    refreshChampion();
-    void loadProfile(id, { force: true }).then(refreshChampion);
+  try {
+    const { data, error } = await sb.rpc('champion_cancel');
+    if (id !== myId) return;
+    if (error) {
+      Object.assign(champion, { ok: false, msg: errText(error) || 'Không hủy được đăng ký, hãy thử lại.' });
+      await loadProfile(id, { force: true });
+    } else {
+      applyChampion(data);
+      await loadProfile(id, { force: true });
+      if (id !== myId) return;
+      champion.pick = championSaved().length === 0 ? null : [];
+      Object.assign(champion, { ok: true, msg: 'Đã hủy đăng ký. 6 Pokémon đã quay về kho của bạn.' });
+    }
+  } catch (err) {
+    if (id !== myId) return;
+    Object.assign(champion, { ok: false, msg: errText(err) || 'Không kết nối được máy chủ, hãy thử lại.' });
+  } finally {
+    if (id === myId) {
+      champion.busy = false;
+      refreshChampion();
+      $('championDetail')?.querySelector('.ck-msg')?.scrollIntoView({ block: 'nearest' });
+    }
   }
 }
 
