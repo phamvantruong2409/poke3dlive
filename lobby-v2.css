@@ -793,6 +793,21 @@ button.ghost:hover:not(:disabled), .ghost:hover:not(:disabled) {
   border-color: rgba(56, 189, 248, 0.42);
   color: #e0f2fe;
 }
+.swap-bar.is-release {
+  background: rgba(159, 18, 57, 0.28);
+  border-color: rgba(251, 113, 133, 0.58);
+  color: #ffe4e6;
+}
+.swap-btn.is-danger {
+  background: rgba(159, 18, 57, 0.24);
+  border-color: rgba(251, 113, 133, 0.45);
+  color: #fecdd3;
+}
+.swap-btn.is-danger.on {
+  background: rgba(225, 29, 72, 0.65);
+  border-color: #fb7185;
+  color: #ffffff;
+}
 
 /* Leaderboard & Prizes */
 .board-head {
@@ -922,6 +937,12 @@ dialog.confirm-dialog {
 .exp-row.is-new .sbar i { background: linear-gradient(90deg, #38bdf8, #86efac); }
 .cf-note { margin: 0 0 14px; font-size: 13px; line-height: 1.5; color: #cbd5e1; }
 .cf-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.cf-btns button.is-danger {
+  background: linear-gradient(135deg, #e11d48, #be123c);
+  border-color: rgba(251, 113, 133, 0.72);
+  color: #fff;
+}
+.cf-btns button.is-danger:hover { filter: brightness(1.08); }
 .cf-btns button { min-height: 44px; padding: 10px 12px; border-radius: 12px; font-size: 14px; font-weight: 800; }
 
 /* Auth screens (if logged out) */
@@ -2990,6 +3011,14 @@ button:focus-visible {
 .d-item-btn img{width:20px;height:20px;object-fit:contain}
 .d-item-btn:disabled{opacity:.5;cursor:wait}
 .d-item-btn:not(:disabled):hover{filter:brightness(1.12)}
+.d-release-sec{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 12px;margin-top:12px;padding:11px 13px;border-radius:12px;border:1px solid rgba(251,113,133,.32);background:rgba(136,19,55,.16)}
+.d-release-info{flex:1 1 180px;min-width:0}
+.d-release-info h3{margin:0 0 2px;font-size:12.5px;font-weight:700;color:#fecdd3;text-transform:uppercase;letter-spacing:.04em}
+.d-release-info p{margin:0;font-size:12px;color:#cbd5e1;line-height:1.35}
+.release-btn{padding:8px 13px;border-radius:10px;border:1px solid rgba(251,113,133,.58);background:rgba(225,29,72,.28);color:#ffe4e6;font-size:12.5px;font-weight:700;white-space:nowrap;cursor:pointer}
+.release-btn:hover:not(:disabled){background:rgba(225,29,72,.5);border-color:#fda4af}
+.release-btn:disabled{opacity:.48;cursor:not-allowed}
+.d-release-sec .mega-msg{flex-basis:100%}
 .d-item-msg{margin:4px 0 0;font-size:12.5px;line-height:1.4;padding:6px 10px;border-radius:10px;background:rgba(255,255,255,.06)}
 .d-item-msg.is-ok{color:#8fe3a3;background:rgba(80,200,120,.12)}
 .d-item-msg.is-err{color:#ff9f9f;background:rgba(230,80,80,.12)}

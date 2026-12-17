@@ -1,6 +1,6 @@
 // Cổng người chơi Poke3D Live — đăng ký bằng ID TikTok + mật khẩu, xác minh bằng mã bình luận, xem hồ sơ realtime.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261217r9';
+import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261217r11';
 
 const CFG = window.PKM_PORTAL_CONFIG || {};
 const $ = (id) => document.getElementById(id);
@@ -272,7 +272,7 @@ function monArt(m) {
 }
 // Hộp xác nhận theo giao diện game (thay window.confirm: trình duyệt tự chèn tên trang web, không chỉnh được).
 // rows: [[nhãn, giá trị]...]. Trả true nếu bấm đồng ý; đóng / Huỷ / đổi tài khoản giữa chừng → false.
-function askConfirm({ img = '', title, rows = [], html = '', note = '', ok = 'Đồng ý' }) {
+function askConfirm({ img = '', title, rows = [], html = '', note = '', ok = 'Đồng ý', danger = false }) {
   let dlg = $('confirmDialog');
   if (!dlg) {
     dlg = document.createElement('dialog');
@@ -291,7 +291,7 @@ function askConfirm({ img = '', title, rows = [], html = '', note = '', ok = 'Đ
     ${note ? `<p class="cf-note">${esc(note)}</p>` : ''}
     <div class="cf-btns">
       <button type="button" class="ghost" data-cf="no">Huỷ</button>
-      <button type="button" class="primary" data-cf="yes">${esc(ok)}</button>
+      <button type="button" class="primary${danger ? ' is-danger' : ''}" data-cf="yes">${esc(ok)}</button>
     </div>`;
   return new Promise((resolve) => {
     let yes = false;
@@ -448,8 +448,10 @@ function computeBoxUnlocked(d) {
 const BOX_START = 7;
 let activeBoxTab = 1; // 1..6 hoặc 'all'
 let swapMode = false;
+let releaseMode = false;
 let swapSource = null; // { slot, label }
 let swapBusy = false;
+let releaseBusy = false;
 let swapStatusTimer = null;
 
 // Ghi nhớ tab / sub-tab đang mở (URL hash + sessionStorage) để F5 / reload vẫn ở đúng trang đó.
@@ -567,7 +569,10 @@ const ERR_VI = {
   bikip_not_open: 'Bí kíp này chưa mở khóa hoặc không dùng được cho Pokémon này.',
   no_item: 'Bạn đã hết vật phẩm này.',
   mon_gone: 'Không tìm thấy Pokémon này trong Túi hoặc Box.',
-  mon_listed: 'Pokémon này đang rao bán trên chợ — thu hồi về rồi mới dùng vật phẩm được.',
+  mon_listed: 'Pokémon này đang rao bán trên chợ — hãy thu hồi về trước.',
+  invalid_mon: 'Pokémon không hợp lệ.',
+  bag_min_two: 'Phải giữ ít nhất 2 Pokémon trong túi để tham gia PvP.',
+  pvp_locked: 'Đội hình đang khóa trong trận PvP. Hãy đổi hoặc bỏ Pokémon trong Túi sau khi kết thúc PvP (bạn vẫn thao tác được ở Box).',
   mon_max_level: 'Pokémon này đã Lv.100.',
   no_profile: 'Chưa có hồ sơ trong game — hãy vào live chơi trước.',
   checkin_done: 'Hôm nay bạn đã điểm danh rồi.',
@@ -596,7 +601,7 @@ const ERR_VI = {
   not_authenticated: 'Phiên đăng nhập đã hết, hãy thử lại.',
   not_linked: 'Tài khoản chưa liên kết với ID TikTok.',
   invalid_slot: 'Vị trí ô không hợp lệ.',
-  box_only_swap: 'Trên web chỉ được đổi vị trí giữa các Box (Box 1–6). Muốn đổi với Túi, hãy dùng lệnh "xep" trên live.',
+  box_only_swap: 'Máy chủ chưa cập nhật quyền xếp ô Túi — tạm thời chỉ đổi được giữa các Box.',
   invalid_mega_key: 'Dạng Mega không hợp lệ.',
   too_many_pending: 'Bạn vừa làm quá nhiều việc trong lúc tắt live — đợi bật live rồi làm tiếp.',
   not_enough_coins: 'Không đủ xu. Hãy vào Quyên góp để ủng hộ thêm nhé!',
@@ -825,8 +830,10 @@ function resetFilters() {
   bkFilter = 'all';
   activeBoxTab = 1;
   swapMode = false;
+  releaseMode = false;
   swapSource = null;
   swapBusy = false;
+  releaseBusy = false;
   clearTimeout(swapStatusTimer);
   if ($('boxSearch')) $('boxSearch').value = '';
   if ($('boxType')) $('boxType').value = 'all';
@@ -1069,6 +1076,15 @@ async function checkProfileUpdate(tiktokId) {
   if (lastProfileId !== tiktokId || lastProfileStamp !== (data?.updated_at || '')) await loadProfile(tiktokId);
 }
 
+function notifyRejectedTeamAction(row) {
+  if (!row || row.status !== 'rejected' || !row.message) return;
+  const processedMs = Date.parse(row.processed_at || '');
+  if (Number.isFinite(processedMs) && Date.now() - processedMs > 20000) return;
+  clearTimeout(swapStatusTimer);
+  updateSwapUi(String(row.message), 'err');
+  swapStatusTimer = setTimeout(() => { updateSwapUi('', ''); }, 6000);
+}
+
 function startProfileWatch(tiktokId, userId) {
   channel = sb.channel('prof-' + tiktokId)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'player_profiles', filter: `tiktok_id=eq.${tiktokId}` },
@@ -1081,6 +1097,10 @@ function startProfileWatch(tiktokId, userId) {
         if (lastProfileId === tiktokId && lastProfileStamp === (payload.new?.updated_at || '')) return;
         renderProfile(tiktokId, payload.new);
       })
+    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'player_box_actions', filter: `user_id=eq.${userId}` },
+      (payload) => { if (myId === tiktokId) notifyRejectedTeamAction(payload.new); })
+    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'player_mega_actions', filter: `user_id=eq.${userId}` },
+      (payload) => { if (myId === tiktokId && payload.new?.mega_key === '0:release_mon') notifyRejectedTeamAction(payload.new); })
     .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'player_accounts' }, () => route())
     .subscribe();
   pollTimer = setInterval(() => {
@@ -1115,32 +1135,53 @@ function slotPlaceLabel(globalSlot) {
   return `Ô #${sn}`;
 }
 
-function updateSwapUi(msgText = '', msgTone = '') {
+function updateSwapUi(msgText = undefined, msgTone = '') {
   const btn = $('btnSwapMode');
+  const relBtn = $('btnReleaseMode');
   const bar = $('swapBar');
   const textEl = $('swapBarText');
   const msgEl = $('swapMsg');
   const clearBtn = $('btnSwapClear');
+  const pvpLocked = Boolean(lastProfile?.pvpLocked);
   if (btn) {
     btn.classList.toggle('on', swapMode);
-    btn.textContent = swapMode ? '✕ Đang đổi Box' : '⇄ Đổi vị trí Box';
+    btn.textContent = swapMode ? '✕ Đang xếp' : '⇄ Xếp PKM';
   }
-  if (bar) bar.hidden = !swapMode;
+  if (relBtn) {
+    relBtn.classList.toggle('on', releaseMode);
+    relBtn.textContent = releaseMode ? '✕ Đang bỏ' : 'Bỏ PKM';
+  }
   document.body.classList.toggle('is-swap-mode', swapMode);
-  if (textEl) {
-    if (swapBusy) {
-      textEl.textContent = '⏳ Đang gửi lệnh đổi vị trí giữa các Box về live...';
-    } else if (swapSource) {
-      textEl.innerHTML = `Đã chọn <b>${esc(swapSource.label)}</b> — bấm vào ô đích (có thể chuyển qua Box khác) để đổi.`;
-    } else {
-      textEl.textContent = 'Chỉ đổi giữa các Box (Box 1–6). Bấm chọn Pokémon ở ô nguồn rồi chọn ô đích.';
-    }
-  }
-  if (clearBtn) clearBtn.hidden = !swapSource || swapBusy;
+  document.body.classList.toggle('is-release-mode', releaseMode);
+  if (bar) bar.classList.toggle('is-release', releaseMode);
   if (msgEl && msgText !== undefined) {
     msgEl.textContent = msgText;
     msgEl.className = 'swap-msg' + (msgTone ? ` is-${msgTone}` : '');
   }
+  const hasMsg = Boolean(msgEl?.textContent);
+  if (bar) bar.hidden = !swapMode && !releaseMode && !hasMsg;
+  if (textEl) {
+    if (releaseMode) {
+      textEl.textContent = releaseBusy
+        ? '⏳ Đang bỏ Pokémon…'
+        : (pvpLocked
+          ? 'Chế độ bỏ vĩnh viễn: đang khóa PvP — chỉ bỏ được Pokémon trong Box (luôn hỏi xác nhận).'
+          : 'Chế độ bỏ vĩnh viễn: bấm Pokémon ở Túi hoặc Box để bỏ (Túi giữ tối thiểu 2 con, luôn hỏi xác nhận).');
+    } else if (swapMode) {
+      if (swapBusy) {
+        textEl.textContent = '⏳ Đang gửi lệnh đổi vị trí về live…';
+      } else if (swapSource) {
+        textEl.innerHTML = `Đã chọn <b>${esc(swapSource.label)}</b> — bấm vào ô đích (có thể chuyển qua lại tab Đội hình chính và Box) để đổi.`;
+      } else {
+        textEl.textContent = pvpLocked
+          ? 'Đang khóa PvP — tạm thời chỉ đổi được giữa các Box.'
+          : 'Chọn Pokémon nguồn ở Túi hoặc Box, rồi bấm ô đích để đổi chỗ (hỗ trợ Túi ↔ Túi, Túi ↔ Box, Box ↔ Box).';
+      }
+    } else {
+      textEl.textContent = '';
+    }
+  }
+  if (clearBtn) clearBtn.hidden = !swapMode || !swapSource || swapBusy;
 }
 
 function renderBoxTabs(box) {
@@ -1450,18 +1491,34 @@ function renderTeamTab(d, prev = new Map()) {
   if (!d) return;
   const team = d.team || [];
   const box = d.box || [];
-  if ($('btnSwapMode')) $('btnSwapMode').hidden = false;
+  if ($('teamManageBar')) $('teamManageBar').hidden = false;
   if ($('meBadgeTeam')) $('meBadgeTeam').textContent = `${team.length}/6`;
   if ($('meBadgeBox')) $('meBadgeBox').textContent = `${box.length}`;
 
+  const pvpLocked = Boolean(d.pvpLocked);
   $('teamCount').textContent = team.length ? `${team.length}/6` : '';
   if ($('teamSummary')) {
     const teamBst = team.reduce((s, m) => s + statTotal(m), 0);
-    $('teamSummary').textContent = team.length && teamBst ? `Tổng chỉ số đội ${fmtNum(teamBst)}` : '';
+    const tParts = [];
+    if (team.length && teamBst) tParts.push(`Tổng chỉ số đội ${fmtNum(teamBst)}`);
+    if (pvpLocked) tParts.push('Đang khóa PvP');
+    $('teamSummary').textContent = tParts.join(' · ');
   }
-  $('pTeam').innerHTML = team.length
-    ? team.map((m, idx) => squadCard(m, idx, m.slot - 1 === d.activeSlot, prev)).join('')
-    : '<p class="hint">Chưa có Pokémon trong đội hình.</p>';
+  if (swapMode) {
+    const byTeamSlot = new Map(team.map((m) => [Number(m.slot), m]));
+    const slotsHtml = [];
+    for (let s = 1; s < BOX_START; s++) {
+      const m = byTeamSlot.get(s);
+      slotsHtml.push(m
+        ? squadCard(m, s - 1, s - 1 === d.activeSlot, prev, { pvpLocked, teamCount: team.length })
+        : emptySquadSlotCard(s, { pvpLocked }));
+    }
+    $('pTeam').innerHTML = slotsHtml.join('');
+  } else {
+    $('pTeam').innerHTML = team.length
+      ? team.map((m, idx) => squadCard(m, idx, m.slot - 1 === d.activeSlot, prev, { pvpLocked, teamCount: team.length })).join('')
+      : '<p class="hint">Chưa có Pokémon trong đội hình.</p>';
+  }
 
   boxUnlockedNow = computeBoxUnlocked(d);
   $('boxCount').textContent = `${box.length}/${boxUnlockedNow * BOX_SIZE}`;
@@ -1476,6 +1533,7 @@ function renderTeamTab(d, prev = new Map()) {
   }
   syncBoxTypeOptions(box);
   renderBoxList(box, prev);
+  updateSwapUi(undefined);
 }
 
 function renderBikipTab(d) {
@@ -1521,8 +1579,11 @@ function renderProfile(tiktokId, row) {
       if ($(id)) $(id).innerHTML = '';
     }
     if ($('boxTabs')) $('boxTabs').hidden = true;
-    if ($('btnSwapMode')) $('btnSwapMode').hidden = true;
-    if ($('swapBar')) $('swapBar').hidden = true;
+    if ($('teamManageBar')) $('teamManageBar').hidden = true;
+    swapMode = false;
+    releaseMode = false;
+    swapSource = null;
+    updateSwapUi('', '');
     if ($('boxTools')) $('boxTools').hidden = true;
     if ($('bkTools')) $('bkTools').hidden = true;
     return;
@@ -1700,7 +1761,7 @@ function getAvailableFusions(mon, list = activeFusionMons) {
   return PORTAL_FUSION_RECIPES.filter((r) => (dex === r.coreDexId && hasBase(r.partnerDexId)) || (dex === r.partnerDexId && hasBase(r.coreDexId)));
 }
 
-function squadCard(m, idx, active, prev) {
+function squadCard(m, idx, active, prev, { pvpLocked = false, teamCount = 0 } = {}) {
   const changed = prev.size && prev.get(m.uid) !== JSON.stringify(m);
   const canFuse = getAvailableFusions(m).length > 0;
   const typesHtml = (m.types || []).length
@@ -1712,8 +1773,10 @@ function squadCard(m, idx, active, prev) {
   const ab = resolveMonAbility(m.dexId, m.formKey, m.ability);
   const rawSlot = Number(m.slot) || idx + 1;
   const slotNum = String(rawSlot).padStart(2, '0');
+  const isSrc = swapMode && swapSource?.slot === rawSlot;
+  const isLocked = (swapMode && pvpLocked) || (releaseMode && (pvpLocked || teamCount <= 2));
   return `
-  <button type="button" class="squad-card${active ? ' active' : ''}${changed ? ' flash' : ''}${canFuse ? ' has-fuse' : ''}" data-uid="${esc(m.uid)}" data-group="team">
+  <button type="button" class="squad-card${active ? ' active' : ''}${changed ? ' flash' : ''}${canFuse ? ' has-fuse' : ''}${isSrc ? ' is-swap-src' : ''}${isLocked ? ' is-locked-slot' : ''}" data-uid="${esc(m.uid)}" data-slot="${rawSlot}" data-name="${esc(m.name)}" data-group="team">
     <div class="sq-head">
       ${active ? '<span class="sq-active-badge">★ Ra sân</span>' : `<span class="sq-slot">#${slotNum}</span>`}
       <span class="sq-badges">
@@ -1734,6 +1797,19 @@ function squadCard(m, idx, active, prev) {
     <div class="sq-foot">
       <span class="sq-stat-sum">${bst ? `Chỉ số <b>${fmtNum(bst)}</b>` : `#${m.dexId}`}</span>
       ${reward ? `<span class="sq-ult" title="Bí kíp đang gắn: ${esc(reward.name)}">★ ${esc(reward.name)}</span>` : '<span>4 chiêu</span>'}
+    </div>
+  </button>`;
+}
+
+function emptySquadSlotCard(slotNum, { pvpLocked = false } = {}) {
+  const sn = String(slotNum).padStart(2, '0');
+  const isSrc = swapMode && swapSource?.slot === slotNum;
+  return `
+  <button type="button" class="squad-card is-empty-slot${isSrc ? ' is-swap-src' : ''}${pvpLocked ? ' is-locked-slot' : ''}" data-slot="${slotNum}" data-empty="1" data-group="team" title="Đội hình · ô ${slotNum} (trống)">
+    <div class="sq-head"><span class="sq-slot">#${sn}</span></div>
+    <div class="sq-body is-empty">
+      <span class="empty-slot-dot"></span>
+      <span class="muted">Ô trống</span>
     </div>
   </button>`;
 }
@@ -2078,6 +2154,24 @@ function renderDetail() {
     <div id="fuseMsg" class="mega-msg"></div>
   </div>` : '';
 
+  const inBagMon = Number(m.slot) >= 1 && Number(m.slot) < BOX_START;
+  const bagCountNow = (lastProfile?.team || []).length;
+  const pvpLockedNow = Boolean(lastProfile?.pvpLocked);
+  const releaseDisabled = releaseBusy || (inBagMon && (pvpLockedNow || bagCountNow <= 2));
+  const releaseHint = inBagMon && pvpLockedNow
+    ? 'Đội hình đang khóa trong trận PvP — chỉ bỏ được sau khi kết thúc.'
+    : inBagMon && bagCountNow <= 2
+      ? 'Phải giữ ít nhất 2 Pokémon trong túi để tham gia PvP.'
+      : `Xóa vĩnh viễn khỏi ${inBagMon ? 'Túi' : 'Box'} (không thể hoàn tác).`;
+  const releaseHtml = !isPreview ? `<div class="d-release-sec">
+    <div class="d-release-info">
+      <h3>Bỏ Pokémon</h3>
+      <p>${esc(releaseHint)}</p>
+    </div>
+    <button type="button" class="release-btn" data-release-uid="${esc(m.uid)}"${releaseDisabled ? ' disabled' : ''}>Bỏ vĩnh viễn</button>
+    <div id="releaseMsg" class="mega-msg"></div>
+  </div>` : '';
+
   const host = $('monDetail');
   const oldBody = host.dataset.uid === m.uid && $('monDialog').open ? host.querySelector('.d-body') : null;
   const keep = oldBody ? { top: oldBody.scrollTop, lib: host.querySelector('.move-lib-grid')?.scrollTop || 0 } : null;
@@ -2124,7 +2218,7 @@ function renderDetail() {
         <ul class="mlist${swapMode ? ' is-swap-mode' : ''}">${moves.join('')}</ul>
         <div class="mdesc" hidden></div>
         ${Array.isArray(m.moves) && m.moves.length ? renderMoveSwapPanel(m) : ''}
-      </div>` : ''}${fifth}
+      </div>` : ''}${fifth}${releaseHtml}
     </div>`;
   showMoveDesc(openMove, false);
   if (keep) {
@@ -2880,41 +2974,79 @@ async function submitBikipPref(monUid, choice) {
   });
 }
 
+function syncLocalTeamBadges(d) {
+  const team = d?.team || [];
+  const box = d?.box || [];
+  activeFusionMons = [...team, ...box];
+  if ($('hubBadgeTeam')) $('hubBadgeTeam').textContent = `${team.length} · ${box.length} Box`;
+  profileDirty.me = true;
+}
+
 async function submitBoxSwap(fromSlot, toSlot) {
-  if (!fromSlot || !toSlot || fromSlot === toSlot) return;
-  if (fromSlot < BOX_START || toSlot < BOX_START) {
-    updateSwapUi(ERR_VI.box_only_swap, 'err');
+  const maxSlot = 6 + boxUnlockedNow * BOX_SIZE;
+  if (!fromSlot || !toSlot || fromSlot === toSlot || fromSlot < 1 || toSlot < 1 || fromSlot > 102 || toSlot > 102) {
+    updateSwapUi(ERR_VI.invalid_slot, 'err');
     return;
   }
-  if (Math.max(fromSlot, toSlot) > 6 + boxUnlockedNow * BOX_SIZE) {
+  const fromInBag = fromSlot < BOX_START;
+  const toInBag = toSlot < BOX_START;
+  if ((fromInBag || toInBag) && lastProfile?.pvpLocked) {
+    updateSwapUi(ERR_VI.pvp_locked, 'err');
+    return;
+  }
+  if (Math.max(fromSlot, toSlot) > maxSlot) {
     updateSwapUi(ERR_VI.box_locked, 'err');
     return;
   }
-  const box = lastProfile?.box;
-  const a = Array.isArray(box) ? box.find((m) => Number(m?.slot) === fromSlot) : null;
-  const b = Array.isArray(box) ? box.find((m) => Number(m?.slot) === toSlot) : null;
-  if (Array.isArray(box) && !a && !b) {
+  const hasProf = Boolean(lastProfile);
+  const team = hasProf ? (Array.isArray(lastProfile.team) ? lastProfile.team : (lastProfile.team = [])) : null;
+  const box = hasProf ? (Array.isArray(lastProfile.box) ? lastProfile.box : (lastProfile.box = [])) : null;
+  const a = hasProf ? (fromInBag ? team : box).find((m) => Number(m?.slot) === fromSlot) : null;
+  const b = hasProf ? (toInBag ? team : box).find((m) => Number(m?.slot) === toSlot) : null;
+  if (hasProf && !a && !b) {
     updateSwapUi(ERR_VI.box_empty, 'err');
+    return;
+  }
+  const bagToEmptyBox = (fromInBag && !toInBag && a && !b) || (!fromInBag && toInBag && !a && b);
+  if (hasProf && bagToEmptyBox && team.length <= 2) {
+    updateSwapUi(ERR_VI.bag_min_two, 'err');
     return;
   }
   clearTimeout(swapStatusTimer);
   const reqId = myId;
   // Đổi vị trí ngay trên UI (0ms) và xếp lệnh gửi tuần tự FIFO để máy live chạy đúng thứ tự.
-  if (Array.isArray(box)) {
-    if (a) a.slot = toSlot;
-    if (b) b.slot = fromSlot;
+  if (hasProf) {
+    const pull = (arr, mon) => { const i = arr.indexOf(mon); if (i >= 0) arr.splice(i, 1); };
+    if (a) pull(fromInBag ? team : box, a);
+    if (b) pull(toInBag ? team : box, b);
+    if (a) { a.slot = toSlot; (toInBag ? team : box).push(a); }
+    if (b) { b.slot = fromSlot; (fromInBag ? team : box).push(b); }
+    team.sort((x, y) => Number(x?.slot || 0) - Number(y?.slot || 0));
     box.sort((x, y) => Number(x?.slot || 0) - Number(y?.slot || 0));
+    let act = Number(lastProfile.activeSlot) || 0;
+    if (fromInBag && toInBag) {
+      if (act === fromSlot - 1) act = toSlot - 1;
+      else if (act === toSlot - 1) act = fromSlot - 1;
+    } else if (fromInBag || toInBag) {
+      const bagSlot = fromInBag ? fromSlot : toSlot;
+      const vacated = fromInBag ? !b : !a;
+      if (act === bagSlot - 1 && vacated) {
+        act = team.length ? Math.max(0, Number(team[0].slot) - 1) : 0;
+      }
+    }
+    lastProfile.activeSlot = act;
     swapSource = null;
+    syncLocalTeamBadges(lastProfile);
+    renderTeamTab(lastProfile);
     updateSwapUi('Đã đổi vị trí!', 'ok');
-    renderBoxList(box);
-    swapStatusTimer = setTimeout(() => { if (swapMode) updateSwapUi('', ''); }, 2500);
+    swapStatusTimer = setTimeout(() => { updateSwapUi('', ''); }, 2500);
   } else {
     updateSwapUi('Đang đổi ô…', 'wait');
   }
   beginOptimistic();
   boxSwapQueue = boxSwapQueue.then(async () => {
     if (myId !== reqId) return;
-    let needReconcile = !Array.isArray(box);
+    let needReconcile = !hasProf;
     try {
       const { error } = await sb.rpc('request_box_swap', { p_from_slot: fromSlot, p_to_slot: toSlot });
       if (error) {
@@ -2930,11 +3062,108 @@ async function submitBoxSwap(fromSlot, toSlot) {
   });
 }
 
+async function submitReleaseMon(monUid, { fromDetail = false } = {}) {
+  if (releaseBusy || !monUid || !lastProfile) return;
+  const m = findMon(monUid);
+  if (!m) {
+    updateSwapUi(ERR_VI.mon_gone, 'err');
+    return;
+  }
+  const slot = Number(m.slot) || 0;
+  const inBag = slot >= 1 && slot < BOX_START;
+  const team = Array.isArray(lastProfile.team) ? lastProfile.team : [];
+  const box = Array.isArray(lastProfile.box) ? lastProfile.box : [];
+  const showErr = (txt) => {
+    if (fromDetail && $('releaseMsg')) {
+      $('releaseMsg').textContent = txt;
+      $('releaseMsg').className = 'mega-msg is-err';
+    } else {
+      updateSwapUi(txt, 'err');
+    }
+  };
+  if (inBag && lastProfile.pvpLocked) return showErr(ERR_VI.pvp_locked);
+  if (inBag && team.length <= 2) return showErr(ERR_VI.bag_min_two);
+
+  const isActive = inBag && slot - 1 === Number(lastProfile.activeSlot);
+  const tags = [];
+  if (isActive) tags.push('Đang ra sân');
+  if (m.isShiny) tags.push('Shiny');
+  if (m.stars > 0) tags.push(`Trùng sinh ★${m.stars}`);
+  if (String(m.formKey || '').toLowerCase().endsWith(':rocket_shadow')) tags.push('Rocket Shadow');
+  const rows = [
+    ['Vị trí', slotPlaceLabel(slot)],
+    ['Cấp độ', `Lv.${m.level}${m.stars ? ` · ★${m.stars}` : ''}`],
+  ];
+  if (tags.length) rows.push(['Đặc biệt', tags.join(' · ')]);
+  const noteParts = ['Pokémon sẽ bị xóa vĩnh viễn và KHÔNG thể hoàn tác!'];
+  if (isActive) noteParts.push('Con này đang ra sân — game sẽ tự đổi sang Pokémon khác còn sống trong túi.');
+  if (m.isShiny || m.stars > 0) noteParts.push('Lưu ý: đây là Pokémon hiếm.');
+
+  const ok = await askConfirm({
+    img: monArt(m),
+    title: `Bỏ vĩnh viễn ${m.name}?`,
+    rows,
+    note: noteParts.join(' '),
+    ok: 'Bỏ vĩnh viễn',
+    danger: true,
+  });
+  if (!ok || !lastProfile || !findMon(monUid)) return;
+
+  clearTimeout(swapStatusTimer);
+  const reqId = myId;
+  const monName = m.name || 'Pokémon';
+  const dexId = Number(m.dexId) || 0;
+  if (dexId > 0) {
+    if (!Array.isArray(lastProfile.caughtDexIds)) lastProfile.caughtDexIds = [];
+    if (!lastProfile.caughtDexIds.includes(dexId)) lastProfile.caughtDexIds.push(dexId);
+  }
+  const arr = inBag ? team : box;
+  const idx = arr.findIndex((x) => x?.uid === monUid);
+  if (idx >= 0) arr.splice(idx, 1);
+  if (inBag && Number(lastProfile.activeSlot) === slot - 1) {
+    lastProfile.activeSlot = team.length ? Math.max(0, Number(team[0].slot) - 1) : 0;
+  }
+  if (swapSource?.slot === slot) swapSource = null;
+  if (openUid === monUid) closeDetail();
+  syncLocalTeamBadges(lastProfile);
+  renderTeamTab(lastProfile);
+  updateSwapUi(`Đã bỏ vĩnh viễn ${monName}.`, 'ok');
+  swapStatusTimer = setTimeout(() => { updateSwapUi('', ''); }, 3000);
+
+  releaseBusy = true;
+  updateSwapUi(undefined);
+  beginOptimistic();
+  boxSwapQueue = boxSwapQueue.then(async () => {
+    if (myId !== reqId) return;
+    let needReconcile = false;
+    try {
+      const { error } = await sb.rpc('release_pokemon', { p_mon_uid: monUid });
+      if (error) {
+        needReconcile = true;
+        clearTimeout(swapStatusTimer);
+        updateSwapUi(errText(error), 'err');
+      }
+    } catch (err) {
+      needReconcile = true;
+      clearTimeout(swapStatusTimer);
+      updateSwapUi(errText(err), 'err');
+    } finally {
+      releaseBusy = false;
+      updateSwapUi(undefined);
+      endOptimistic({ reconcile: needReconcile, tiktokId: reqId });
+    }
+  });
+}
+
 function handleSwapSlotClick(btn) {
   if (swapBusy) return;
   const slot = Number(btn?.dataset?.slot);
-  if (!slot || slot < BOX_START) {
-    updateSwapUi(ERR_VI.box_only_swap, 'err');
+  if (!slot || slot < 1 || slot > 102) {
+    updateSwapUi(ERR_VI.invalid_slot, 'err');
+    return;
+  }
+  if (slot < BOX_START && lastProfile?.pvpLocked) {
+    updateSwapUi(ERR_VI.pvp_locked, 'err');
     return;
   }
   const isEmpty = btn.dataset.empty === '1';
@@ -2948,14 +3177,14 @@ function handleSwapSlotClick(btn) {
       return;
     }
     swapSource = { slot, label };
+    if (lastProfile) renderTeamTab(lastProfile);
     updateSwapUi('', '');
-    if (lastProfile) renderBoxList(lastProfile.box || []);
     return;
   }
   if (swapSource.slot === slot) {
     swapSource = null;
+    if (lastProfile) renderTeamTab(lastProfile);
     updateSwapUi('', '');
-    if (lastProfile) renderBoxList(lastProfile.box || []);
     return;
   }
   submitBoxSwap(swapSource.slot, slot);
@@ -2963,28 +3192,44 @@ function handleSwapSlotClick(btn) {
 
 $('btnSwapMode')?.addEventListener('click', () => {
   swapMode = !swapMode;
-  if (!swapMode) swapSource = null;
+  if (swapMode) releaseMode = false;
+  swapSource = null;
   if (swapMode && activeBoxTab === 'all') activeBoxTab = 1;
+  if (lastProfile) renderTeamTab(lastProfile);
   updateSwapUi('', '');
-  if (lastProfile) renderBoxList(lastProfile.box || []);
+});
+$('btnReleaseMode')?.addEventListener('click', () => {
+  releaseMode = !releaseMode;
+  if (releaseMode) swapMode = false;
+  swapSource = null;
+  if (lastProfile) renderTeamTab(lastProfile);
+  updateSwapUi('', '');
 });
 $('btnSwapClear')?.addEventListener('click', () => {
   if (swapBusy) return;
   swapSource = null;
+  if (lastProfile) renderTeamTab(lastProfile);
   updateSwapUi('', '');
-  if (lastProfile) renderBoxList(lastProfile.box || []);
 });
 $('btnSwapDone')?.addEventListener('click', () => {
   if (swapBusy) return;
   swapMode = false;
+  releaseMode = false;
   swapSource = null;
+  if (lastProfile) renderTeamTab(lastProfile);
   updateSwapUi('', '');
-  if (lastProfile) renderBoxList(lastProfile.box || []);
 });
 
 $('pTeam').addEventListener('click', (e) => {
+  if (swapMode) {
+    const slotBtn = e.target.closest('[data-slot]');
+    if (slotBtn) handleSwapSlotClick(slotBtn);
+    return;
+  }
   const b = e.target.closest('[data-uid]');
-  if (b) openDetail(b.dataset.uid, 'team');
+  if (!b) return;
+  if (releaseMode) void submitReleaseMon(b.dataset.uid);
+  else openDetail(b.dataset.uid, 'team');
 });
 $('pBox').addEventListener('click', (e) => {
   if (swapMode) {
@@ -2993,7 +3238,9 @@ $('pBox').addEventListener('click', (e) => {
     return;
   }
   const b = e.target.closest('[data-uid]');
-  if (b) openDetail(b.dataset.uid, 'box');
+  if (!b) return;
+  if (releaseMode) void submitReleaseMon(b.dataset.uid);
+  else openDetail(b.dataset.uid, 'box');
 });
 
 $('monDialog').addEventListener('click', (e) => {
@@ -3016,6 +3263,8 @@ $('monDialog').addEventListener('click', (e) => {
   if (bkPickBtn && openUid) return submitBikipPref(openUid, bkPickBtn.dataset.bikipPick);
   const monItemBtn = e.target.closest('[data-mon-item]');
   if (monItemBtn && openUid) return openMonItem(monItemBtn.dataset.monItem, openUid);
+  const relBtn = e.target.closest('[data-release-uid]');
+  if (relBtn && !relBtn.disabled) return void submitReleaseMon(relBtn.dataset.releaseUid, { fromDetail: true });
   if (e.target.closest('[data-toggle-movelib]')) {
     moveSwap.uid = openUid;
     moveSwap.open = !moveSwap.open;
@@ -3079,6 +3328,13 @@ let guestReturnView = 'viewAuth';
 function switchProfileTab(name, { restoreScrollY = null } = {}) {
   mountCodexPanel(false);
   const target = name || 'home';
+  if (target !== 'team' && (swapMode || releaseMode)) {
+    swapMode = false;
+    releaseMode = false;
+    swapSource = null;
+    updateSwapUi('', '');
+    profileDirty.team = true;
+  }
   activeProfileTab = target;
   saveNavState();
   syncOnlinePresence({ tab: target });
@@ -3788,7 +4044,7 @@ function getOwnedDexCounts() {
 
 function loadPokedex() {
   if (cxDexEntries || cxDexLoading) return cxDexLoading;
-  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261217r9').trim());
+  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261217r11').trim());
   cxDexLoading = fetch(`assets/pokedex.json?v=${dexVer}`)
     .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
     .then((rows) => {

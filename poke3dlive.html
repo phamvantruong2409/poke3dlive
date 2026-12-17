@@ -18,7 +18,7 @@
   <script>
     // Phiên bản cổng web & tự động tải lại khi có bản mới (tránh người chơi giữ tab/cache cũ).
     (function () {
-      const CUR = '20261217r9';
+      const CUR = '20261217r11';
       window.PKM_PORTAL_VERSION = CUR;
       if (location.protocol !== 'http:' && location.protocol !== 'https:') return;
       const RELOAD_KEY = 'pkm_portal_reloaded_v';
@@ -164,9 +164,9 @@
     // Giải Pokémon Champions: banner + kết quả hiện tới hết 20/12. Hạn gửi đội hình (00:00 ngày 19/12) do máy chủ quyết định.
     window.PKM_CHAMPIONS_ON = Date.now() < Date.parse('2026-12-21T00:00:00+07:00');
   </script>
-  <link rel="stylesheet" href="style.css?v=20261217r9">
-  <link rel="stylesheet" href="lobby-v2.css?v=20261217r9">
-  <link rel="stylesheet" href="cup-bracket.css?v=20261217r9">
+  <link rel="stylesheet" href="style.css?v=20261217r11">
+  <link rel="stylesheet" href="lobby-v2.css?v=20261217r11">
+  <link rel="stylesheet" href="cup-bracket.css?v=20261217r11">
 </head>
 <body>
   <div class="bg-grid" aria-hidden="true"></div>
@@ -546,9 +546,26 @@
           <span class="page-crumb">Đội hình &amp; Hộp chứa</span>
         </div>
 
-        <div class="me-subtabs" role="tablist" aria-label="Mục đội hình">
-          <button type="button" class="me-subtab on" data-me-tab="team" role="tab" aria-selected="true"><span>Đội hình chính</span><b id="meBadgeTeam"></b></button>
-          <button type="button" class="me-subtab" data-me-tab="box" role="tab" aria-selected="false"><span>Hộp chứa (Box)</span><b id="meBadgeBox"></b></button>
+        <div class="team-top-bar">
+          <div class="me-subtabs" role="tablist" aria-label="Mục đội hình">
+            <button type="button" class="me-subtab on" data-me-tab="team" role="tab" aria-selected="true"><span>Đội hình chính</span><b id="meBadgeTeam"></b></button>
+            <button type="button" class="me-subtab" data-me-tab="box" role="tab" aria-selected="false"><span>Hộp chứa (Box)</span><b id="meBadgeBox"></b></button>
+          </div>
+          <div id="teamManageBar" class="team-manage-bar" hidden>
+            <button type="button" id="btnSwapMode" class="swap-btn">⇄ Xếp PKM</button>
+            <button type="button" id="btnReleaseMode" class="swap-btn is-danger">Bỏ PKM</button>
+          </div>
+        </div>
+
+        <div id="swapBar" class="swap-bar" hidden>
+          <div class="swap-bar-main">
+            <span id="swapBarText">Bấm chọn Pokémon ở Túi hoặc Box, rồi chọn ô đích để đổi vị trí.</span>
+            <span id="swapMsg" class="swap-msg"></span>
+          </div>
+          <div class="swap-bar-actions">
+            <button type="button" id="btnSwapClear" class="fchip" hidden>Bỏ chọn</button>
+            <button type="button" id="btnSwapDone" class="fchip on">Xong</button>
+          </div>
         </div>
 
         <section class="panel-sec" data-me-panel="team">
@@ -568,7 +585,6 @@
                 <h2 class="sec">Hộp chứa <span id="boxCount" class="count-pill"></span></h2>
                 <span id="boxSummary" class="sec-sub"></span>
               </div>
-              <button type="button" id="btnSwapMode" class="swap-btn" hidden>⇄ Đổi vị trí Box</button>
             </div>
             <div id="boxTools" class="sec-tools" hidden>
               <div class="search-wrap">
@@ -589,16 +605,6 @@
                 <button type="button" class="fchip" data-box-filter="shiny">Shiny</button>
                 <button type="button" class="fchip" data-box-filter="reborn">Trùng sinh</button>
               </div>
-            </div>
-          </div>
-          <div id="swapBar" class="swap-bar" hidden>
-            <div class="swap-bar-main">
-              <span id="swapBarText">Chỉ đổi giữa các Box (Box 1–6). Bấm chọn Pokémon ở Box hiện tại rồi chuyển tab sang Box đích.</span>
-              <span id="swapMsg" class="swap-msg"></span>
-            </div>
-            <div class="swap-bar-actions">
-              <button type="button" id="btnSwapClear" class="fchip" hidden>Bỏ chọn</button>
-              <button type="button" id="btnSwapDone" class="fchip on">Xong</button>
             </div>
           </div>
           <div id="boxTabs" class="box-tabs" role="tablist" aria-label="Chọn Box" hidden></div>
@@ -934,18 +940,18 @@
   </main>
   </div>
 
-  <script src="config.js?v=20261217r9"></script>
-  <script src="form-art.js?v=20261217r9"></script>
-  <script src="rank-medals.js?v=20261217r9"></script>
-  <script src="pvp-abilities.js?v=20261217r9"></script>
-  <script src="move-effects-catalog.js?v=20261217r9"></script>
-  <script src="bikip-catalog.js?v=20261217r9"></script>
-  <script src="mega-forms-catalog.js?v=20261217r9"></script>
-  <script src="type-chart.js?v=20261217r9"></script>
-  <script src="exp-rules.js?v=20261217r9"></script>
-  <script src="cup-bracket.js?v=20261217r9"></script>
-  <script src="rocket-shadow-catalog.js?v=20261217r9"></script>
-  <script src="game-guide.js?v=20261217r9"></script>
-  <script type="module" src="app.js?v=20261217r9"></script>
+  <script src="config.js?v=20261217r11"></script>
+  <script src="form-art.js?v=20261217r11"></script>
+  <script src="rank-medals.js?v=20261217r11"></script>
+  <script src="pvp-abilities.js?v=20261217r11"></script>
+  <script src="move-effects-catalog.js?v=20261217r11"></script>
+  <script src="bikip-catalog.js?v=20261217r11"></script>
+  <script src="mega-forms-catalog.js?v=20261217r11"></script>
+  <script src="type-chart.js?v=20261217r11"></script>
+  <script src="exp-rules.js?v=20261217r11"></script>
+  <script src="cup-bracket.js?v=20261217r11"></script>
+  <script src="rocket-shadow-catalog.js?v=20261217r11"></script>
+  <script src="game-guide.js?v=20261217r11"></script>
+  <script type="module" src="app.js?v=20261217r11"></script>
 </body>
 </html>

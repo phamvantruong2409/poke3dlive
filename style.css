@@ -1166,11 +1166,32 @@ main {
 .box-sec-bar { flex-direction: column; align-items: stretch; gap: 8px; }
 .box-head-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 
+.team-top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.team-top-bar .me-subtabs {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  flex: 1 1 260px;
+  margin-bottom: 0;
+}
+.team-manage-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.team-manage-bar[hidden] { display: none; }
+
 .swap-btn {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 6px 11px;
+  padding: 7px 12px;
   border-radius: 999px;
   border: 1px solid rgba(234, 182, 77, 0.42);
   background: rgba(234, 182, 77, 0.1);
@@ -1180,6 +1201,9 @@ main {
 }
 .swap-btn:hover { background: rgba(234, 182, 77, 0.18); border-color: rgba(234, 182, 77, 0.65); }
 .swap-btn.on { background: rgba(56, 189, 248, 0.16); border-color: #38bdf8; color: #bae6fd; }
+.swap-btn.is-danger { border-color: rgba(244, 63, 94, 0.42); background: rgba(244, 63, 94, 0.1); color: #fda4af; }
+.swap-btn.is-danger:hover { background: rgba(244, 63, 94, 0.2); border-color: rgba(244, 63, 94, 0.72); }
+.swap-btn.is-danger.on { background: rgba(225, 29, 72, 0.28); border-color: #fb7185; color: #ffe4e6; }
 
 .swap-bar {
   display: flex;
@@ -1193,6 +1217,8 @@ main {
   border: 1px solid rgba(56, 189, 248, 0.35);
   background: rgba(15, 23, 42, 0.72);
 }
+.swap-bar[hidden] { display: none; }
+.swap-bar.is-release { border-color: rgba(251, 113, 133, 0.5); background: rgba(76, 5, 25, 0.62); }
 .swap-bar-main { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: #e2e8f0; min-width: 0; }
 .swap-bar-actions { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
 .swap-msg { font-size: 11.5px; color: #94a3b8; }
@@ -1293,12 +1319,34 @@ main {
   display: inline-block;
 }
 
-body.is-swap-mode #pBox .mon { cursor: pointer; border-color: rgba(56, 189, 248, 0.34); }
-body.is-swap-mode #pBox .mon:hover { border-color: #38bdf8; }
-#pBox .mon.is-swap-src {
+body.is-swap-mode #pBox .mon,
+body.is-swap-mode #pTeam .squad-card { cursor: pointer; border-color: rgba(56, 189, 248, 0.34); }
+body.is-swap-mode #pBox .mon:hover,
+body.is-swap-mode #pTeam .squad-card:hover { border-color: #38bdf8; }
+#pBox .mon.is-swap-src,
+#pTeam .squad-card.is-swap-src {
   border-color: #facc15 !important;
   box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.35), 0 6px 16px rgba(0, 0, 0, 0.35);
 }
+body.is-release-mode #pBox .mon:not(.is-empty-slot),
+body.is-release-mode #pTeam .squad-card:not(.is-empty-slot) { cursor: pointer; border-color: rgba(251, 113, 133, 0.42); }
+body.is-release-mode #pBox .mon:not(.is-empty-slot):hover,
+body.is-release-mode #pTeam .squad-card:not(.is-empty-slot):hover {
+  border-color: #fb7185;
+  box-shadow: 0 0 0 2px rgba(244, 63, 94, 0.28);
+}
+.squad-card.is-empty-slot { opacity: 0.56; border-style: dashed; min-height: 112px; }
+.squad-card.is-empty-slot:hover { opacity: 0.88; }
+.squad-card.is-empty-slot .sq-body.is-empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 12px;
+}
+.squad-card.is-locked-slot { opacity: 0.52; }
 
 .mon-stage {
   position: relative;
