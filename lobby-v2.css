@@ -3558,11 +3558,3 @@ details[open] .cp-mini { display: none; }
 .cp-rules { margin-top: 12px; padding-left: 18px; list-style: disc; font-size: 13.5px; line-height: 1.5; color: #e2e8f0; }
 .cp-rules li + li { margin-top: 6px; }
 .cp-rules b { color: #fde68a; }
-.cp-late-banner { display: flex; flex: none; align-items: flex-start; gap: 8px; margin: 0 0 10px; padding: 9px 11px; border-radius: 12px; border: 1px solid rgba(245, 158, 11, 0.48); background: linear-gradient(135deg, rgba(245, 158, 11, 0.16), rgba(30, 41, 59, 0.72)); }
-.cp-late-badge { flex: none; padding: 2px 8px; border-radius: 999px; border: 1px solid rgba(251, 191, 36, 0.65); background: rgba(245, 158, 11, 0.24); color: #fde047; font-size: 10.5px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap; }
-.cp-late-banner p { margin: 0; font-size: 12.5px; line-height: 1.4; color: #fef3c7; }
-.cp-late-banner b { color: #fde047; }
-.cp-sec-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 14px 2px 6px; padding-top: 10px; border-top: 1px dashed rgba(251, 191, 36, 0.34); font-size: 12px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: #fde047; }
-.cp-sec-head small { font-size: 11px; font-weight: 600; letter-spacing: 0; text-transform: none; color: #94a3b8; }
-.cp-late-tag { display: inline-block; margin-left: 5px; padding: 1px 5px; border-radius: 5px; background: rgba(245, 158, 11, 0.22); border: 1px solid rgba(251, 191, 36, 0.45); color: #fde68a; font-size: 10px; font-weight: 700; vertical-align: 1px; }
-.cp-late-empty { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 4px; text-align: left; }
