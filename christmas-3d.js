@@ -37,7 +37,7 @@ class ChristmasGallery {
       if (this.tiles.some(t => t.visible)) {
         void this.initialize().then(() => { this.pump(); this.wake(); }).catch(() => this.fallback());
       } else this.sleep();
-    }, { threshold: 0.01 });
+    }, { threshold: 0.01, rootMargin: '220px 0px' });
     for (const item of items) {
       const el = host.querySelector(`[data-noel-model="${item.dexId}"]`);
       if (!el) continue;
@@ -97,7 +97,7 @@ class ChristmasGallery {
     ]);
     this.THREE = THREE;
     this.renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'low-power' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, window.innerWidth <= 640 ? 1.25 : 1.5));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.25;
@@ -133,7 +133,7 @@ class ChristmasGallery {
   }
 
   pump() {
-    while (this.loading < 2 && this.queue.length) {
+    while (this.loading < 4 && this.queue.length) {
       const tile = this.queue.shift();
       this.loading++;
       void this.loadTile(tile).catch(() => {
@@ -147,7 +147,8 @@ class ChristmasGallery {
     const T = this.THREE;
     tile.el.dataset.renderState = 'loading';
     const file = tile.item.modelUrl.split('/').pop();
-    const gltf = await this.loader.loadAsync(new URL(`./assets/christmas/models/${file}`, import.meta.url).href);
+    const ver = window.PKM_PORTAL_VERSION ? `?v=${encodeURIComponent(window.PKM_PORTAL_VERSION)}` : '';
+    const gltf = await this.loader.loadAsync(new URL(`./assets/christmas/models/${file}${ver}`, import.meta.url).href);
     const root = gltf.scene;
     root.traverse(o => {
       if (o.isMesh) {

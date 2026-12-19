@@ -4,12 +4,33 @@ img[data-noel-portrait]{object-fit:contain;object-position:center;background:tra
 .hub-ev-slide.is-christmas-raid{padding:0;background:#071126}
 .hub-ev-slide.is-christmas-raid::before,.hub-ev-slide.is-christmas-raid::after{display:none}
 .noel-banner-art,.noel-banner-art>img{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
-.noel-banner-art>img{object-fit:cover;object-position:center 48%;transition:transform 500ms var(--ease-ui)}
+.noel-banner-art>img{object-fit:cover;object-position:center 50%;transition:transform 500ms var(--ease-ui)}
 .hub-ev-slide.is-christmas-raid:hover .noel-banner-art>img{transform:scale(1.03)}
+.noel-banner-copy{position:absolute;left:5%;top:8%;z-index:2;display:flex;flex-direction:column;align-items:flex-start;max-width:54%;text-align:left;pointer-events:none;font-family:var(--font-display),var(--font-sans)}
+.noel-ov-pill{display:inline-flex;align-items:center;padding:4px 12px;border-radius:999px;background:linear-gradient(180deg,#991b1b,#7f1d1d);border:1px solid rgba(251,191,36,.82);color:#fef3c7;font-size:clamp(8.5px,1.05vw,11px);font-weight:800;letter-spacing:.1em;line-height:1.2;text-transform:uppercase;box-shadow:0 4px 14px rgba(0,0,0,.42),0 0 12px rgba(245,158,11,.2)}
+.noel-ov-pill-mob{display:none}
+.noel-ov-title{margin:8px 0 0;font-family:var(--font-display),var(--font-sans);font-size:clamp(22px,4vw,44px);font-weight:900;line-height:1.05;letter-spacing:.02em;text-transform:uppercase;background:linear-gradient(180deg,#fff9db 0%,#fcd34d 45%,#d97706 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 3px 10px rgba(0,0,0,.75)) drop-shadow(0 0 18px rgba(251,191,36,.32))}
+.noel-ov-rule{display:flex;align-items:center;gap:8px;width:min(360px,90%);margin:8px 0 7px}
+.noel-ov-rule>i{flex:1;height:1px;background:linear-gradient(90deg,rgba(251,191,36,.15),rgba(251,191,36,.9),rgba(251,191,36,.15))}
+.noel-ov-rule>b{color:#fcd34d;font-size:8px;line-height:1;text-shadow:0 0 8px rgba(251,191,36,.65)}
+.noel-ov-sub{color:#f8fafc;font-size:clamp(11px,1.65vw,17px);font-weight:600;line-height:1.25;letter-spacing:.01em;text-shadow:0 2px 10px rgba(0,0,0,.85)}
+.noel-ov-meta{margin-top:4px;color:#fde68a;font-size:clamp(9.5px,1.2vw,12.5px);font-weight:600;letter-spacing:.03em;text-shadow:0 2px 8px rgba(0,0,0,.85)}
 .noel-banner-bar{position:absolute;right:12px;bottom:8px;z-index:3;display:inline-flex;align-items:center;gap:8px;max-width:calc(100% - 110px);padding:5px 10px;border-radius:999px;background:rgba(7,13,27,.78);border:1px solid rgba(251,191,36,.45);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 4px 14px rgba(0,0,0,.45)}
 .noel-banner-progress{font-size:11px;font-weight:600;color:#a7f3d0;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .noel-banner-cta{display:inline-flex;align-items:center;gap:4px;color:var(--accent-bright);font-size:11px;font-weight:700;white-space:nowrap;flex-shrink:0}
-@media(max-width:640px),(orientation:portrait){.noel-banner-art>img{object-position:center 42%}.noel-banner-bar{right:8px;bottom:7px;padding:4px 8px;gap:6px}.noel-banner-progress,.noel-banner-cta{font-size:9.5px}}
+@media(max-width:640px),(orientation:portrait){
+  .noel-banner-art>img{object-position:center 44%}
+  .noel-banner-copy{left:12px;right:12px;top:4%;max-width:none;align-items:center;text-align:center}
+  .noel-ov-pill{padding:3.5px 10px;font-size:8.5px;letter-spacing:.06em;white-space:nowrap}
+  .noel-ov-pill-mob{display:inline}
+  .noel-ov-title{margin-top:5px;font-size:clamp(22px,6.8vw,32px);line-height:1.05}
+  .noel-ov-rule{width:min(210px,68%);margin:4px 0 3px;gap:6px}
+  .noel-ov-rule>b{font-size:7px}
+  .noel-ov-sub{font-size:12px}
+  .noel-ov-meta{display:none}
+  .noel-banner-bar{right:8px;bottom:7px;padding:4px 8px;gap:6px}
+  .noel-banner-progress,.noel-banner-cta{font-size:9.5px}
+}
 .noel-dialog{width:min(940px,calc(100vw - 24px));max-width:none;max-height:calc(100dvh - 28px);padding:0;border:1px solid var(--accent-line);border-radius:18px;background:#0b1324;color:var(--text);overflow:auto;overscroll-behavior:contain;box-shadow:var(--shadow-lg)}.noel-dialog::backdrop{background:#020617c7;backdrop-filter:blur(7px)}
 .noel-dialog-toolbar{position:sticky;top:0;z-index:10;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px;background:#0a1225f5;border-bottom:1px solid var(--line);backdrop-filter:blur(10px)}.noel-dialog-toolbar>span{font-size:9px;letter-spacing:1.5px;color:var(--accent-bright);font-weight:700}.noel-dialog-toolbar button{display:flex;align-items:center;gap:12px;padding:5px 9px;font-size:11px}.noel-dialog-toolbar button span{font-size:19px;line-height:1}.noel-dialog .noel-event{margin:0;border:0;border-radius:0;box-shadow:none}
 .noel-event{position:relative;isolation:isolate;margin:2px 0 8px;padding:24px;border:1px solid var(--accent-line);border-radius:var(--radius-xl);background:radial-gradient(ellipse at 95% 0%,#1a655235,transparent 55%),radial-gradient(ellipse at 0% 0%,#bd8a3120,transparent 50%),linear-gradient(135deg,#0c1426f5,#080e1cf5);color:var(--text);box-shadow:var(--highlight),var(--shadow-md);overflow:hidden}
