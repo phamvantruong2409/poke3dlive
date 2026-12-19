@@ -3104,47 +3104,61 @@ button.champ-reward:hover { border-color: var(--accent-line); color: var(--text)
 
 /* ---- Team Rocket Shadow (Project RX) — Túi Huyết thanh & Chợ ---- */
 .tone-rocket { --tone: #d946ef; --tone-2: #f43f5e; --tone-soft: rgba(217, 70, 239, 0.16); }
-.rx-bag { display: flex; flex-direction: column; gap: 18px; margin-top: 12px; }
+.rx-bag { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; }
 .rx-bag[hidden] { display: none !important; }
-.rx-bag-sec-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 0 0 10px; }
-.rx-bag-sec-head h3 { margin: 0; font-size: 1rem; font-weight: 800; color: #f5d0fe; }
-.rx-bag-sec-head small { color: var(--muted, #94a3b8); font-size: 0.82rem; }
-.rx-bag-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.rx-bag-sec-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; flex-wrap: wrap; margin: 0 0 7px; }
+.rx-bag-sec-head h3 { margin: 0; font-size: 0.9rem; font-weight: 800; color: #f5d0fe; }
+.rx-bag-sec-head small { color: var(--muted, #94a3b8); font-size: 0.74rem; }
+.rx-bag-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 9px; }
 .rx-card {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 14px;
-  border-radius: 14px;
+  gap: 7px;
+  padding: 10px;
+  border-radius: 11px;
   background: linear-gradient(155deg, rgba(28, 10, 42, 0.86), rgba(16, 10, 26, 0.9));
   border: 1px solid rgba(217, 70, 239, 0.34);
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+  min-width: 0;
 }
-.rx-card.is-ready { border-color: rgba(244, 63, 94, 0.78); box-shadow: 0 0 0 1px rgba(244, 63, 94, 0.25), 0 10px 26px rgba(192, 38, 211, 0.28); }
+.rx-card.is-ready { border-color: rgba(244, 63, 94, 0.78); box-shadow: 0 0 0 1px rgba(244, 63, 94, 0.22), 0 8px 20px rgba(192, 38, 211, 0.24); }
 .rx-card.is-empty { opacity: 0.72; }
-.rx-card-top { display: flex; align-items: center; gap: 12px; }
-.rx-card-art { position: relative; width: 58px; height: 58px; flex-shrink: 0; display: grid; place-items: center; border-radius: 12px; background: radial-gradient(circle, rgba(217, 70, 239, 0.24), rgba(12, 6, 20, 0.85)); border: 1px solid rgba(217, 70, 239, 0.35); }
-.rx-card-art img.rx-main-ico { width: 46px; height: 46px; object-fit: contain; filter: drop-shadow(0 0 8px rgba(217, 70, 239, 0.7)); }
-.rx-card-art img.rx-mini-mon { position: absolute; right: -5px; bottom: -5px; width: 26px; height: 26px; border-radius: 50%; object-fit: cover; border: 1.5px solid #f43f5e; background: #140820; }
-.rx-card-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
-.rx-card-code { font-size: 0.72rem; font-weight: 800; letter-spacing: 0.06em; color: #fb7185; text-transform: uppercase; }
-.rx-card-name { font-size: 0.94rem; font-weight: 800; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rx-card-sub { font-size: 0.78rem; color: #cbd5e1; }
-.rx-card-prog { display: flex; align-items: center; gap: 8px; }
-.rx-card-bar { flex: 1; height: 7px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+.rx-card-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.rx-card-art { position: relative; width: 44px; height: 44px; flex-shrink: 0; display: grid; place-items: center; border-radius: 9px; background: radial-gradient(circle, rgba(217, 70, 239, 0.24), rgba(12, 6, 20, 0.85)); border: 1px solid rgba(217, 70, 239, 0.35); }
+.rx-card-art img.rx-main-ico { width: 34px; height: 34px; object-fit: contain; filter: drop-shadow(0 0 6px rgba(217, 70, 239, 0.65)); }
+.rx-card-art img.rx-mini-mon { position: absolute; right: -4px; bottom: -4px; width: 20px; height: 20px; border-radius: 50%; object-fit: cover; border: 1.5px solid #f43f5e; background: #140820; }
+.rx-card-info { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; }
+.rx-card-code { font-size: 0.66rem; font-weight: 800; letter-spacing: 0.05em; color: #fb7185; text-transform: uppercase; line-height: 1.2; }
+.rx-card-name { font-size: 0.82rem; font-weight: 800; line-height: 1.2; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rx-card-sub { font-size: 0.7rem; color: #cbd5e1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rx-card-prog { display: flex; align-items: center; gap: 6px; }
+.rx-card-bar { flex: 1; height: 5px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
 .rx-card-bar > i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #a855f7, #ec4899, #f43f5e); transition: width 0.25s ease; }
-.rx-card-qty { font-size: 0.82rem; font-weight: 800; color: #fde047; white-space: nowrap; }
-.rx-card-actions { display: flex; gap: 8px; }
-.rx-card-actions button { flex: 1; font-size: 0.82rem; padding: 7px 10px; border-radius: 9px; font-weight: 700; cursor: pointer; }
+.rx-card-qty { font-size: 0.74rem; font-weight: 800; color: #fde047; white-space: nowrap; }
+.rx-card-actions { display: flex; gap: 5px; }
+.rx-card-actions button { flex: 1; font-size: 0.74rem; padding: 5px 8px; border-radius: 7px; font-weight: 700; cursor: pointer; line-height: 1.25; white-space: nowrap; }
 .rx-card-actions .rx-btn-craft,
 .rx-card-actions .rx-btn-use { background: linear-gradient(135deg, #c026d3, #e11d48); color: #fff; border: 0; }
 .rx-card-actions .rx-btn-craft:disabled { opacity: 0.4; cursor: not-allowed; background: rgba(148, 163, 184, 0.2); }
 .rx-card-actions .rx-btn-sell { background: rgba(255, 255, 255, 0.08); color: #e2e8f0; border: 1px solid rgba(255, 255, 255, 0.16); flex: 0 0 auto; }
 .rx-card-actions .rx-btn-sell:disabled { opacity: 0.35; cursor: not-allowed; }
-.rx-bag-msg { margin: 0; font-size: 0.86rem; font-weight: 700; color: #fda4af; min-height: 1.2em; }
+.rx-bag-msg { margin: 0; font-size: 0.8rem; font-weight: 700; color: #fda4af; }
+.rx-bag-msg:empty { display: none; }
 .rx-bag-msg.is-ok { color: #86efac; }
-.rx-empty-note { margin: 0; padding: 14px; border-radius: 12px; border: 1px dashed rgba(217, 70, 239, 0.35); color: #cbd5e1; font-size: 0.86rem; text-align: center; }
+.rx-empty-note { margin: 0; padding: 10px 12px; border-radius: 10px; border: 1px dashed rgba(217, 70, 239, 0.35); color: #cbd5e1; font-size: 0.8rem; text-align: center; }
+@media (max-width: 640px) {
+  .rx-bag-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+  .rx-card { padding: 8px; gap: 6px; }
+  .rx-card-top { gap: 7px; }
+  .rx-card-art { width: 38px; height: 38px; border-radius: 8px; }
+  .rx-card-art img.rx-main-ico { width: 28px; height: 28px; }
+  .rx-card-art img.rx-mini-mon { width: 18px; height: 18px; }
+  .rx-card-code { font-size: 0.62rem; }
+  .rx-card-name { font-size: 0.76rem; }
+  .rx-card-sub { font-size: 0.66rem; }
+  .rx-card-actions button { font-size: 0.7rem; padding: 5px 6px; }
+}
 
 /* ============================================================================
  * Codex Game Guide (Hướng dẫn & Cơ chế game)

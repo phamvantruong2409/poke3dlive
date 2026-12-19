@@ -7,10 +7,39 @@ export function mountChristmasModels(host, items, options = {}) {
   viewers.set(host, viewer);
 }
 
+export function mountRocketModels(host, items, options = {}) {
+  return mountChristmasModels(host, items, {
+    modelBase: './assets/rocket-shadow/models/',
+    modelAttr: 'data-rx-model',
+    loadingSelector: '.rx-model-loading',
+    buttonId: 'rocketMotionToggle',
+    pedestalColor: 0x1e0e2d,
+    ringColor: 0xf43f5e,
+    envBg: 0x2a143d,
+    keyColor: 0xffe4e6,
+    rimColor: 0xd946ef,
+    exposure: 1.3,
+    ...options,
+  });
+}
+
 class ChristmasGallery {
   constructor(host, items, options) {
     this.host = host;
     this.items = items;
+    this.opts = {
+      modelBase: './assets/christmas/models/',
+      modelAttr: 'data-noel-model',
+      loadingSelector: '.noel-model-loading',
+      buttonId: 'noelMotionToggle',
+      pedestalColor: 0x182b42,
+      ringColor: 0xeac371,
+      envBg: 0x26334d,
+      keyColor: 0xfff0d5,
+      rimColor: 0x8ccfff,
+      exposure: 1.25,
+      ...options,
+    };
     this.tiles = [];
     this.queue = [];
     this.loading = 0;
@@ -20,7 +49,7 @@ class ChristmasGallery {
     this.lost = false;
     this.motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     this.paused = this.motion.matches;
-    this.button = options.interactive === false ? null : document.getElementById('noelMotionToggle');
+    this.button = options.interactive === false ? null : document.getElementById(this.opts.buttonId);
     this.button?.addEventListener('click', () => { this.paused = !this.paused; this.updateButton(); this.wake(); });
     this.motion.addEventListener('change', e => { this.paused = e.matches; this.updateButton(); this.wake(); });
     this.updateButton();
@@ -39,7 +68,7 @@ class ChristmasGallery {
       } else this.sleep();
     }, { threshold: 0.01, rootMargin: '220px 0px' });
     for (const item of items) {
-      const el = host.querySelector(`[data-noel-model="${item.dexId}"]`);
+      const el = host.querySelector(`[${this.opts.modelAttr}="${item.dexId}"]`);
       if (!el) continue;
       const tile = { el, item, visible: false, requested: false, yaw: 0.25, drag: null };
       this.tiles.push(tile);
@@ -100,7 +129,7 @@ class ChristmasGallery {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, window.innerWidth <= 640 ? 1.25 : 1.5));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.25;
+    this.renderer.toneMappingExposure = this.opts.exposure;
     this.renderer.setClearColor(0x000000, 0);
     this.renderer.autoClear = false;
     this.renderer.domElement.className = 'noel-model-canvas';
@@ -116,7 +145,7 @@ class ChristmasGallery {
     });
     // A softbox environment gives the gold bells and ice accessories their reflections.
     const environment = new THREE.Scene();
-    environment.background = new THREE.Color(0x26334d);
+    environment.background = new THREE.Color(this.opts.envBg);
     const panels = [[0xfff1d4, [0, 5, 2]], [0xa6ddff, [-4, 2, 2]], [0xffffff, [3, 2, 4]]];
     for (const [color, position] of panels) {
       const panel = new THREE.Mesh(new THREE.PlaneGeometry(5, 5), new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }));
@@ -138,7 +167,8 @@ class ChristmasGallery {
       this.loading++;
       void this.loadTile(tile).catch(() => {
         tile.el.dataset.renderState = 'error';
-        tile.el.querySelector('.noel-model-loading').textContent = 'Không tải được 3D';
+        const label = tile.el.querySelector(this.opts.loadingSelector);
+        if (label) label.textContent = 'Không tải được 3D';
       }).finally(() => { this.loading--; this.pump(); this.wake(); });
     }
   }
@@ -148,7 +178,7 @@ class ChristmasGallery {
     tile.el.dataset.renderState = 'loading';
     const file = tile.item.modelUrl.split('/').pop();
     const ver = window.PKM_PORTAL_VERSION ? `?v=${encodeURIComponent(window.PKM_PORTAL_VERSION)}` : '';
-    const gltf = await this.loader.loadAsync(new URL(`./assets/christmas/models/${file}${ver}`, import.meta.url).href);
+    const gltf = await this.loader.loadAsync(new URL(`${this.opts.modelBase}${file}${ver}`, import.meta.url).href);
     const root = gltf.scene;
     root.traverse(o => {
       if (o.isMesh) {
@@ -156,11 +186,45 @@ class ChristmasGallery {
         if (/lod[12]|_eff_[lr]/i.test(o.name)) o.visible = false;
       }
     });
+    // Start idle pose BEFORE measuring bounds so T-pose arms/tails never shrink or float models.
+    tile.mixer = new T.AnimationMixer(root);
+    const idle = gltf.animations.find(c => /^idle$/i.test(c.name)) || gltf.animations.find(c => /idle|wait|stand/i.test(c.name));
+    if (idle) tile.mixer.clipAction(idle).play();
+    tile.mixer.update(0);
     root.updateMatrixWorld(true);
-    const box = new T.Box3().setFromObject(root);
+    const box = new T.Box3();
+    const tmpV = new T.Vector3();
+    let hasSolidMesh = false;
+    root.traverse(o => {
+      if (!o.isMesh || !o.visible) return;
+      if (/^RKT_VaporMesh_|_jet_mesh|longtongue_mesh/i.test(o.name)) return;
+      const pos = o.geometry?.attributes?.position;
+      if (o.isSkinnedMesh && pos && o.skeleton) {
+        o.skeleton.update();
+        const step = Math.max(1, Math.floor(pos.count / 400));
+        for (let i = 0; i < pos.count; i += step) {
+          o.getVertexPosition(i, tmpV);
+          tmpV.applyMatrix4(o.matrixWorld);
+          box.expandByPoint(tmpV);
+          hasSolidMesh = true;
+        }
+      } else if (pos) {
+        const step = Math.max(1, Math.floor(pos.count / 400));
+        for (let i = 0; i < pos.count; i += step) {
+          tmpV.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld);
+          box.expandByPoint(tmpV);
+          hasSolidMesh = true;
+        }
+      }
+    });
+    if (!hasSolidMesh || box.isEmpty()) box.setFromObject(root);
     const size = box.getSize(new T.Vector3());
     const center = box.getCenter(new T.Vector3());
-    const scale = 1.35 / Math.max(size.y, size.x, size.z, 0.01);
+    const isRocket = this.opts.modelAttr === 'data-rx-model';
+    const fitDim = isRocket
+      ? Math.max(size.y, size.x * 0.85, size.z * 0.85, 0.01)
+      : Math.max(size.y, size.x, size.z, 0.01);
+    const scale = (isRocket ? 1.38 : 1.35) / fitDim;
     const centered = new T.Group();
     root.position.sub(new T.Vector3(center.x, box.min.y, center.z));
     centered.add(root);
@@ -171,32 +235,30 @@ class ChristmasGallery {
     tile.scene.environment = this.environment.texture;
     tile.scene.environmentIntensity = 0.8;
     tile.scene.add(tile.model, new T.HemisphereLight(0xddeeff, 0x1b2034, 2));
-    const key = new T.DirectionalLight(0xfff0d5, 3.0);
+    const key = new T.DirectionalLight(this.opts.keyColor, 3.0);
     key.position.set(3, 4, 5);
-    const rim = new T.DirectionalLight(0x8ccfff, 2.0);
+    const rim = new T.DirectionalLight(this.opts.rimColor, 2.0);
     rim.position.set(-3, 2, -2);
     tile.scene.add(key, rim);
-    const pedestal = new T.Mesh(new T.CylinderGeometry(0.75, 0.79, 0.05, 48), new T.MeshStandardMaterial({ color: 0x182b42, metalness: 0.4, roughness: 0.4 }));
+    const pedestal = new T.Mesh(new T.CylinderGeometry(0.75, 0.79, 0.05, 48), new T.MeshStandardMaterial({ color: this.opts.pedestalColor, metalness: 0.4, roughness: 0.4 }));
     pedestal.position.y = -0.045;
-    const ring = new T.Mesh(new T.TorusGeometry(0.75, 0.009, 8, 64), new T.MeshBasicMaterial({ color: 0xeac371 }));
+    const ring = new T.Mesh(new T.TorusGeometry(0.75, 0.009, 8, 64), new T.MeshBasicMaterial({ color: this.opts.ringColor }));
     ring.rotation.x = Math.PI / 2;
     ring.position.y = -0.013;
     tile.scene.add(pedestal, ring);
     tile.camera = new T.PerspectiveCamera(33, 1, 0.05, 30);
     tile.camera.position.set(0, 1.15, 3.5);
     tile.camera.lookAt(0, 0.65, 0);
-    tile.mixer = new T.AnimationMixer(root);
-    const idle = gltf.animations.find(c => /^idle$/i.test(c.name)) || gltf.animations.find(c => /idle|wait|stand/i.test(c.name));
-    if (idle) tile.mixer.clipAction(idle).play();
-    tile.mixer.update(0);
     tile.el.dataset.renderState = 'ready';
-    tile.el.querySelector('.noel-model-loading').textContent = '';
+    const label = tile.el.querySelector(this.opts.loadingSelector);
+    if (label) label.textContent = '';
   }
 
   fallback() {
     for (const tile of this.tiles) {
       tile.el.dataset.renderState = 'error';
-      tile.el.querySelector('.noel-model-loading').textContent = 'Xem ảnh Pokémon';
+      const label = tile.el.querySelector(this.opts.loadingSelector);
+      if (label) label.textContent = 'Xem ảnh Pokémon';
     }
     if (this.button) { this.button.textContent = 'Đang hiển thị ảnh'; this.button.disabled = true; }
   }

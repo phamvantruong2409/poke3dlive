@@ -18,7 +18,7 @@
   <script>
     // Phiên bản cổng web & tự động tải lại khi có bản mới (tránh người chơi giữ tab/cache cũ).
     (function () {
-      const CUR = '20261220r2';
+      const CUR = '20261220r4';
       window.PKM_PORTAL_VERSION = CUR;
       if (location.protocol !== 'http:' && location.protocol !== 'https:') return;
       const RELOAD_KEY = 'pkm_portal_reloaded_v';
@@ -164,10 +164,11 @@
     // Giải Pokémon Champions: banner + kết quả hiện tới hết 20/12. Hạn gửi đội hình (00:00 ngày 19/12) do máy chủ quyết định.
     window.PKM_CHAMPIONS_ON = Date.now() < Date.parse('2026-12-21T00:00:00+07:00');
   </script>
-  <link rel="stylesheet" href="style.css?v=20261220r2">
-  <link rel="stylesheet" href="lobby-v2.css?v=20261220r2">
-  <link rel="stylesheet" href="christmas-event.css?v=20261220r2">
-  <link rel="stylesheet" href="cup-bracket.css?v=20261220r2">
+  <link rel="stylesheet" href="style.css?v=20261220r4">
+  <link rel="stylesheet" href="lobby-v2.css?v=20261220r4">
+  <link rel="stylesheet" href="christmas-event.css?v=20261220r4">
+  <link rel="stylesheet" href="rocket-event.css?v=20261220r4">
+  <link rel="stylesheet" href="cup-bracket.css?v=20261220r4">
 </head>
 <body>
   <div class="bg-grid" aria-hidden="true"></div>
@@ -369,6 +370,23 @@
               <span class="noel-banner-bar">
                 <span class="noel-banner-progress" id="noelBannerProgress">Mốc đầu tiên: 23.000 sát thương</span>
                 <span class="noel-banner-cta">Khám phá <span aria-hidden="true">↗</span></span>
+              </span>
+            </button>
+            <button type="button" class="hub-ev-slide is-rocket-raid" data-open-rocket aria-haspopup="dialog" aria-controls="rocketDialog" aria-label="Project RX — Biệt Đội Rocket: 10 Pokémon Rocket Shadow và ghép Cỗ máy huyết thanh">
+              <picture class="rx-banner-art" aria-hidden="true">
+                <source media="(max-width: 640px), (orientation: portrait)" srcset="assets/rocket-shadow/banner-rocket-mobile.webp?v=20261220rx1">
+                <img src="assets/rocket-shadow/banner-rocket-desktop.webp?v=20261220rx1" alt="" decoding="async" fetchpriority="high">
+              </picture>
+              <span class="rx-banner-copy" aria-hidden="true">
+                <span class="rx-ov-pill">PROJECT RX<span class="rx-ov-pill-mob">&nbsp;·&nbsp;10 MẪU VẬT HẮC ÁM</span></span>
+                <strong class="rx-ov-title">ROCKET SHADOW</strong>
+                <span class="rx-ov-rule"><i></i><b>◆</b><i></i></span>
+                <span class="rx-ov-sub">10 Pokémon Hắc Ám · Huyết Thanh Đột Biến</span>
+                <span class="rx-ov-meta">Thu thập 10 ống cùng loài để ghép Cỗ máy huyết thanh</span>
+              </span>
+              <span class="rx-banner-bar">
+                <span class="rx-banner-progress" id="rocketBannerProgress">10 mẫu vật · Đủ 10 ống ghép 1 máy</span>
+                <span class="rx-banner-cta">Khám phá <span aria-hidden="true">↗</span></span>
               </span>
             </button>
             <button type="button" class="hub-ev-slide is-noel" data-open-checkin data-event-only>
@@ -983,6 +1001,35 @@
         </section>
     </dialog>
 
+    <dialog id="rocketDialog" class="noel-dialog rx-dialog" aria-labelledby="rocketTitle">
+      <div class="noel-dialog-toolbar"><span>PROJECT RX / BIỆT ĐỘI ROCKET</span><button type="button" data-close-rocket aria-label="Đóng bộ sưu tập Rocket Shadow">Đóng <span aria-hidden="true">×</span></button></div>
+      <section id="rocketEvent" class="rx-event" aria-labelledby="rocketTitle">
+        <div class="rx-heading">
+          <div><span class="rx-tag">BIỆT ĐỘI ROCKET / PROJECT RX</span><h2 id="rocketTitle">Rocket <em>Shadow</em></h2></div>
+          <span>10 mẫu vật hắc ám</span>
+        </div>
+        <p class="rx-intro">Hạ Boss Rocket hoặc mua trên Chợ lấy ống huyết thanh · Đủ <strong>10 ống cùng loài</strong> ghép ngay <strong>1 Cỗ máy</strong> (đồng bộ Túi đồ).</p>
+        <div class="rx-summary-panel">
+          <div class="rx-summary-top">
+            <div class="rx-stats-row">
+              <div class="rx-stat is-accent"><span class="rx-stat-label">Ống huyết thanh</span><strong id="rocketTotalSerums">0 ống</strong></div>
+              <div class="rx-stat is-machine"><span class="rx-stat-label">Cỗ máy đang có</span><strong id="rocketTotalMachines">0 máy</strong></div>
+              <div class="rx-stat"><span class="rx-stat-label">Đủ ghép ngay</span><strong id="rocketReadySummary">0/10 loài</strong></div>
+            </div>
+            <button type="button" class="rx-open-bag-btn" data-open-rocket-bag>Mở Túi đồ <span aria-hidden="true">↗</span></button>
+          </div>
+          <p id="rocketModalMsg" class="rx-modal-msg" role="status"></p>
+        </div>
+        <div class="rx-collection-head">
+          <div><h3>10 mẫu vật Rocket Shadow</h3><span>Kéo để xoay 3D · Ghép máy bên dưới</span></div>
+          <button id="rocketMotionToggle" class="rx-motion" type="button" aria-pressed="false" disabled>Bật xoay 3D</button>
+        </div>
+        <div id="rocketShowcase" class="rx-rewards"></div>
+        <p class="rx-note"><span>10 Pokémon độc quyền</span><span>10 ống cùng loài = 1 Cỗ máy</span><span>Đồng bộ trực tiếp Túi đồ</span></p>
+        <p class="rx-rules">Tiêm Cỗ máy lên đúng loài Pokémon thường (không Shiny, không dạng đặc biệt) để hóa thành Rocket Shadow vĩnh viễn. Dữ liệu ống &amp; cỗ máy dùng chung với mục Túi đồ → Huyết thanh.</p>
+      </section>
+    </dialog>
+
     <dialog id="checkinDialog" class="detail checkin-dialog" aria-label="Điểm danh Giáng Sinh"><div id="checkinDetail"></div></dialog>
     <dialog id="championDialog" class="detail champion-dialog" aria-label="Giải đấu Pokémon Champions"><div id="championDetail"></div></dialog>
 
@@ -1003,19 +1050,19 @@
   </main>
   </div>
 
-  <script src="config.js?v=20261220r2"></script>
-  <script src="form-art.js?v=20261220r2"></script>
-  <script src="rank-medals.js?v=20261220r2"></script>
-  <script src="pvp-abilities.js?v=20261220r2"></script>
-  <script src="move-effects-catalog.js?v=20261220r2"></script>
-  <script src="bikip-catalog.js?v=20261220r2"></script>
-  <script src="mega-forms-catalog.js?v=20261220r2"></script>
-  <script src="type-chart.js?v=20261220r2"></script>
-  <script src="exp-rules.js?v=20261220r2"></script>
-  <script src="cup-bracket.js?v=20261220r2"></script>
-  <script src="rocket-shadow-catalog.js?v=20261220r2"></script>
-  <script src="christmas-catalog.js?v=20261220r2"></script>
-  <script src="game-guide.js?v=20261220r2"></script>
-  <script type="module" src="app.js?v=20261220r2"></script>
+  <script src="config.js?v=20261220r4"></script>
+  <script src="form-art.js?v=20261220r4"></script>
+  <script src="rank-medals.js?v=20261220r4"></script>
+  <script src="pvp-abilities.js?v=20261220r4"></script>
+  <script src="move-effects-catalog.js?v=20261220r4"></script>
+  <script src="bikip-catalog.js?v=20261220r4"></script>
+  <script src="mega-forms-catalog.js?v=20261220r4"></script>
+  <script src="type-chart.js?v=20261220r4"></script>
+  <script src="exp-rules.js?v=20261220r4"></script>
+  <script src="cup-bracket.js?v=20261220r4"></script>
+  <script src="rocket-shadow-catalog.js?v=20261220r4"></script>
+  <script src="christmas-catalog.js?v=20261220r4"></script>
+  <script src="game-guide.js?v=20261220r4"></script>
+  <script type="module" src="app.js?v=20261220r4"></script>
 </body>
 </html>

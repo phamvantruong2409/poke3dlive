@@ -1,6 +1,6 @@
 // Cổng người chơi Poke3D Live — đăng ký bằng ID TikTok + mật khẩu, xác minh bằng mã bình luận, xem hồ sơ realtime.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261220r2';
+import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261220r4';
 
 const CFG = window.PKM_PORTAL_CONFIG || {};
 const $ = (id) => document.getElementById(id);
@@ -1717,6 +1717,7 @@ function renderProfile(tiktokId, row) {
   lastProfile = d;
   preloadMonArts([...team, ...box]);
   renderChristmasEvent(d);
+  renderRocketEvent(d);
 
   // Chỉ vẽ lại những tab đang mở; tab ẩn đánh dấu bẩn và vẽ ngay khi người chơi bấm vào.
   if (!$('tabMe')?.hidden) renderMeTab(row, d);
@@ -4172,7 +4173,7 @@ function getOwnedDexCounts() {
 
 function loadPokedex() {
   if (cxDexEntries || cxDexLoading) return cxDexLoading;
-  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261220r2').trim());
+  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261220r4').trim());
   cxDexLoading = fetch(`assets/pokedex.json?v=${dexVer}`)
     .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
     .then((rows) => {
@@ -6774,6 +6775,99 @@ function renderRocketBag() {
     </section>`;
 }
 
+function renderRocketEvent(profile = lastProfile) {
+  const list = ROCKET_SHADOW?.ITEMS || [];
+  if (!list.length) return;
+  const need = Number(ROCKET_SHADOW?.SERUMS_PER_MACHINE) || 10;
+  const serumsMap = profile?.rocketSerums && typeof profile.rocketSerums === 'object' ? profile.rocketSerums : {};
+  const machinesMap = profile?.rocketMachines && typeof profile.rocketMachines === 'object' ? profile.rocketMachines : {};
+  const getSerum = (id) => Math.max(0, n0(serumsMap[String(id)]));
+  const getMachine = (id) => Math.max(0, n0(machinesMap[String(id)]));
+
+  let totalSerums = 0;
+  let totalMachines = 0;
+  let craftable = 0;
+  for (const rx of list) {
+    const s = getSerum(rx.serumId);
+    const m = getMachine(rx.serumId);
+    totalSerums += s;
+    totalMachines += m;
+    if (s >= need) craftable += 1;
+  }
+
+  const bannerProg = $('rocketBannerProgress');
+  if (bannerProg) {
+    if (craftable > 0) bannerProg.textContent = `${fmtNum(totalSerums)} ống · ${craftable} loài đủ ghép máy!`;
+    else if (totalSerums > 0 || totalMachines > 0) bannerProg.textContent = `${fmtNum(totalSerums)} ống huyết thanh · ${fmtNum(totalMachines)} cỗ máy`;
+    else bannerProg.textContent = `10 mẫu vật · Đủ ${need} ống ghép 1 máy`;
+  }
+  if ($('rocketTotalSerums')) $('rocketTotalSerums').textContent = `${fmtNum(totalSerums)} ống`;
+  if ($('rocketTotalMachines')) $('rocketTotalMachines').textContent = `${fmtNum(totalMachines)} máy`;
+  if ($('rocketReadySummary')) $('rocketReadySummary').textContent = `${craftable}/${list.length} loài`;
+  const modalMsg = $('rocketModalMsg');
+  if (modalMsg) {
+    modalMsg.textContent = rocketUi.msg || '';
+    modalMsg.classList.toggle('is-ok', Boolean(rocketUi.ok));
+  }
+
+  const host = $('rocketShowcase');
+  if (!host) return;
+  if (!host.dataset.rxReady) {
+    host.innerHTML = list.map((rx) => `<article class="rx-ev-card" data-rx-card="${rx.dexId}">
+      <div class="rx-ev-top"><span class="rx-ev-code">${esc(rx.code)}</span><span class="rx-ev-machines">PROJECT RX</span></div>
+      <div class="rx-model" data-rx-model="${rx.dexId}" data-render-state="waiting" tabindex="0" role="img" aria-label="${esc(rx.nameVi)} 3D. Kéo ngang hoặc dùng phím mũi tên để xoay.">
+        <img src="${esc(rx.thumb)}" alt="" loading="lazy" width="240" height="150">
+        <span class="rx-model-loading">Đang tải 3D…</span>
+      </div>
+      <div class="rx-ev-info">
+        <h3 title="${esc(rx.nameVi)}">${esc(rx.nameVi)}</h3>
+        <span class="rx-ev-serum-name" title="${esc(rx.serumName)}">${esc(rx.serumName)}</span>
+        <div class="rx-ev-serum-box">
+          <div class="rx-ev-serum-row"><img src="${esc(rx.serumIcon)}" alt="" width="17" height="17"><strong class="rx-ev-serum-qty tnum">0 / ${need}</strong></div>
+          <small>ống huyết thanh</small>
+          <span class="rx-ev-prog"><i style="width:0%"></i></span>
+        </div>
+      </div>
+      <div class="rx-ev-actions">
+        <button type="button" class="rx-ev-craft" data-rx-craft="${esc(rx.serumId)}" disabled>Thiếu ${need} ống</button>
+        <button type="button" class="rx-ev-use" data-rx-use="${esc(rx.serumId)}" hidden>Dùng máy</button>
+      </div>
+    </article>`).join('');
+    host.dataset.rxReady = 'rocket-shadow';
+    void import('./christmas-3d.js?v=20261220rx3d2').then(module => module.mountRocketModels(host, list)).catch(() => {
+      host.querySelectorAll('.rx-model-loading').forEach(el => { el.textContent = 'Xem ảnh Pokémon'; });
+    });
+  }
+
+  for (const rx of list) {
+    const card = host.querySelector(`[data-rx-card="${rx.dexId}"]`);
+    if (!card) continue;
+    const s = getSerum(rx.serumId);
+    const m = getMachine(rx.serumId);
+    const ready = s >= need;
+    const pct = Math.min(100, (s / need) * 100);
+    card.classList.toggle('is-ready', ready);
+    card.classList.toggle('has-machine', m > 0);
+    const machEl = card.querySelector('.rx-ev-machines');
+    if (machEl) machEl.textContent = m > 0 ? `⚙ ×${fmtNum(m)} máy` : 'PROJECT RX';
+    const qtyEl = card.querySelector('.rx-ev-serum-qty');
+    if (qtyEl) qtyEl.textContent = `${fmtNum(s)} / ${need}`;
+    const barEl = card.querySelector('.rx-ev-prog > i');
+    if (barEl) barEl.style.width = `${pct.toFixed(1)}%`;
+    const craftBtn = card.querySelector('.rx-ev-craft');
+    if (craftBtn) {
+      craftBtn.disabled = !ready || rocketUi.busy;
+      craftBtn.textContent = rocketUi.busy && ready ? 'Đang ghép…' : (ready ? `Ghép máy (${need})` : `Thiếu ${need - s} ống`);
+    }
+    const useBtn = card.querySelector('.rx-ev-use');
+    if (useBtn) {
+      useBtn.hidden = m < 1;
+      useBtn.disabled = rocketUi.busy;
+      useBtn.textContent = `Dùng máy (×${fmtNum(m)})`;
+    }
+  }
+}
+
 function refreshBag() {
   const owned = BAG_ITEMS.filter((it) => bagCount(it) > 0);
   const itemTotal = owned.reduce((s, it) => s + bagCount(it), 0);
@@ -6813,6 +6907,7 @@ function refreshBag() {
       </div>`;
   }
   if ($('bagDialog')?.open) renderBagDialog();
+  renderRocketEvent(lastProfile);
 }
 
 function renderBagDialog() {
@@ -7471,6 +7566,34 @@ $('christmasDialog')?.addEventListener('click', e => {
     if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) e.target.close();
   }
 });
+document.querySelectorAll('[data-open-rocket]').forEach(button => button.addEventListener('click', () => {
+  renderRocketEvent(lastProfile);
+  const dialog = $('rocketDialog');
+  if (dialog && !dialog.open) dialog.showModal();
+}));
+$('rocketDialog')?.addEventListener('click', e => {
+  const dialog = $('rocketDialog');
+  if (e.target.closest('[data-close-rocket]')) { dialog.close(); return; }
+  if (e.target === dialog) {
+    const rect = e.target.getBoundingClientRect();
+    if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) { dialog.close(); return; }
+  }
+  const craftSid = e.target.closest('[data-rx-craft]')?.dataset.rxCraft;
+  if (craftSid) { void craftRocketMachine(craftSid); return; }
+  const useSid = e.target.closest('[data-rx-use]')?.dataset.rxUse;
+  if (useSid) {
+    dialog.close();
+    Object.assign(rocketUi, { msg: '', ok: false });
+    openBagItem(`rocket_machine:${useSid}`);
+    return;
+  }
+  if (e.target.closest('[data-open-rocket-bag]')) {
+    dialog.close();
+    bagView = 'rocket';
+    switchProfileTab('bag');
+    refreshBag();
+  }
+});
 if ($('noelBannerModels') && window.PKM_CHRISTMAS) {
   void import('./christmas-3d.js?v=20261219noel3d2').then(module => {
     module.mountChristmasModels($('noelBannerModels'), window.PKM_CHRISTMAS.ITEMS.filter(item => item.dexId === 25 || item.dexId === 151), { interactive: false });
@@ -7618,4 +7741,5 @@ window.PKM_DEFER_RELOAD = () => {
   return false;
 };
 renderChristmasEvent();
+renderRocketEvent();
 route();
