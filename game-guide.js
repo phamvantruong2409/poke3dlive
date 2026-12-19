@@ -202,7 +202,7 @@
           heading: 'Luật trận Boss Rocket',
           bullets: [
             'Mở màn bằng ảnh cut-in 5 giây của thành viên Đội Rocket triệu hồi Boss.',
-            'Boss Rocket có HP gấp 4 lần Boss thường, sát thương tăng +25%, kích cỡ to gấp đôi (+100%).',
+            'Boss Rocket có HP cố định 200.000 HP (riêng Tyranitar Rocket 300.000 HP), sát thương tăng +25%, kích cỡ to gấp đôi (+100%).',
             'Thời gian tối đa: 4 phút. Hết 4 phút Boss sẽ rút lui và không có pha bắt bóng.',
             'Chỉ duy nhất người hạ gục boss cuối cùng (tính người chơi thật, bỏ qua bot) nhận +1 ống huyết thanh đúng loài đó.',
             'Nếu hết 4 phút hoặc chỉ có bot gây sát thương, sẽ không ai nhận huyết thanh.',
@@ -241,7 +241,7 @@
         {
           heading: 'Tính điểm & Reset Rank tuần',
           bullets: [
-            'Thắng: +2 điểm · Hòa: +1 điểm · Thua: 0 điểm.',
+            'Thắng: +2 điểm · Hòa: +1 điểm · Thua: -1 điểm (tối thiểu 0 điểm).',
             'Rank tuần tự reset vào 0h00 Chủ nhật (hết thứ Bảy) theo giờ Việt Nam.',
             'Cuối tuần, Top 1 / Top 2 / Top 3 trên bảng xếp hạng nhận thưởng Bí kíp tuần.',
           ],
@@ -321,9 +321,9 @@
             head: ['Loại bóng', 'Độ mạnh', 'Cách nhận'],
             rows: [
               ['Bóng thường (Poké Ball)', 'Cơ bản', 'Miễn phí 1 lần mỗi lượt bắt Boss khi chat "bat".'],
-              ['Ultra Ball', 'Cao hơn bóng thường', 'Quà Bắn tim trên live, điểm danh, giải thưởng.'],
-              ['Premier / Premium Ball', 'Rất cao', 'Quà Bánh vòng trên live, điểm danh, giải thưởng.'],
-              ['Master Ball', 'Chắc chắn 100%', 'Quà Súng bắn tiền trên live, Top 1 Champions Cup.'],
+              ['Ultra Ball', 'Cao hơn bóng thường', 'Cửa hàng xu (10 bóng = 10 xu), quà Bắn tim trên live, điểm danh, giải thưởng.'],
+              ['Premier / Premium Ball', 'Rất cao', 'Cửa hàng xu (5 bóng = 30 xu), quà Bánh vòng trên live, điểm danh, giải thưởng.'],
+              ['Master Ball', 'Chắc chắn 100%', 'Cửa hàng xu (1 bóng = 100 xu), quà Súng bắn tiền trên live, Top 1 Champions Cup.'],
             ],
           },
         },

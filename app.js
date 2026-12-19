@@ -1,6 +1,6 @@
 // Cổng người chơi Poke3D Live — đăng ký bằng ID TikTok + mật khẩu, xác minh bằng mã bình luận, xem hồ sơ realtime.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261219r2';
+import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261219r3';
 
 const CFG = window.PKM_PORTAL_CONFIG || {};
 const $ = (id) => document.getElementById(id);
@@ -4044,7 +4044,7 @@ function getOwnedDexCounts() {
 
 function loadPokedex() {
   if (cxDexEntries || cxDexLoading) return cxDexLoading;
-  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261219r2').trim());
+  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261219r3').trim());
   cxDexLoading = fetch(`assets/pokedex.json?v=${dexVer}`)
     .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
     .then((rows) => {
@@ -4749,6 +4749,9 @@ const SHOP_ITEMS = [
   { id: 'expand_box', art: 'box', tone: 'indigo', name: 'Mở rộng +1 Box (Vĩnh viễn)', cost: 150, tag: 'Tiện ích', desc: 'Mở khóa thêm 1 Box (16 ô) vĩnh viễn trên web & live. Mặc định mở sẵn Box 1–2, tối đa 6 Box — mỗi lần mua mở thêm 1 Box. Nếu game không mở được thì tự hoàn xu.' },
   { id: 'move_relearn_10', grantId: 'move_relearn', packQty: 10, unitLabel: 'Thẻ Đổi Chiêu', unitShort: 'thẻ', img: 'assets/shop/move-card.webp', tone: 'blue', name: 'Gói 10 Thẻ Đổi Chiêu', cost: 50, listCost: 100, badge: '−50%', tag: 'Gói ưu đãi', desc: 'Nhận ngay 10 Thẻ Đổi Chiêu Thức vào túi (chỉ 5 xu/thẻ, tiết kiệm 50 xu so với mua lẻ 10 xu/thẻ). Mỗi thẻ thay 1 trong 4 chiêu của Pokémon bằng chiêu khác trong bộ skill của loài.' },
   { id: 'nature_stone_10', grantId: 'nature_stone', packQty: 10, unitLabel: 'Đá Đổi Tính Cách', unitShort: 'viên', img: 'assets/shop/nature-stone.webp', tone: 'emerald', name: 'Gói 10 Đá Đổi Tính Cách', cost: 50, listCost: 100, badge: '−50%', tag: 'Gói ưu đãi', desc: 'Nhận ngay 10 Đá Đổi Tính Cách Ngẫu Nhiên vào túi (chỉ 5 xu/viên, tiết kiệm 50 xu so với mua lẻ 10 xu/viên). Đổi ngẫu nhiên sang 1 trong 25 tính cách chuẩn Pokémon (+10% / -10% chỉ số).' },
+  { id: 'ball_ultra_10', ballKind: 'ultra', packQty: 10, unitLabel: 'Ultra Ball', unitShort: 'bóng', img: 'assets/shop/ultra-ball.svg', tone: 'gold', name: 'Ultra Ball (×10)', shortName: 'Ultra Ball', subHint: '1 xu/bóng', cost: 10, tag: 'Bóng bắt', desc: 'Nhận ngay 10 Ultra Ball vào kho bóng (1 xu/bóng). Tỉ lệ bắt Boss cao hơn bóng thường; dùng khi chat "bat" trên live.' },
+  { id: 'ball_premier_5', ballKind: 'premier', packQty: 5, unitLabel: 'Premier Ball', unitShort: 'bóng', img: 'assets/shop/premier-ball.svg', tone: 'rose', name: 'Premier Ball (×5)', shortName: 'Premier Ball', subHint: '6 xu/bóng', cost: 30, tag: 'Bóng bắt', desc: 'Nhận ngay 5 Premier Ball (Premium Ball) vào kho bóng (6 xu/bóng). Tỉ lệ bắt Boss rất cao; dùng khi chat "bat" trên live.' },
+  { id: 'ball_master_1', ballKind: 'master', packQty: 1, unitLabel: 'Master Ball', unitShort: 'bóng', img: 'assets/shop/master-ball.svg', tone: 'violet', name: 'Master Ball', shortName: 'Master Ball', subHint: 'Bắt 100%', cost: 100, tag: 'Bóng bắt', desc: 'Nhận ngay 1 Master Ball vào kho bóng. Thu phục Boss chắc chắn 100%, kể cả Pokémon Huyền thoại.' },
 ];
 const shopGrantId = (it) => it?.grantId || it?.id || '';
 const shopPackQty = (it) => Math.max(1, n0(it?.packQty || 1));
@@ -4917,12 +4920,50 @@ function shopArtHtml(it) {
 const SHOP_MAX_QTY = { mega_stone_3h: 1, bikip_chest: 5, expand_box: 1 };
 const shopMaxQty = (it) => SHOP_MAX_QTY[it.id] ?? 99;
 const shopSel = { id: null, qty: 1, msg: '', ok: false };
+let shopCat = 'all';
+
+function applyShopCat() {
+  document.querySelectorAll('#shopCatTabs [data-shop-cat]').forEach((b) => {
+    const on = b.dataset.shopCat === shopCat;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  document.querySelectorAll('#tabShop [data-shop-sec]').forEach((sec) => {
+    const key = sec.dataset.shopSec;
+    const empty = (key === 'balls' && !$('shopBalls')?.childElementCount)
+      || (key === 'bundles' && !$('shopBundles')?.childElementCount);
+    sec.hidden = empty || (shopCat !== 'all' && shopCat !== key);
+  });
+}
 
 function renderShop() {
   const grid = $('shopGrid');
   if (!grid) return;
-  const bundles = SHOP_ITEMS.filter((it) => shopPackQty(it) > 1);
-  const singles = SHOP_ITEMS.filter((it) => shopPackQty(it) <= 1);
+  const balls = SHOP_ITEMS.filter((it) => Boolean(it.ballKind));
+  const bundles = SHOP_ITEMS.filter((it) => !it.ballKind && shopPackQty(it) > 1);
+  const singles = SHOP_ITEMS.filter((it) => !it.ballKind && shopPackQty(it) <= 1);
+  const ballsSec = $('shopBallsSec');
+  const ballsHost = $('shopBalls');
+  if (ballsSec && ballsHost) {
+    ballsHost.innerHTML = balls.map((it) => {
+      const pack = shopPackQty(it);
+      return `
+      <button type="button" class="shop-ball-card tone-${esc(it.tone || 'gold')}" data-shop-item="${esc(it.id)}" aria-haspopup="dialog">
+        <span class="shop-ball-art" aria-hidden="true">
+          <span class="shop-art-halo"></span>
+          <span class="shop-art-ring"></span>
+          ${shopArtHtml(it)}
+          <span class="shop-bundle-qty tnum">×${fmtNum(pack)}</span>
+        </span>
+        <span class="shop-ball-body">
+          <span class="shop-ball-name">${esc(it.shortName || it.name)}</span>
+          <span class="shop-ball-sub">${esc(it.subHint || '')}</span>
+          <span class="shop-price tnum">${SHOP_COIN_SVG}<span>${fmtNum(it.cost)} xu</span></span>
+        </span>
+      </button>`;
+    }).join('');
+    ballsSec.hidden = !balls.length;
+  }
   const bundleSec = $('shopBundlesSec');
   const bundleHost = $('shopBundles');
   if (bundleSec && bundleHost) {
@@ -4959,11 +5000,13 @@ function renderShop() {
         <span class="shop-art-ring"></span>
         ${shopArtHtml(it)}
       </span>
-      <span class="shop-name">${esc(it.name)}</span>
-      <span class="shop-price tnum">${SHOP_COIN_SVG}<span>${fmtNum(it.cost)} xu</span></span>
-      ${it.locked ? '<span class="shop-state is-locked">🔒 Tạm khóa</span>' : ''}
-      ${!it.locked && isMegaLocked ? `<span class="shop-state">Đang thuê · ${esc(fmtHoursLeft(megaRemSec))}</span>` : ''}
-      ${it.id === 'expand_box' && lastProfile ? `<span class="shop-state">${boxUnlockedNow >= BOX_COUNT ? 'Đã mở đủ 6/6 Box' : `Đang mở ${boxUnlockedNow}/${BOX_COUNT} Box`}</span>` : ''}
+      <span class="shop-card-info">
+        <span class="shop-name">${esc(it.name)}</span>
+        <span class="shop-price tnum">${SHOP_COIN_SVG}<span>${fmtNum(it.cost)} xu</span></span>
+        ${it.locked ? '<span class="shop-state is-locked">🔒 Tạm khóa</span>' : ''}
+        ${!it.locked && isMegaLocked ? `<span class="shop-state">Đang thuê · ${esc(fmtHoursLeft(megaRemSec))}</span>` : ''}
+        ${it.id === 'expand_box' && lastProfile ? `<span class="shop-state">${boxUnlockedNow >= BOX_COUNT ? 'Đã mở đủ 6/6 Box' : `Đang mở ${boxUnlockedNow}/${BOX_COUNT} Box`}</span>` : ''}
+      </span>
     </button>`;
   }).join('');
   $('shopMarkets').innerHTML = SHOP_MARKETS.map((x) => `
@@ -4971,6 +5014,7 @@ function renderShop() {
       <span class="mk-door-art" aria-hidden="true">${shopArtHtml(x)}</span>
       <span class="mk-door-text"><b>${x.name}</b><span>Vào sàn ›</span></span>
     </button>`).join('');
+  applyShopCat();
 }
 
 function openShopItem(id) {
@@ -5022,8 +5066,9 @@ function renderShopItemDialog() {
         <div class="sid-hero-text">
           <span class="shop-tag">${esc(it.tag)}</span>
           <h2 class="sid-name">${esc(it.name)}</h2>
-          <span class="shop-price tnum">${it.listCost ? `<s class="sid-list-price">${fmtNum(it.listCost)}\u00a0xu</s>` : ''}<span class="sid-price-now">${SHOP_COIN_SVG}<span>${fmtNum(it.cost)}\u00a0xu</span></span><small>${pack > 1 ? '/ gói' : '/ 1 vật phẩm'}</small>${it.badge ? `<span class="sid-off">${esc(it.badge)}</span>` : ''}</span>
-          ${walletReady ? `<span class="sid-owned">Trong túi: <b id="sidOwned" class="tnum">${fmtNum(walletItemCount(gid))}</b>${pack > 1 ? ` ${esc(it.unitLabel || '')}` : ''}</span>` : ''}
+          <span class="shop-price tnum">${it.listCost ? `<s class="sid-list-price">${fmtNum(it.listCost)}\u00a0xu</s>` : ''}<span class="sid-price-now">${SHOP_COIN_SVG}<span>${fmtNum(it.cost)}\u00a0xu</span></span><small>${it.ballKind ? (pack > 1 ? `/ gói ${pack} bóng` : '/ 1 bóng') : (pack > 1 ? '/ gói' : '/ 1 vật phẩm')}</small>${it.badge ? `<span class="sid-off">${esc(it.badge)}</span>` : ''}</span>
+          ${it.ballKind && lastProfile ? `<span class="sid-owned">Trong kho bóng: <b id="sidOwned" class="tnum">${fmtNum(ballCount(it.ballKind))}</b> ${esc(it.unitLabel || '')}</span>` : ''}
+          ${!it.ballKind && walletReady ? `<span class="sid-owned">Trong túi: <b id="sidOwned" class="tnum">${fmtNum(walletItemCount(gid))}</b>${pack > 1 ? ` ${esc(it.unitLabel || '')}` : ''}</span>` : ''}
         </div>
       </div>
       <p class="sid-desc">${esc(it.desc)}</p>
@@ -5032,9 +5077,11 @@ function renderShopItemDialog() {
       <div class="sid-sum" id="sidSum"></div>
       <div class="sid-actions">
         <button type="button" class="sid-buy" id="sidBuy" data-sid-buy></button>
+        ${it.ballKind ? '<button type="button" class="sid-use" data-sid-go-bag-ball>Mở Túi đồ → Bóng</button>' : ''}
         ${walletReady && it.id === 'bikip_chest' && walletItemCount('bikip_chest') > 0 ? `<button type="button" class="sid-use" data-sid-open-chest>Mở rương (còn ${fmtNum(walletItemCount('bikip_chest'))})</button>` : ''}
       </div>
-      ${walletReady && (EXP_CANDY_IDS.includes(gid) || gid === 'nature_stone') ? '<p class="sid-note">Cách dùng: mở chi tiết 1 Pokémon (Đội hình / Box) → bấm Tăng EXP hoặc Đổi tính cách.</p>' : ''}
+      ${it.ballKind ? '<p class="sid-note">Cách dùng: vào Túi đồ → Bóng để chọn loại bóng ưu tiên ném khi chat "bat" trên live.</p>' : ''}
+      ${!it.ballKind && walletReady && (EXP_CANDY_IDS.includes(gid) || gid === 'nature_stone') ? '<p class="sid-note">Cách dùng: mở chi tiết 1 Pokémon (Đội hình / Box) → bấm Tăng EXP hoặc Đổi tính cách.</p>' : ''}
       <p class="msg sid-msg" id="sidMsg" role="status"></p>
     </div>`;
   updateShopItemTotals();
@@ -5063,7 +5110,7 @@ function updateShopItemTotals() {
     sum.innerHTML = `<span>${pack > 1 ? `Tổng cộng <span class="sid-grant">(+${fmtNum(totalItems)} ${esc(it.unitLabel || 'vật phẩm')})</span>` : 'Tổng cộng'}</span><b class="tnum">${SHOP_COIN_SVG}${fmtNum(total)} xu</b>
          <span class="sid-bal${lacking ? ' is-low' : ''}">Số dư ${fmtNum(currentCoins)} xu${lacking ? ` · thiếu ${fmtNum(total - currentCoins)} xu` : ''}</span>`;
   }
-  if ($('sidOwned')) $('sidOwned').textContent = fmtNum(walletItemCount(gid));
+  if ($('sidOwned')) $('sidOwned').textContent = fmtNum(it.ballKind ? ballCount(it.ballKind) : walletItemCount(gid));
   const buy = $('sidBuy');
   if (buy) {
     buy.disabled = Boolean(it.locked) || megaLocked || shopBuyBusy;
@@ -5085,8 +5132,8 @@ async function buyShopItemViaWallet(it, qty) {
   const pack = shopPackQty(it);
   const add = qty * pack;
   const gotText = pack > 1 ? ` (+${fmtNum(add)} ${it.unitLabel || 'vật phẩm'})` : '';
-  // Mua vật phẩm thường (không phải mở rộng Box): cập nhật số dư & túi đồ ngay 0ms, gửi tuần tự lên máy chủ.
-  if (it.id !== 'expand_box' && wallet && currentCoins >= total) {
+  // Mua vật phẩm thường (không phải mở rộng Box / bóng): cập nhật số dư & túi đồ ngay 0ms, gửi tuần tự lên máy chủ.
+  if (it.id !== 'expand_box' && !it.ballKind && wallet && currentCoins >= total) {
     const reqId = myId;
     wallet.coins = Math.max(0, n0(wallet.coins) - total);
     wallet.items = { ...(wallet.items || {}), [gid]: walletItemCount(gid) + add };
@@ -5147,6 +5194,15 @@ async function buyShopItemViaWallet(it, qty) {
       say(`Đã mở thêm 1 Box (−${fmtNum(it.cost)} xu).`, true);
       return;
     }
+    if (it.ballKind || data?.balls) {
+      if (lastProfile) {
+        lastProfile.balls = { ...(lastProfile.balls || {}), ...(data?.balls || { [it.ballKind]: ballCount(it.ballKind) + add }) };
+        if ($('pBalls')) $('pBalls').innerHTML = buildBallsHtml(lastProfile);
+      }
+      refreshBag();
+      say(`Đã mua +${fmtNum(add)} ${it.unitLabel} (−${fmtNum(total)} xu). Đang có ${fmtNum(ballCount(it.ballKind))} quả trong Túi đồ → Bóng.`, true);
+      return;
+    }
     say(it.chestModal
       ? `Đã mua ${qty} × ${it.name}. Rương được cất trong túi (đang có ${have}) — bấm "Mở rương" để nhận mảnh.`
       : `Đã mua ${qty} × ${it.name}${gotText}. Vật phẩm đã vào túi (đang có ${have}).`, true);
@@ -5190,6 +5246,14 @@ function buyShopItem() {
     spendLocalAdminCoins(total);
     const gid = shopGrantId(it);
     const add = qty * shopPackQty(it);
+    if (it.ballKind && lastProfile) {
+      lastProfile.balls = { ...(lastProfile.balls || {}), [it.ballKind]: ballCount(it.ballKind) + add };
+      if ($('pBalls')) $('pBalls').innerHTML = buildBallsHtml(lastProfile);
+      refreshBag();
+      say(`[ADMIN TEST] Đã mua +${fmtNum(add)} ${it.unitLabel} (−${fmtNum(total)} xu). Đang có ${fmtNum(ballCount(it.ballKind))} quả.`, true);
+      renderShop();
+      return;
+    }
     if (gid === 'move_relearn') {
       try { localStorage.setItem(LOCAL_ADMIN_CARDS_KEY, String(getMoveCardCount() + add)); } catch { /* ignore */ }
     }
@@ -5221,11 +5285,24 @@ $('shopItemDialog')?.addEventListener('click', (e) => {
     return;
   }
   if (e.target.closest('[data-sid-buy]')) buyShopItem();
+  if (e.target.closest('[data-sid-go-bag-ball]')) {
+    $('shopItemDialog')?.close();
+    bagView = 'ball';
+    refreshBag();
+    switchProfileTab('bag');
+    return;
+  }
   if (e.target.closest('[data-sid-open-chest]')) {
     $('shopItemDialog')?.close();
     openChestDialog();
     void openRealChest();
   }
+});
+$('shopCatTabs')?.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-shop-cat]');
+  if (!b) return;
+  shopCat = b.dataset.shopCat || 'all';
+  applyShopCat();
 });
 $('shopItemDialog')?.addEventListener('input', (e) => {
   if (e.target?.id !== 'sidQty') return;
