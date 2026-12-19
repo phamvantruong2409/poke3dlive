@@ -1,6 +1,6 @@
 // Cổng người chơi Poke3D Live — đăng ký bằng ID TikTok + mật khẩu, xác minh bằng mã bình luận, xem hồ sơ realtime.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261219r6';
+import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261219r16';
 
 const CFG = window.PKM_PORTAL_CONFIG || {};
 const $ = (id) => document.getElementById(id);
@@ -280,17 +280,101 @@ function resolveMoveInfo(mv, { isReward = false, isTactical = false } = {}) {
   };
 }
 
+function renderChristmasEvent(profile = null) {
+  const event = window.PKM_CHRISTMAS;
+  if (!event || !$('noelRewards')) return;
+  const saved = profile?.christmasEvent?.id === event.id ? profile.christmasEvent : {};
+  const damage = Math.max(0, Number(saved.damage) || 0);
+  const claimed = new Set(saved.claimed || []);
+  const next = event.ITEMS.find(x => damage < x.damage);
+  const now = Date.now();
+  $('noelStatus').textContent = now < event.startsAt ? 'Sắp diễn ra · 19–31/12' : now >= event.endsAt ? 'Đã kết thúc · 31/12' : 'Đang diễn ra · đến 31/12';
+  $('noelDamage').textContent = `${fmtNum(damage)} sát thương`;
+  $('noelNext').textContent = next ? `Còn ${fmtNum(next.damage - damage)} để mở ${next.name}` : 'Đã mở đủ 10 mốc Noel!';
+  $('noelProgress').max = event.ITEMS.at(-1).damage;
+  $('noelProgress').value = Math.min(damage, event.ITEMS.at(-1).damage);
+  if ($('noelBannerProgress')) $('noelBannerProgress').textContent = `${fmtNum(damage)} sát thương · ${claimed.size}/10 quà đã nhận`;
+  const host = $('noelRewards');
+  if (!host.dataset.noelReady) {
+    host.innerHTML = event.ITEMS.map((reward, i) => `<article class="noel-reward${i === event.ITEMS.length - 1 ? ' is-final' : ''}" data-noel-card="${reward.dexId}">
+      <div class="noel-card-top"><span class="noel-milestone">MỐC ${String(i + 1).padStart(2, '0')}</span><span class="noel-edition">${i === event.ITEMS.length - 1 ? 'HUYỀN ẢO' : 'NOEL 2026'}</span></div>
+      <div class="noel-model" data-noel-model="${reward.dexId}" data-render-state="waiting" tabindex="0" role="img" aria-label="${esc(reward.name)} 3D. Kéo ngang hoặc dùng phím mũi tên để xoay.">
+        <img src="${esc(reward.thumb)}" alt="" loading="lazy" width="240" height="150">
+        <span class="noel-model-loading">Đang tải 3D…</span>
+      </div>
+      <div class="noel-card-info"><h3 title="${esc(reward.name)}">${esc(reward.name)}</h3><span class="noel-form-label">Phiên bản Noel · Có thể chiến đấu</span>
+      <strong class="noel-target">${fmtNum(reward.damage)} <small>sát thương</small></strong><span class="noel-reward-state"></span></div>
+    </article>`).join('');
+    host.dataset.noelReady = event.id;
+    void import('./christmas-3d.js?v=20261219noel3d2').then(module => module.mountChristmasModels(host, event.ITEMS)).catch(() => {
+      host.querySelectorAll('.noel-model-loading').forEach(el => { el.textContent = 'Xem ảnh Pokémon'; });
+    });
+  }
+  for (const reward of event.ITEMS) {
+    const card = host.querySelector(`[data-noel-card="${reward.dexId}"]`);
+    if (!card) continue;
+    const received = claimed.has(reward.formKey);
+    const ready = damage >= reward.damage;
+    card.classList.toggle('is-claimed', received);
+    card.classList.toggle('is-ready', ready && !received);
+    card.querySelector('.noel-reward-state').textContent = received ? 'Đã nhận quà' : ready ? 'Đã đạt · chờ chỗ trống' : 'Chưa đạt mốc';
+  }
+}
+
 function monArt(m) {
+  const { src, fallback, attrs } = monArtUrl(m);
+  if (fallback) {
+    return `src="${esc(src)}" onerror="this.onerror=null;this.src='${fallback}'"${attrs}`;
+  }
+  return `src="${esc(src)}"${attrs}`;
+}
+const preloadedArtUrls = new Set();
+function monArtUrl(m) {
+  const ver = window.PKM_PORTAL_VERSION ? `?v=${encodeURIComponent(window.PKM_PORTAL_VERSION)}` : '';
+  const withVer = (u) => (ver && u && !String(u).includes('?')) ? `${u}${ver}` : u;
+  const noel = window.PKM_CHRISTMAS?.ITEMS?.find(x => x.formKey === m?.formKey);
+  if (noel) return { src: withVer(noel.thumb), fallback: '', attrs: ` data-noel-portrait="${noel.dexId}"` };
   const rxForm = m?.formKey && ROCKET_SHADOW?.getByForm?.(m.formKey);
   if (rxForm) {
-    const fb = `${SPRITE_BASE}/home/${Number(rxForm.dexId) || 0}.png`;
-    return `src="${esc(rxForm.thumb)}" onerror="this.onerror=null;this.src='${fb}'"`;
+    return {
+      src: withVer(rxForm.thumb),
+      fallback: `${SPRITE_BASE}/home/${Number(rxForm.dexId) || 0}.png`,
+      attrs: '',
+    };
   }
   const file = (m.formKey && FORM_ART[m.formKey]) || String(Number(m.dexId) || 0);
   const shiny = Boolean(m.isShiny) && !NO_SHINY.has(m.formKey);
-  const src = `${SPRITE_BASE}/home/${shiny ? 'shiny/' : ''}${file}.png`;
-  const fallback = `${SPRITE_BASE}/official-artwork/${shiny ? 'shiny/' : ''}${file.replace('female/', '')}.png`;
-  return `src="${src}" onerror="this.onerror=null;this.src='${fallback}'"`;
+  return {
+    src: `${SPRITE_BASE}/home/${shiny ? 'shiny/' : ''}${file}.png`,
+    fallback: `${SPRITE_BASE}/official-artwork/${shiny ? 'shiny/' : ''}${file.replace('female/', '')}.png`,
+    attrs: '',
+  };
+}
+function preloadMonArts(mons) {
+  if (!Array.isArray(mons) || !mons.length || preloadedArtUrls.size >= 250) return;
+  const queue = [];
+  for (const m of mons) {
+    if (!m) continue;
+    const { src } = monArtUrl(m);
+    if (!src || preloadedArtUrls.has(src)) continue;
+    preloadedArtUrls.add(src);
+    queue.push(src);
+    if (queue.length >= 40 || preloadedArtUrls.size >= 250) break;
+  }
+  const loadBatch = (urls) => {
+    for (const u of urls) {
+      const im = new Image();
+      im.decoding = 'async';
+      im.src = u;
+    }
+  };
+  loadBatch(queue.slice(0, 22));
+  const rest = queue.slice(22);
+  if (rest.length) {
+    const run = () => loadBatch(rest);
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 600 });
+    else setTimeout(run, 400);
+  }
 }
 // Hộp xác nhận theo giao diện game (thay window.confirm: trình duyệt tự chèn tên trang web, không chỉnh được).
 // rows: [[nhãn, giá trị]...]. Trả true nếu bấm đồng ý; đóng / Huỷ / đổi tài khoản giữa chừng → false.
@@ -1631,6 +1715,8 @@ function renderProfile(tiktokId, row) {
   if ($('hubBadgeBikip')) $('hubBadgeBikip').textContent = `${unlockedCount}/${bikips.length}`;
 
   lastProfile = d;
+  preloadMonArts([...team, ...box]);
+  renderChristmasEvent(d);
 
   // Chỉ vẽ lại những tab đang mở; tab ẩn đánh dấu bẩn và vẽ ngay khi người chơi bấm vào.
   if (!$('tabMe')?.hidden) renderMeTab(row, d);
@@ -1808,7 +1894,7 @@ function squadCard(m, idx, active, prev, { pvpLocked = false, teamCount = 0 } = 
       </span>
     </div>
     <div class="sq-body">
-      <div class="sq-stage"><img class="sq-img" loading="lazy" alt="" ${monArt(m)}></div>
+      <div class="sq-stage"><img class="sq-img" decoding="async" fetchpriority="high" alt="" ${monArt(m)}></div>
       <div class="sq-info">
         <div class="sq-name">${esc(m.name)}</div>
         <div class="sq-meta"><span class="sq-lv">Lv.${m.level}</span>${typesHtml}</div>
@@ -1854,7 +1940,7 @@ function boxCard(m, prev, showBoxPrefix = false) {
     <span class="mon-slot-badge" title="${esc(slotPlaceLabel(globalSlot))} (ô tổng #${globalSlot})">${slotBadge}</span>
     ${canFuse ? '<span class="fuse-ready-badge box-pos" title="Có thể dung hợp">✦ Dung hợp</span>' : ''}
     ${m.isShiny ? '<span class="shiny-tag" title="Shiny">✦<span class="tag-txt"> Shiny</span></span>' : ''}${m.stars ? `<span class="star-tag" title="Trùng sinh ${m.stars} lần">★${m.stars}</span>` : ''}
-    <div class="mon-stage"><img class="mon-img" loading="lazy" alt="" ${monArt(m)}></div>
+    <div class="mon-stage"><img class="mon-img" decoding="async"${showBoxPrefix && idx >= 16 ? ' loading="lazy"' : ''} alt="" ${monArt(m)}></div>
     <span class="mon-name">${esc(m.name)}</span>
     <span class="mon-meta"><span class="mon-sub">Lv.${m.level}</span>${typesHtml}</span>
     ${bst ? `<span class="mon-bst">Tổng ${fmtNum(bst)}</span>` : ''}
@@ -3129,6 +3215,7 @@ async function submitReleaseMon(monUid, { fromDetail = false } = {}) {
   if (m.isShiny) tags.push('Shiny');
   if (m.stars > 0) tags.push(`Trùng sinh ★${m.stars}`);
   if (String(m.formKey || '').toLowerCase().endsWith(':rocket_shadow')) tags.push('Rocket Shadow');
+  if (String(m.formKey || '').toLowerCase().endsWith(':christmas')) tags.push('🎄 Noel · Event 2026');
   const rows = [
     ['Vị trí', slotPlaceLabel(slot)],
     ['Cấp độ', `Lv.${m.level}${m.stars ? ` · ★${m.stars}` : ''}`],
@@ -4085,7 +4172,7 @@ function getOwnedDexCounts() {
 
 function loadPokedex() {
   if (cxDexEntries || cxDexLoading) return cxDexLoading;
-  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261219r6').trim());
+  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261219r16').trim());
   cxDexLoading = fetch(`assets/pokedex.json?v=${dexVer}`)
     .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
     .then((rows) => {
@@ -7370,6 +7457,25 @@ document.querySelectorAll('[data-open-champions]').forEach((b) => b.addEventList
   clearInterval(championTimer);
   championTimer = setInterval(() => { if (!document.hidden && !champion.busy) void loadChampion(); }, 12000);
 }));
+
+// The Noel event lives in the swipeable home banner; its full collection opens on demand.
+document.querySelectorAll('[data-open-christmas]').forEach(button => button.addEventListener('click', () => {
+  renderChristmasEvent(lastProfile);
+  const dialog = $('christmasDialog');
+  if (dialog && !dialog.open) dialog.showModal();
+}));
+$('christmasDialog')?.addEventListener('click', e => {
+  if (e.target.closest('[data-close-christmas]')) $('christmasDialog').close();
+  if (e.target === $('christmasDialog')) {
+    const rect = e.target.getBoundingClientRect();
+    if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) e.target.close();
+  }
+});
+if ($('noelBannerModels') && window.PKM_CHRISTMAS) {
+  void import('./christmas-3d.js?v=20261219noel3d2').then(module => {
+    module.mountChristmasModels($('noelBannerModels'), window.PKM_CHRISTMAS.ITEMS.filter(item => item.dexId === 25 || item.dexId === 151), { interactive: false });
+  }).catch(() => {});
+}
 $('championDialog')?.addEventListener('close', () => clearInterval(championTimer));
 $('championDialog')?.addEventListener('click', (e) => {
   const t = e.target;
@@ -7479,7 +7585,7 @@ $('championDialog')?.addEventListener('click', (e) => {
 
   if (!still) {
     setInterval(() => {
-      if (!drag && Date.now() - touchedAt > 6000 && !$('tabHome')?.hidden && !document.hidden) goTo(Math.round(pos) + 1);
+      if (!drag && Date.now() - touchedAt > 6000 && !$('tabHome')?.hidden && !document.hidden && !document.querySelector('dialog[open]')) goTo(Math.round(pos) + 1);
     }, 6000);
   }
 })();
@@ -7511,4 +7617,5 @@ window.PKM_DEFER_RELOAD = () => {
   }
   return false;
 };
+renderChristmasEvent();
 route();

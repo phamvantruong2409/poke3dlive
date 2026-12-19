@@ -583,6 +583,9 @@
       const chosen = seatIdx >= 0 && Array.isArray(pickState?.slots?.[seatIdx]) ? pickState.slots[seatIdx] : null;
       const ready = Boolean(seatIdx >= 0 && pickState?.ready?.[seatIdx]);
       const nameRow = `<b title="${esc(p.name)}"><span class="cbk-nm">${esc(dispName)}</span>${bot ? '<em class="cbk-bot-tag">MÁY</em>' : ''}</b>`;
+      const voteBadge = (seatIdx === 0 || seatIdx === 1) && view.predict
+        ? `<em class="cbk-vote-num">${seatIdx + 1}</em>`
+        : '';
       if (pickMode) {
         const active = chosen || Array.from({ length: picks }, (_, k) => k + 1);
         const items = p.mons.map((m, idx) => {
@@ -593,12 +596,12 @@
           const badge = isLead ? '<em class="cbk-lead">ĐẦU</em>' : isPicked ? `<em class="cbk-ord">#${ord + 1}</em>` : '';
           return `<span class="cbk-pick-mon${isPicked ? ' is-pick' : ' is-off'}${isLead ? ' is-lead' : ''}"><i>${slotNum}</i>${badge}${iconHtml(m)}</span>`;
         }).join('');
-        return `<div class="cbk-side is-pick-side${sideCls}${bot ? ' is-bot' : ''}">${avaHtml(p)}${nameRow}
+        return `<div class="cbk-side is-pick-side${sideCls}${bot ? ' is-bot' : ''}">${voteBadge}${avaHtml(p)}${nameRow}
           <em class="cbk-pick-st${ready ? ' is-ok' : ''}">${ready ? '✓ ĐÃ CHỐT' : bot ? 'Đội mặc định' : 'Đang chọn…'}</em>
           <div class="cbk-mons is-pick-grid">${items}</div></div>`;
       }
       const order = chosen && chosen.length === picks ? chosen : Array.from({ length: picks }, (_, k) => k + 1);
-      return `<div class="cbk-side${sideCls}${bot ? ' is-bot' : ''}">${avaHtml(p)}${nameRow}
+      return `<div class="cbk-side${sideCls}${bot ? ' is-bot' : ''}">${voteBadge}${avaHtml(p)}${nameRow}
         <div class="cbk-mons n${picks}">${order.map((sn) => `<span>${iconHtml(p.mons[sn - 1] || p.mons[0])}</span>`).join('')}</div></div>`;
     }
 
@@ -617,8 +620,46 @@
         : (picks === 3
           ? 'Sắp tới vòng chọn 3 PKM ra sân (chat <b>chon 2 3 1</b>)'
           : 'Sắp tới vòng chọn PKM ra đầu (chat <b>dau 3</b>)');
+      let predictHtml = '';
+      if (view.predict) {
+        const pr = view.predict;
+        const c0 = Number(pr.counts?.[0]) || 0;
+        const c1 = Number(pr.counts?.[1]) || 0;
+        const pct0 = Number(pr.pct?.[0] ?? 50);
+        const pct1 = Number(pr.pct?.[1] ?? 50);
+        const disp0 = cleanName(view.players[n.p[0]]?.name) || 'P1';
+        const disp1 = cleanName(view.players[n.p[1]]?.name) || 'P2';
+        const renderMiniVoters = (list, totalSide) => {
+          const shown = Array.isArray(list) ? list : [];
+          if (!shown.length && !totalSide) return '';
+          const more = Math.max(0, totalSide - shown.length);
+          const avas = shown.map((v) => {
+            const nm = String(v?.name || '').trim() || '?';
+            const av = String(v?.avatar || '').trim();
+            return `<span class="cbk-pred-ava" style="${avaStyle({ name: nm })}" title="${esc(nm)}"><i>${esc(initial(nm))}</i>${av ? `<img src="${esc(av)}" alt="${esc(nm)}" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}</span>`;
+          }).join('');
+          return `${avas}${more > 0 ? `<span class="cbk-pred-more">+${more}</span>` : ''}`;
+        };
+        const votersHtml = pr.total > 0 && Array.isArray(pr.voters)
+          ? `<div class="cbk-pred-voters">
+              <div class="cbk-pred-avagroup is-p1">${renderMiniVoters(pr.voters[0], c0)}</div>
+              <div class="cbk-pred-avagroup is-p2">${renderMiniVoters(pr.voters[1], c1)}</div>
+            </div>`
+          : '';
+        predictHtml = `<div class="cbk-predict">
+          <div class="cbk-pred-head"><span>🔮 KHÁN GIẢ DỰ ĐOÁN AI THẮNG</span><em class="cbk-pred-gift">🎁 ${esc(pr.rewardLabel || '+1 Kẹo Nhỏ')}</em></div>
+          <div class="cbk-pred-bar"><i class="is-p1" style="width:${pct0}%"></i><i class="is-p2" style="width:${pct1}%"></i></div>
+          <div class="cbk-pred-stats">
+            <span class="is-p1"><b>1</b><span class="cbk-nm">${esc(disp0)}</span><em>${pct0}% (${c0})</em></span>
+            <span class="is-p2"><em>(${c1}) ${pct1}%</em><span class="cbk-nm">${esc(disp1)}</span><b>2</b></span>
+          </div>
+          ${votersHtml}
+          <div class="cbk-pred-tip">Người chơi khác chat <b>1</b> hoặc <b>2</b> bình chọn · Đoán đúng +1 Kẹo Nhỏ ngay khi hết trận!</div>
+        </div>`;
+      }
       return `<div class="cbk-card-head"><span class="cbk-match-pill">Trận ${played + 1}/${total} · ${fmt}</span><b>${esc(titleText)}</b><span class="cbk-sec"></span></div>
         <div class="cbk-vs">${squad(n.p[0], picks, 0, isPick)}<div class="cbk-vs-badge" aria-hidden="true"><i>VS</i></div>${squad(n.p[1], picks, 1, isPick)}</div>
+        ${predictHtml}
         <p>${tip}</p>`;
     }
 
@@ -656,6 +697,7 @@
         <div class="cbk-coron-tag"><i></i><span>★ NHÀ VÔ ĐỊCH 2026 ★</span><i></i></div>
         <h2 class="cbk-coron-name" title="${esc(wp.name)}"><span class="cbk-nm">${esc(disp)}</span>${bot ? '<em class="cbk-bot-tag">MÁY</em>' : ''}</h2>
         <p class="cbk-coron-sub">${sub}</p>
+        ${view.predictResult && view.predictResult.total > 0 ? `<div class="cbk-pred-win is-coron">🍬 ${view.predictResult.winners}/${view.predictResult.total} người đoán đúng${view.predictResult.isTest ? ' (chạy thử)' : ' · +1 Kẹo Nhỏ vào túi!'}</div>` : ''}
         ${squadHtml ? `<div class="cbk-coron-squad">${squadHtml}</div>` : ''}`;
     }
 
@@ -816,7 +858,7 @@
       const isFinalCard = Boolean(T.next && T.next.round === view.rounds);
       el.card.className = `cbk-card${view.step === 'pick' ? ' is-pick-card' : ''}${isFinalCard ? ' is-final' : ''}${T.last ? ' is-podium-card' : ''}`;
       el.card.innerHTML = T.last ? podium() : T.next && !T.countdown ? nextCard(T.next) : '';
-      pickSig = JSON.stringify(view.pick || null);
+      pickSig = JSON.stringify([view.pick || null, view.predict || null]);
       el.call.className = 'cbk-call';
       el.call.textContent = '';
       el.conf.innerHTML = '';
@@ -986,7 +1028,11 @@
             }
           } else {
             el.call.className = 'cbk-call is-win-call is-on';
-            el.call.innerHTML = `<small>✦ GIÀNH VÉ ĐI TIẾP ✦</small><b>${esc(cleanName(wp.name) || wp.name)}</b>`;
+            const pr = view.predictResult;
+            const prHtml = pr && pr.total > 0
+              ? `<span class="cbk-pred-win">🍬 ${pr.winners}/${pr.total} người đoán đúng${pr.isTest ? ' (chạy thử)' : ' · +1 Kẹo Nhỏ vào túi!'}</span>`
+              : '';
+            el.call.innerHTML = `<small>✦ GIÀNH VÉ ĐI TIẾP ✦</small><b>${esc(cleanName(wp.name) || wp.name)}</b>${prHtml}`;
           }
           if (fresh) onCue(T.last ? 'champion' : 'advance', wp);
         });
@@ -1044,7 +1090,7 @@
         }
         t1 = endsAt;
         const k = `${startedAt}|${v.step}|${v.players.length}|${v.next ?? ''}|${v.from ?? ''}`;
-        const nextPickSig = JSON.stringify(v.pick || null);
+        const nextPickSig = JSON.stringify([v.pick || null, v.predict || null]);
         if (k !== key) {
           key = k;
           view = v;

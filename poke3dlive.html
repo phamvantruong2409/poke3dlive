@@ -18,7 +18,7 @@
   <script>
     // Phiên bản cổng web & tự động tải lại khi có bản mới (tránh người chơi giữ tab/cache cũ).
     (function () {
-      const CUR = '20261219r6';
+      const CUR = '20261219r16';
       window.PKM_PORTAL_VERSION = CUR;
       if (location.protocol !== 'http:' && location.protocol !== 'https:') return;
       const RELOAD_KEY = 'pkm_portal_reloaded_v';
@@ -164,9 +164,10 @@
     // Giải Pokémon Champions: banner + kết quả hiện tới hết 20/12. Hạn gửi đội hình (00:00 ngày 19/12) do máy chủ quyết định.
     window.PKM_CHAMPIONS_ON = Date.now() < Date.parse('2026-12-21T00:00:00+07:00');
   </script>
-  <link rel="stylesheet" href="style.css?v=20261219r6">
-  <link rel="stylesheet" href="lobby-v2.css?v=20261219r6">
-  <link rel="stylesheet" href="cup-bracket.css?v=20261219r6">
+  <link rel="stylesheet" href="style.css?v=20261219r16">
+  <link rel="stylesheet" href="lobby-v2.css?v=20261219r16">
+  <link rel="stylesheet" href="christmas-event.css?v=20261219r16">
+  <link rel="stylesheet" href="cup-bracket.css?v=20261219r16">
 </head>
 <body>
   <div class="bg-grid" aria-hidden="true"></div>
@@ -353,6 +354,16 @@
         <!-- Phần 1: Banner Hình Ảnh Sự Kiện -->
         <div class="hub-event-banner" id="hubEventBanner">
           <div class="hub-ev-slides" id="hubEvSlides">
+            <button type="button" class="hub-ev-slide is-christmas-raid" data-open-christmas aria-haspopup="dialog" aria-controls="christmasDialog" aria-label="Sự kiện Giáng Sinh — Đêm Noel 2026: Những món quà đêm đông, 10 Pokémon độc quyền">
+              <picture class="noel-banner-art" aria-hidden="true">
+                <source media="(max-width: 640px), (orientation: portrait)" srcset="assets/christmas/banner-noel-mobile.webp">
+                <img src="assets/christmas/banner-noel-desktop.webp" alt="" decoding="async" fetchpriority="high">
+              </picture>
+              <span class="noel-banner-bar">
+                <span class="noel-banner-progress" id="noelBannerProgress">Mốc đầu tiên: 23.000 sát thương</span>
+                <span class="noel-banner-cta">Khám phá <span aria-hidden="true">↗</span></span>
+              </span>
+            </button>
             <button type="button" class="hub-ev-slide is-champions" data-open-champions data-champions-only>
               <span class="ch-art" aria-hidden="true"></span>
               <span class="ch-title"><small>Pokémon</small><b>Champions</b></span>
@@ -387,6 +398,8 @@
 
           <div class="hub-ev-dots" id="hubEvDots" role="tablist" aria-label="Chuyển banner sự kiện"></div>
         </div>
+
+
 
         <!-- Phần 2: 6 Ô Công Cụ Gọn Gàng -->
         <div class="hub-grid">
@@ -958,6 +971,20 @@
     <dialog id="shopItemDialog" class="detail shop-item-dialog" aria-label="Chi tiết vật phẩm"><div id="shopItemDetail"></div></dialog>
 
     <dialog id="bagDialog" class="detail shop-item-dialog" aria-label="Dùng vật phẩm"><div id="bagDetail"></div></dialog>
+    <dialog id="christmasDialog" class="noel-dialog" aria-labelledby="noelTitle">
+      <div class="noel-dialog-toolbar"><span>SỰ KIỆN / ĐÊM NOEL 2026</span><button type="button" data-close-christmas aria-label="Đóng sự kiện Đêm Noel">Đóng <span aria-hidden="true">×</span></button></div>
+<section id="christmasEvent" class="noel-event" aria-labelledby="noelTitle">
+          <div class="noel-heading"><div><span class="noel-tag">BỘ SƯU TẬP GIỚI HẠN / 2026</span><h2 id="noelTitle">Đêm <em>Noel</em><span class="noel-snow" aria-hidden="true">✦</span></h2></div><span id="noelStatus">19–31/12</span></div>
+          <p class="noel-intro">Thắp sáng đêm đông, đánh thức những người bạn mới. Gây sát thương lên boss để mở khóa 10 Pokémon trong trang phục Giáng Sinh.</p>
+          <div class="noel-progress-panel"><div class="noel-summary"><div><span class="noel-progress-label">SÁT THƯƠNG CỦA BẠN</span><strong id="noelDamage">0 sát thương</strong></div><span id="noelNext">Đang tải tiến độ…</span></div>
+          <progress id="noelProgress" max="9200000" value="0" aria-label="Tiến độ sát thương Đêm Noel"></progress></div>
+          <div class="noel-collection-head"><div><h3>Những món quà đêm đông</h3><span>Kéo Pokémon để xoay góc nhìn</span></div><button id="noelMotionToggle" class="noel-motion" type="button" aria-pressed="false" disabled>Bật xoay 3D</button></div>
+          <div id="noelRewards" class="noel-rewards"></div>
+          <p class="noel-note"><span>10 Pokémon độc quyền</span><span>Giữ chỉ số gốc · Không tiến hóa</span><span>Quà tự vào Túi / Box</span></p>
+          <p class="noel-rules">Sát thương cộng dồn riêng từng người, qua các màn boss trong thời gian sự kiện (giờ Việt Nam). Túi/Box đầy: dọn chỗ và quay lại live để nhận quà còn chờ.</p>
+        </section>
+    </dialog>
+
     <dialog id="checkinDialog" class="detail checkin-dialog" aria-label="Điểm danh Giáng Sinh"><div id="checkinDetail"></div></dialog>
     <dialog id="championDialog" class="detail champion-dialog" aria-label="Giải đấu Pokémon Champions"><div id="championDetail"></div></dialog>
 
@@ -978,18 +1005,19 @@
   </main>
   </div>
 
-  <script src="config.js?v=20261219r6"></script>
-  <script src="form-art.js?v=20261219r6"></script>
-  <script src="rank-medals.js?v=20261219r6"></script>
-  <script src="pvp-abilities.js?v=20261219r6"></script>
-  <script src="move-effects-catalog.js?v=20261219r6"></script>
-  <script src="bikip-catalog.js?v=20261219r6"></script>
-  <script src="mega-forms-catalog.js?v=20261219r6"></script>
-  <script src="type-chart.js?v=20261219r6"></script>
-  <script src="exp-rules.js?v=20261219r6"></script>
-  <script src="cup-bracket.js?v=20261219r6"></script>
-  <script src="rocket-shadow-catalog.js?v=20261219r6"></script>
-  <script src="game-guide.js?v=20261219r6"></script>
-  <script type="module" src="app.js?v=20261219r6"></script>
+  <script src="config.js?v=20261219r16"></script>
+  <script src="form-art.js?v=20261219r16"></script>
+  <script src="rank-medals.js?v=20261219r16"></script>
+  <script src="pvp-abilities.js?v=20261219r16"></script>
+  <script src="move-effects-catalog.js?v=20261219r16"></script>
+  <script src="bikip-catalog.js?v=20261219r16"></script>
+  <script src="mega-forms-catalog.js?v=20261219r16"></script>
+  <script src="type-chart.js?v=20261219r16"></script>
+  <script src="exp-rules.js?v=20261219r16"></script>
+  <script src="cup-bracket.js?v=20261219r16"></script>
+  <script src="rocket-shadow-catalog.js?v=20261219r16"></script>
+  <script src="christmas-catalog.js?v=20261219r16"></script>
+  <script src="game-guide.js?v=20261219r16"></script>
+  <script type="module" src="app.js?v=20261219r16"></script>
 </body>
 </html>
