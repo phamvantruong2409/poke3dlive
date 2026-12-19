@@ -295,7 +295,7 @@
           heading: 'Lưu ý khi sử dụng',
           bullets: [
             'Kẹo EXP & Đá Đổi Tính Cách dùng trong Túi đồ → Vật phẩm → chọn Pokémon đích.',
-            'Thẻ Đổi Chiêu Thức dùng trong chi tiết từng Pokémon → Đổi chiêu (chiêu công đổi công, chiêu hỗ trợ đổi hỗ trợ; đổi lỗi không mất thẻ).',
+            'Thẻ Đổi Chiêu Thức dùng trong chi tiết từng Pokémon → Đổi chiêu (chiêu công đổi công, chiêu hỗ trợ đổi hỗ trợ; đổi lỗi không mất thẻ; đổi lại chiêu gốc hoặc chiêu đã từng mở khóa trên cùng Pokémon miễn phí 0 thẻ).',
             'Rương Mảnh Bí Kíp mở ra ngẫu nhiên 3 mảnh bí kíp bất kỳ.',
             'Gói 10 Thẻ Đổi Chiêu và Gói 10 Đá Đổi Tính Cách có giá 50 xu (tiết kiệm 50% so với mua lẻ).',
           ],
@@ -507,7 +507,7 @@
           heading: 'Đổi chiêu thức',
           bullets: [
             'Mỗi Pokémon có tối đa 4 chiêu (cùng chiêu Bí kíp nếu đã mở và gắn).',
-            'Dùng Thẻ Đổi Chiêu Thức trong chi tiết Pokémon → Đổi chiêu: chiêu tấn công chỉ đổi sang chiêu tấn công khác, chiêu hỗ trợ chỉ đổi sang chiêu hỗ trợ khác trong bộ skill của loài.',
+            'Dùng Thẻ Đổi Chiêu Thức trong chi tiết Pokémon → Đổi chiêu: chiêu tấn công chỉ đổi sang chiêu tấn công khác, chiêu hỗ trợ chỉ đổi sang chiêu hỗ trợ khác trong bộ skill của loài. Khi đã dùng thẻ đổi chiêu, đổi lại chiêu gốc hoặc các chiêu đã mở khóa trên cùng Pokémon hoàn toàn miễn phí (0 thẻ).',
           ],
         },
         {
