@@ -2969,7 +2969,7 @@ button.champ-reward:hover { border-color: var(--accent-line); color: var(--text)
   .box-tab { flex-direction: column; gap: 2px; padding: 6px 3px; font-size: 10.5px; min-width: 0; }
   .box-tab span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
   .box-tab b { font-size: 9.5px; padding: 1px 4px; }
-  .box-tab[data-box-tab="all"] { grid-column: span 2; flex-direction: row; gap: 5px; }
+  .box-tab[data-box-tab="all"] { grid-column: 1 / -1; flex-direction: row; gap: 5px; }
 }
 
 @media (max-width: 560px) {

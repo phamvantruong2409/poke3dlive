@@ -2461,6 +2461,17 @@ button:focus-visible {
   background: rgba(52, 211, 153, 0.22);
   color: #a7f3d0;
 }
+.mkt-cell-tag.is-system {
+  padding: 1px 5px;
+  border-radius: 999px;
+  font-size: 8.5px;
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.28), rgba(99, 102, 241, 0.28));
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  color: #e0f2fe;
+}
+.mkt-cell.is-system {
+  border-color: rgba(56, 189, 248, 0.42);
+}
 #marketDetail { position: relative; }
 #marketDetail:has(> .mkt-pop) { min-height: min(520px, calc(92dvh - 28px)); }
 /* Bấm 1 gian hàng → thẻ chi tiết hiện đè lên lưới */
@@ -2515,6 +2526,7 @@ button:focus-visible {
 .mkt-pop-seller { font-size: 12px; color: #94a3b8; }
 .mkt-pop-seller b { color: #93c5fd; }
 .mkt-pop-seller b.is-mine { color: #6ee7b7; }
+.mkt-pop-seller b.is-system { color: #38bdf8; }
 .mkt-recall {
   padding: 10px 14px;
   border-radius: 12px;

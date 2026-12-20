@@ -559,7 +559,7 @@
       cat: 'web',
       icon: '📦',
       title: 'Đội hình chính & Hộp chứa (Box)',
-      short: 'Giới hạn 6 ô Đội hình, 16 ô mỗi Box, tối đa 6 Box và cách đổi vị trí.',
+      short: 'Giới hạn 6 ô Đội hình, 16 ô mỗi Box, tối đa 8 Box và cách đổi vị trí.',
       tags: ['đội hình', 'team', 'box', 'hộp chứa', 'ô', 'mở rộng', '150 xu'],
       intro: 'Pokémon bắt được sẽ tự động xếp vào Đội hình chính; khi đủ 6 con sẽ tự chuyển sang Hộp chứa (Box).',
       sections: [
@@ -568,7 +568,7 @@
           bullets: [
             'Đội hình chính: 6 ô (#1–#6) — đây là các Pokémon có thể gọi ra sân bằng lệnh "doi [1-6]" và dùng để Trùng sinh.',
             'Mỗi Box có 16 ô. Mặc định mọi tài khoản được mở sẵn Box 1 và Box 2.',
-            'Có thể mở tối đa 6 Box bằng vật phẩm "Mở rộng +1 Box (Vĩnh viễn)" trong Cửa hàng (150 xu/Box).',
+            'Có thể mở tối đa 8 Box bằng vật phẩm "Mở rộng +1 Box (Vĩnh viễn)" trong Cửa hàng (150 xu/Box).',
           ],
         },
         {
@@ -596,6 +596,7 @@
           heading: 'Quy định Sàn trao đổi (Chợ)',
           bullets: [
             'Gồm 3 cửa: Pokémon, Mảnh Bí Kíp và Huyết Thanh R (Cỗ máy huyết thanh đã ghép không đăng bán).',
+            'Gian hàng Pokémon có sẵn bộ 3 khởi đầu Gen 1 (Bulbasaur, Charmander, Squirtle — Lv.1, bậc 1, 5 xu/con) do Hệ thống bán.',
             'Xem chợ và mua hàng không tốn phí đăng. Phí đăng bán: 5 xu/lần (không hoàn lại kể cả khi thu hồi hoặc hết hạn).',
             'Giá bán tối thiểu: 10 xu (tối đa 1.000.000 xu).',
             'Mỗi gian hàng treo tối đa 7 ngày; hết hạn mà chưa ai mua sẽ tự động trả đồ về kho người bán.',
