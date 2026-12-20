@@ -1,6 +1,6 @@
 // Cổng người chơi Poke3D Live — đăng ký bằng ID TikTok + mật khẩu, xác minh bằng mã bình luận, xem hồ sơ realtime.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261220r6';
+import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261221r1';
 
 const CFG = window.PKM_PORTAL_CONFIG || {};
 const $ = (id) => document.getElementById(id);
@@ -1882,6 +1882,44 @@ function getAvailableFusions(mon, list = activeFusionMons) {
   return PORTAL_FUSION_RECIPES.filter((r) => (dex === r.coreDexId && hasBase(r.partnerDexId)) || (dex === r.partnerDexId && hasBase(r.coreDexId)));
 }
 
+function resolveFusionPairInfo(mon, recipe, list = activeFusionMons) {
+  if (!mon || !recipe) return null;
+  const src = (Array.isArray(list) ? list : []).filter(Boolean);
+  const dex = Number(mon.dexId) || 0;
+  const want = dex === recipe.coreDexId ? recipe.partnerDexId : recipe.coreDexId;
+  const partner = src
+    .filter((x) => x.uid !== mon.uid && !x.formKey && Number(x.dexId) === want)
+    .sort((a, b) => (Number(a.slot) || 9999) - (Number(b.slot) || 9999))[0] || null;
+  if (!partner) return null;
+  const coreMon = dex === recipe.coreDexId ? mon : partner;
+  const partnerMon = dex === recipe.coreDexId ? partner : mon;
+  const coreShiny = Boolean(coreMon.isShiny);
+  const partnerShiny = Boolean(partnerMon.isShiny);
+  const bothShiny = coreShiny && partnerShiny;
+  const oneShiny = coreShiny !== partnerShiny;
+  const shinyLabel = bothShiny
+    ? '✦ 100% Shiny (2 Shiny)'
+    : oneShiny
+      ? '✦ 50% Shiny / 50% Thường'
+      : '';
+  const confirmNote = bothShiny
+    ? 'Cả 2 đều Shiny: 100% ra dạng Shiny ✦.'
+    : oneShiny
+      ? '1 Shiny + 1 Thường: xác suất 50% ra Shiny / 50% dạng Thường.'
+      : '';
+  return {
+    coreMon,
+    partnerMon,
+    coreShiny,
+    partnerShiny,
+    bothShiny,
+    oneShiny,
+    shinyLabel,
+    confirmNote,
+    previewShiny: bothShiny || (oneShiny && Boolean(mon.isShiny)),
+  };
+}
+
 const REBIRTH_MAX_STARS = 5;
 const REBIRTH_STAT_PCT_PER_STAR = 5;
 let rebirthBusy = false;
@@ -2293,12 +2331,14 @@ function renderDetail() {
     <p class="fuse-desc">Bạn đang sở hữu đủ nguyên liệu để hợp nhất. <b>2 Pokémon gốc sẽ biến mất</b> và thế chỗ trực tiếp bởi dạng dung hợp này.</p>
     <div class="fuse-list">${fusionOpts.map((f) => {
       const fTypes = f.types.map((t) => typeIcon(t)).join('');
-      const fArt = monArt({ dexId: f.coreDexId, formKey: f.formKey, isShiny: m.isShiny });
+      const pairInfo = resolveFusionPairInfo(m, f);
+      const fArt = monArt({ dexId: f.coreDexId, formKey: f.formKey, isShiny: pairInfo ? pairInfo.previewShiny : m.isShiny });
       return `<div class="fuse-opt-row">
         <img class="mega-opt-img" alt="" ${fArt}>
         <div class="fuse-opt-info">
           <div class="fuse-opt-title"><b>${esc(f.targetName)}</b><span class="evo-types">${fTypes}</span></div>
           <small>Cần: ${esc(f.coreName)} + ${esc(f.partnerName)} (chưa dung hợp)</small>
+          ${pairInfo?.shinyLabel ? `<small class="fuse-shiny-rate">${esc(pairInfo.shinyLabel)}</small>` : ''}
         </div>
         <button type="button" class="fuse-btn" data-fuse-key="${esc(f.fuseKey)}" data-fuse-uid="${esc(m.uid)}"${fuseBusy ? ' disabled' : ''}>✦ Dung hợp</button>
       </div>`;
@@ -2456,10 +2496,14 @@ let fuseBusy = false;
 async function submitFusionAction(monUid, fuseKey) {
   const recipe = PORTAL_FUSION_RECIPES.find((r) => r.fuseKey === fuseKey);
   if (fuseBusy || !monUid || !recipe) return;
+  const allNow = [...(lastProfile?.team || []), ...(lastProfile?.box || [])].filter(Boolean);
+  const clickedNow = allNow.find((x) => x.uid === monUid);
+  const pairInfo = resolveFusionPairInfo(clickedNow, recipe, allNow);
+  const shinyNote = pairInfo?.confirmNote ? ` ${pairInfo.confirmNote}` : '';
   const okConfirm = await askConfirm({
-    img: monArt({ dexId: recipe.coreDexId, formKey: recipe.formKey }),
+    img: monArt({ dexId: recipe.coreDexId, formKey: recipe.formKey, isShiny: Boolean(pairInfo?.previewShiny) }),
     title: `Dung hợp thành ${recipe.targetName}?`,
-    note: `${recipe.coreName} và ${recipe.partnerName} gốc sẽ biến mất hoàn toàn và được thay thế bởi ${recipe.targetName}.`,
+    note: `${recipe.coreName} và ${recipe.partnerName} gốc sẽ biến mất hoàn toàn và được thay thế bởi ${recipe.targetName}.${shinyNote}`,
     ok: 'Dung hợp',
   });
   if (!okConfirm || fuseBusy) return;
@@ -2494,7 +2538,9 @@ async function submitFusionAction(monUid, fuseKey) {
       keep.types = [...recipe.types];
       keep.level = Math.max(Number(coreMon.level) || 1, Number(partnerMon.level) || 1);
       keep.stars = Math.max(Number(coreMon.stars) || 0, Number(partnerMon.stars) || 0);
-      keep.isShiny = Boolean(coreMon.isShiny || partnerMon.isShiny);
+      const coreShiny = Boolean(coreMon.isShiny);
+      const partnerShiny = Boolean(partnerMon.isShiny);
+      keep.isShiny = coreShiny === partnerShiny ? coreShiny : Math.random() < 0.5;
       const natPool = ACTIVE_NATURES.length ? ACTIVE_NATURES : POKEMON_NATURES;
       keep.nature = (natPool[Math.floor(Math.random() * natPool.length)] || natPool[0]).id;
       keep.evoChain = [];
@@ -4277,7 +4323,7 @@ function getOwnedDexCounts() {
 
 function loadPokedex() {
   if (cxDexEntries || cxDexLoading) return cxDexLoading;
-  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261220r6').trim());
+  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261221r1').trim());
   cxDexLoading = fetch(`assets/pokedex.json?v=${dexVer}`)
     .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
     .then((rows) => {
@@ -6389,6 +6435,7 @@ function renderMarketDialog() {
       </div>
       <button type="button" class="ghost btn-sm" data-mkt-close aria-label="Đóng">✕</button>
     </div>
+    <div class="mkt-promo-banner" role="note">🎉 <b>Tuần lễ mua bán</b> — phí trao đổi còn <b>${MARKET_FEE_COINS} xu</b>!</div>
     <div class="mkt-tabs" role="tablist">
       <button type="button" class="fchip${marketState.tab === 'board' && marketState.filter !== 'mine' ? ' on' : ''}" data-mkt-tab="board">Đang bán (${allListings.length})</button>
       <button type="button" class="fchip${marketState.tab === 'board' && marketState.filter === 'mine' ? ' on' : ''}" data-mkt-mine>Của tôi (${myListings.length})</button>
@@ -6689,19 +6736,24 @@ let bagView = 'ball';
 // Bóng chọn để ném khi chat "bắt": hiện ngay lúc bấm, máy chủ lưu sau (bấm liên tiếp chỉ gửi lần cuối).
 const ballSave = { id: '', draft: '', busy: false, msg: '', ok: false };
 
-// Bóng đang chọn; hết thì về bóng thường. '' = chưa từng chọn (game tự ném bóng mạnh trước).
+// Bóng đang chọn; 'random' = chọn ngẫu nhiên; hết bóng cố định thì về bóng thường. '' = chưa từng chọn (game tự ném bóng mạnh trước).
 function ballPick() {
   if (ballSave.id !== myId) Object.assign(ballSave, { id: myId, draft: '', msg: '', ok: false });
-  const pick = ballSave.draft || lastProfile?.ballPref?.order?.[0] || '';
-  if (!BALLS.some((b) => b.id === pick)) return '';
-  return pick === 'poke' || ballCount(pick) > 0 ? pick : 'poke';
+  if (ballSave.draft) return ballSave.draft;
+  const pref = lastProfile?.ballPref;
+  const first = pref?.order?.[0] || '';
+  if (!BALLS.some((b) => b.id === first)) return '';
+  if (Array.isArray(pref?.off) && pref.off.length === 0) return 'random';
+  return first === 'poke' || ballCount(first) > 0 ? first : 'poke';
 }
 
-// Máy chủ lưu dạng { order, off }: bóng chọn đứng đầu, các bóng đặc biệt khác không ném.
-const ballPrefFor = (pick) => ({
-  order: [pick, ...BALLS.map((b) => b.id).filter((k) => k !== pick)],
-  off: BALLS.map((b) => b.id).filter((k) => k !== pick && k !== 'poke'),
-});
+// Máy chủ lưu dạng { order, off }: bóng chọn đứng đầu, các bóng đặc biệt khác không ném; off rỗng = ngẫu nhiên.
+const ballPrefFor = (pick) => (pick === 'random'
+  ? { order: BALLS.map((b) => b.id), off: [] }
+  : {
+      order: [pick, ...BALLS.map((b) => b.id).filter((k) => k !== pick)],
+      off: BALLS.map((b) => b.id).filter((k) => k !== pick && k !== 'poke'),
+    });
 
 async function saveBallPick(pick) {
   const id = myId;
@@ -6731,8 +6783,9 @@ async function saveBallPick(pick) {
 
 function renderBallList() {
   const pick = ballPick();
+  const rndOn = pick === 'random';
   $('bagBalls').innerHTML = `
-    <p class="ball-help">Chọn 1 loại bóng. Mỗi lần chat <b>bat</b>, <b>nem</b> hoặc <b>quang</b> lúc bắt Boss, game ném 1 quả và số bóng ở đây tự trừ. Hết bóng đã chọn thì game ném Bóng thường, muốn ném loại khác hãy vào đây chọn lại.${pick ? '' : ' <b>Bạn chưa chọn: game đang tự ném bóng mạnh nhất trước.</b>'}</p>
+    <p class="ball-help">Chọn 1 loại bóng hoặc <b>Bóng ngẫu nhiên</b>. Mỗi lần chat <b>bat</b>, <b>nem</b> hoặc <b>quang</b> lúc bắt Boss, game ném 1 quả và số bóng ở đây tự trừ. Hết bóng cố định đã chọn thì game ném Bóng thường, muốn ném loại khác hãy vào đây chọn lại.${pick ? '' : ' <b>Bạn chưa chọn: game đang tự ném bóng mạnh nhất trước.</b>'}</p>
     <ul class="ball-list">
       ${BALLS.map((b) => {
         const poke = b.id === 'poke';
@@ -6750,6 +6803,15 @@ function renderBallList() {
         <button type="button" class="ball-pick" data-ball-pick="${b.id}" aria-pressed="${on}"${on || empty ? ' disabled' : ''}>${on ? 'Đang chọn' : empty ? 'Đã hết' : 'Chọn'}</button>
       </li>`;
       }).join('')}
+      <li class="ball-row${rndOn ? ' is-on' : ''}">
+        <span class="ball-rnd-ico" aria-hidden="true">🎲</span>
+        <span class="ball-info">
+          <b>Bóng ngẫu nhiên</b>
+          <span>Tự ném ngẫu nhiên từ các loại bóng bạn đang có</span>
+        </span>
+        <span class="ball-qty tnum" aria-label="Ngẫu nhiên">?</span>
+        <button type="button" class="ball-pick" data-ball-pick="random" aria-pressed="${rndOn}"${rndOn ? ' disabled' : ''}>${rndOn ? 'Đang chọn' : 'Chọn'}</button>
+      </li>
     </ul>
     <p class="ball-msg${ballSave.ok ? ' is-ok' : ''}" role="status">${esc(ballSave.draft ? 'Đang lưu…' : ballSave.msg)}</p>`;
 }

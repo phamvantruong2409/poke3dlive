@@ -485,6 +485,14 @@
             ],
           },
         },
+        {
+          heading: 'Tỉ lệ ra dạng Shiny khi dung hợp',
+          bullets: [
+            'Cả 2 Pokémon đều Shiny → 100% ra dạng dung hợp Shiny.',
+            'Cả 2 Pokémon đều dạng Thường → 100% ra dạng dung hợp Thường.',
+            '1 Shiny + 1 Thường → 50% ra dạng Shiny, 50% ra dạng Thường.',
+          ],
+        },
       ],
       note: 'Dung hợp là thao tác vĩnh viễn — 2 Pokémon gốc sẽ được thay thế bằng 1 Pokémon dạng dung hợp. Hãy kiểm tra kỹ trước khi xác nhận.',
     },
