@@ -1,6 +1,6 @@
 // Cổng người chơi Poke3D Live — đăng ký bằng ID TikTok + mật khẩu, xác minh bằng mã bình luận, xem hồ sơ realtime.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261220r4';
+import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261220r5';
 
 const CFG = window.PKM_PORTAL_CONFIG || {};
 const $ = (id) => document.getElementById(id);
@@ -661,7 +661,7 @@ const ERR_VI = {
   mon_not_in_box: 'Pokémon không còn trong Box (chỉ bán được Pokémon trong Box).',
   already_listed: 'Pokémon này đang được rao bán.',
   no_shard: 'Không còn mảnh bí kíp để bán (bí kíp đã mở khóa không bán mảnh được).',
-  invalid_price: 'Giá phải lớn hơn 20 xu.',
+  invalid_price: 'Giá phải từ 10 xu trở lên.',
   listing_gone: 'Gian hàng không còn (đã bán, đã thu hồi hoặc hết hạn).',
   own_listing: 'Đây là món bạn đang rao bán — không tự mua được, chỉ thu hồi về kho.',
   box_full: 'Túi và các Box đang mở đã đầy — dọn chỗ hoặc mở thêm Box rồi mua.',
@@ -680,6 +680,10 @@ const ERR_VI = {
   bag_min_two: 'Phải giữ ít nhất 2 Pokémon trong túi để tham gia PvP.',
   pvp_locked: 'Đội hình đang khóa trong trận PvP. Hãy đổi hoặc bỏ Pokémon trong Túi sau khi kết thúc PvP (bạn vẫn thao tác được ở Box).',
   mon_max_level: 'Pokémon này đã Lv.100.',
+  rebirth_not_lv100: 'Trùng sinh cần Pokémon đạt Lv.100.',
+  rebirth_max_stars: 'Pokémon này đã đạt tối đa ★5 (+25% tổng chỉ số).',
+  rebirth_not_final: 'Pokémon chưa tiến hoá cuối — cần dạng tiến hoá cuối + Lv.100 để trùng sinh.',
+  rebirth_rocket_blocked: 'Pokémon dạng Rocket Shadow không thể trùng sinh.',
   no_profile: 'Chưa có hồ sơ trong game — hãy vào live chơi trước.',
   checkin_done: 'Hôm nay bạn đã điểm danh rồi.',
   invalid_ball_pref: 'Bóng không hợp lệ, hãy tải lại trang.',
@@ -1206,7 +1210,7 @@ function startProfileWatch(tiktokId, userId) {
     .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'player_box_actions', filter: `user_id=eq.${userId}` },
       (payload) => { if (myId === tiktokId) notifyRejectedTeamAction(payload.new); })
     .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'player_mega_actions', filter: `user_id=eq.${userId}` },
-      (payload) => { if (myId === tiktokId && payload.new?.mega_key === '0:release_mon') notifyRejectedTeamAction(payload.new); })
+      (payload) => { if (myId === tiktokId && (payload.new?.mega_key === '0:release_mon' || payload.new?.mega_key === '0:rebirth_mon')) notifyRejectedTeamAction(payload.new); })
     .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'player_accounts' }, () => route())
     .subscribe();
   pollTimer = setInterval(() => {
@@ -1870,9 +1874,37 @@ function getAvailableFusions(mon, list = activeFusionMons) {
   return PORTAL_FUSION_RECIPES.filter((r) => (dex === r.coreDexId && hasBase(r.partnerDexId)) || (dex === r.partnerDexId && hasBase(r.coreDexId)));
 }
 
+const REBIRTH_MAX_STARS = 5;
+const REBIRTH_STAT_PCT_PER_STAR = 5;
+let rebirthBusy = false;
+let rebirthFeedback = { uid: null, msg: '', tone: '' };
+
+function getRebirthEligibility(m) {
+  if (!m) return { showTag: false, ok: false, reason: '' };
+  const lv = Math.max(1, n0(m.level));
+  if (lv < 100) return { showTag: false, ok: false, reason: `Trùng sinh cần Lv.100 (hiện Lv.${lv}).` };
+  const stars = Math.max(0, n0(m.stars));
+  const isRocket = String(m.formKey || '').toLowerCase().endsWith(':rocket_shadow');
+  if (isRocket) return { showTag: false, ok: false, reason: `${m.name} ở dạng Rocket Shadow nên không thể trùng sinh.` };
+  if (stars >= REBIRTH_MAX_STARS) return { showTag: false, ok: false, reason: `${m.name} đã đạt tối đa ★${REBIRTH_MAX_STARS} (+${REBIRTH_MAX_STARS * REBIRTH_STAT_PCT_PER_STAR}% tổng chỉ số).` };
+  const evoChain = Array.isArray(m.evoChain) ? m.evoChain : [];
+  if (evoChain.length > 0) {
+    const nextName = evoChain[0]?.name ? ` (còn lên ${evoChain[0].name})` : '';
+    return { showTag: false, ok: false, reason: `${m.name} chưa tiến hoá cuối${nextName}. Trùng sinh cần dạng tiến hoá cuối + Lv.100.` };
+  }
+  const inBag = Number(m.slot) >= 1 && Number(m.slot) < BOX_START;
+  const nextStars = stars + 1;
+  const nextPct = nextStars * REBIRTH_STAT_PCT_PER_STAR;
+  if (inBag && Boolean(lastProfile?.pvpLocked)) {
+    return { showTag: true, ok: false, pvpLocked: true, stars, nextStars, nextPct, reason: 'Hãy hoàn tất vòng PvP/rank trước khi trùng sinh.' };
+  }
+  return { showTag: true, ok: true, stars, nextStars, nextPct, reason: '' };
+}
+
 function squadCard(m, idx, active, prev, { pvpLocked = false, teamCount = 0 } = {}) {
   const changed = prev.size && prev.get(m.uid) !== JSON.stringify(m);
   const canFuse = getAvailableFusions(m).length > 0;
+  const canRebirth = getRebirthEligibility(m).showTag;
   const typesHtml = (m.types || []).length
     ? `<span class="mon-types">${m.types.map((t) => typeIcon(t)).join('')}</span>`
     : '';
@@ -1885,11 +1917,12 @@ function squadCard(m, idx, active, prev, { pvpLocked = false, teamCount = 0 } = 
   const isSrc = swapMode && swapSource?.slot === rawSlot;
   const isLocked = (swapMode && pvpLocked) || (releaseMode && (pvpLocked || teamCount <= 2));
   return `
-  <button type="button" class="squad-card${active ? ' active' : ''}${changed ? ' flash' : ''}${canFuse ? ' has-fuse' : ''}${isSrc ? ' is-swap-src' : ''}${isLocked ? ' is-locked-slot' : ''}" data-uid="${esc(m.uid)}" data-slot="${rawSlot}" data-name="${esc(m.name)}" data-group="team">
+  <button type="button" class="squad-card${active ? ' active' : ''}${changed ? ' flash' : ''}${canFuse ? ' has-fuse' : ''}${canRebirth ? ' has-rebirth' : ''}${isSrc ? ' is-swap-src' : ''}${isLocked ? ' is-locked-slot' : ''}" data-uid="${esc(m.uid)}" data-slot="${rawSlot}" data-name="${esc(m.name)}" data-group="team">
     <div class="sq-head">
       ${active ? '<span class="sq-active-badge">★ Ra sân</span>' : `<span class="sq-slot">#${slotNum}</span>`}
       <span class="sq-badges">
         ${canFuse ? '<span class="fuse-ready-badge" title="Đủ điều kiện dung hợp">✦ Dung hợp</span>' : ''}
+        ${canRebirth ? '<span class="rebirth-ready-badge" title="Đủ điều kiện Trùng sinh (Lv.100 → Lv.1, +1★)">🔱 Trùng sinh</span>' : ''}
         ${m.isShiny ? '<span class="shiny-tag" title="Shiny">✦<span class="tag-txt"> Shiny</span></span>' : ''}
         ${m.stars ? `<span class="star-tag" title="Trùng sinh ${m.stars} lần">★${m.stars}</span>` : ''}
       </span>
@@ -1926,6 +1959,7 @@ function emptySquadSlotCard(slotNum, { pvpLocked = false } = {}) {
 function boxCard(m, prev, showBoxPrefix = false) {
   const changed = prev.size && prev.get(m.uid) !== JSON.stringify(m);
   const canFuse = getAvailableFusions(m).length > 0;
+  const canRebirth = getRebirthEligibility(m).showTag;
   const typesHtml = (m.types || []).length
     ? `<span class="mon-types">${m.types.map((t) => typeIcon(t)).join('')}</span>`
     : '';
@@ -1937,7 +1971,7 @@ function boxCard(m, prev, showBoxPrefix = false) {
   const slotBadge = showBoxPrefix ? `B${bNum}·${localNum}` : `#${localNum}`;
   const isSrc = swapMode && swapSource?.slot === globalSlot;
   return `
-  <button type="button" class="mon${changed ? ' flash' : ''}${isSrc ? ' is-swap-src' : ''}${canFuse ? ' has-fuse' : ''}" data-uid="${esc(m.uid)}" data-slot="${globalSlot}" data-name="${esc(m.name)}" data-group="box">
+  <button type="button" class="mon${changed ? ' flash' : ''}${isSrc ? ' is-swap-src' : ''}${canFuse ? ' has-fuse' : ''}${canRebirth ? ' has-rebirth' : ''}" data-uid="${esc(m.uid)}" data-slot="${globalSlot}" data-name="${esc(m.name)}" data-group="box">
     <span class="mon-slot-badge" title="${esc(slotPlaceLabel(globalSlot))} (ô tổng #${globalSlot})">${slotBadge}</span>
     ${canFuse ? '<span class="fuse-ready-badge box-pos" title="Có thể dung hợp">✦ Dung hợp</span>' : ''}
     ${m.isShiny ? '<span class="shiny-tag" title="Shiny">✦<span class="tag-txt"> Shiny</span></span>' : ''}${m.stars ? `<span class="star-tag" title="Trùng sinh ${m.stars} lần">★${m.stars}</span>` : ''}
@@ -1945,6 +1979,7 @@ function boxCard(m, prev, showBoxPrefix = false) {
     <span class="mon-name">${esc(m.name)}</span>
     <span class="mon-meta"><span class="mon-sub">Lv.${m.level}</span>${typesHtml}</span>
     ${bst ? `<span class="mon-bst">Tổng ${fmtNum(bst)}</span>` : ''}
+    ${canRebirth ? '<span class="rebirth-ready-badge box-pos" title="Đủ điều kiện Trùng sinh (Lv.100 → Lv.1, +1★)">🔱 Trùng sinh</span>' : ''}
   </button>`;
 }
 
@@ -2263,6 +2298,7 @@ function renderDetail() {
     <div id="fuseMsg" class="mega-msg"></div>
   </div>` : '';
 
+  const rebirthInfo = getRebirthEligibility(m);
   const inBagMon = Number(m.slot) >= 1 && Number(m.slot) < BOX_START;
   const bagCountNow = (lastProfile?.team || []).length;
   const pvpLockedNow = Boolean(lastProfile?.pvpLocked);
@@ -2308,10 +2344,14 @@ function renderDetail() {
           </div>
         </div>
       </div>
-      ${walletReady && !isPreview ? `<div class="d-items">
-        ${m.level < 100 ? `<button type="button" class="d-item-btn" data-mon-item="exp"><img src="${MON_ITEMS.exp_candy_5.img}" alt="">Tăng EXP</button>` : ''}
-        <button type="button" class="d-item-btn is-nature" data-mon-item="nature"><img src="${MON_ITEMS.nature_stone.img}" alt="">Đổi tính cách</button>
+      ${!isPreview && (walletReady || rebirthInfo.showTag) ? `<div class="d-items">
+        ${walletReady && m.level < 100 ? `<button type="button" class="d-item-btn" data-mon-item="exp"><img src="${MON_ITEMS.exp_candy_5.img}" alt="">Tăng EXP</button>` : ''}
+        ${rebirthInfo.showTag ? `<button type="button" class="d-item-btn is-rebirth" data-rebirth-uid="${esc(m.uid)}"${rebirthBusy || rebirthInfo.pvpLocked ? ' disabled' : ''} title="${esc(rebirthInfo.pvpLocked ? rebirthInfo.reason : `Trùng sinh về Lv.1 → ★${rebirthInfo.nextStars} (+${rebirthInfo.nextPct}% tổng chỉ số)`)}">🔱 Trùng sinh → ★${rebirthInfo.nextStars}</button>` : ''}
+        ${walletReady ? `<button type="button" class="d-item-btn is-nature" data-mon-item="nature"><img src="${MON_ITEMS.nature_stone.img}" alt="">Đổi tính cách</button>` : ''}
       </div>` : ''}
+      ${!isPreview && (rebirthInfo.showTag || (rebirthFeedback.uid === m.uid && rebirthFeedback.msg))
+        ? `<div id="rebirthMsg" class="mega-msg${rebirthFeedback.uid === m.uid && rebirthFeedback.tone ? ` is-${rebirthFeedback.tone}` : ''}">${esc(rebirthFeedback.uid === m.uid ? rebirthFeedback.msg : (rebirthInfo.pvpLocked ? rebirthInfo.reason : ''))}</div>`
+        : ''}
       ${abHtml}
       <div class="d-stats-card">
         <div class="detail-sec-head"><h3>${esc(statHeading)}</h3>${statMeta ? `<span class="detail-sec-meta">${esc(statMeta)}</span>` : ''}</div>
@@ -2388,6 +2428,7 @@ function openDetail(uid, group = 'team') {
     openMegaPreviewKey = null;
     Object.assign(moveSwap, { uid, open: false, from: null, to: null, msg: '', tone: '' });
   }
+  if (rebirthFeedback.uid !== uid) rebirthFeedback = { uid: null, msg: '', tone: '' };
   openUid = uid;
   openGroup = group;
   renderDetail();
@@ -3282,6 +3323,59 @@ async function submitReleaseMon(monUid, { fromDetail = false } = {}) {
   });
 }
 
+async function submitRebirthMon(monUid) {
+  if (rebirthBusy || !sb || !myId || !lastProfile) return;
+  const m = findMon(monUid);
+  if (!m) return;
+  const info = getRebirthEligibility(m);
+  if (!info.ok) {
+    rebirthFeedback = { uid: monUid, msg: info.reason || ERR_VI.rebirth_not_lv100, tone: 'err' };
+    if (openUid === monUid) renderDetail();
+    return;
+  }
+  const ok = await askConfirm({
+    img: monArt(m),
+    title: `Trùng sinh ${m.name}?`,
+    rows: [
+      ['Vị trí', slotPlaceLabel(m.slot)],
+      ['Cấp độ', 'Lv.100 → Lv.1 (EXP về 0)'],
+      ['Sao trùng sinh', `★${info.stars} → ★${info.nextStars}`],
+      ['Tăng chỉ số', `+${info.nextPct}% toàn bộ chỉ số & HP (cả PvP Rank & Champions)`],
+    ],
+    note: 'Giống Trùng sinh trên live: giữ nguyên tính cách, chiêu đã đổi và Bí kíp. Không thể hoàn tác.',
+    ok: `🔱 Trùng sinh → ★${info.nextStars}`,
+  });
+  if (!ok || !lastProfile || !findMon(monUid)) return;
+  rebirthBusy = true;
+  rebirthFeedback = { uid: monUid, msg: `Đang trùng sinh ${m.name}…`, tone: '' };
+  if (openUid === monUid) renderDetail();
+  try {
+    await walletActionQueue;
+    await boxSwapQueue;
+    const { data, error } = await sb.rpc('rebirth_pokemon', { p_mon_uid: monUid });
+    if (error) {
+      const missing = error.code === 'PGRST202' || /rebirth_pokemon/.test(error.message || '');
+      rebirthFeedback = {
+        uid: monUid,
+        msg: missing ? 'Chức năng Trùng sinh trên web chưa được chạy SQL trên máy chủ.' : errText(error),
+        tone: 'err',
+      };
+      return;
+    }
+    rebirthFeedback = {
+      uid: monUid,
+      msg: data?.message || `Trùng sinh thành công! ${m.name} về Lv.1 → ★${info.nextStars} (+${info.nextPct}% tổng chỉ số).`,
+      tone: 'ok',
+    };
+    if (myId) await loadProfile(myId, { force: true });
+  } catch (err) {
+    rebirthFeedback = { uid: monUid, msg: errText(err), tone: 'err' };
+  } finally {
+    rebirthBusy = false;
+    if (openUid === monUid) renderDetail();
+  }
+}
+
 function handleSwapSlotClick(btn) {
   if (swapBusy) return;
   const slot = Number(btn?.dataset?.slot);
@@ -3392,6 +3486,8 @@ $('monDialog').addEventListener('click', (e) => {
   if (monItemBtn && openUid) return openMonItem(monItemBtn.dataset.monItem, openUid);
   const relBtn = e.target.closest('[data-release-uid]');
   if (relBtn && !relBtn.disabled) return void submitReleaseMon(relBtn.dataset.releaseUid, { fromDetail: true });
+  const rebBtn = e.target.closest('[data-rebirth-uid]');
+  if (rebBtn && !rebBtn.disabled) return void submitRebirthMon(rebBtn.dataset.rebirthUid);
   if (e.target.closest('[data-toggle-movelib]')) {
     moveSwap.uid = openUid;
     moveSwap.open = !moveSwap.open;
@@ -4173,7 +4269,7 @@ function getOwnedDexCounts() {
 
 function loadPokedex() {
   if (cxDexEntries || cxDexLoading) return cxDexLoading;
-  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261220r4').trim());
+  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261220r5').trim());
   cxDexLoading = fetch(`assets/pokedex.json?v=${dexVer}`)
     .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
     .then((rows) => {
@@ -4857,8 +4953,8 @@ function visibleTopupPackages() {
   const used = hasUsedFirstTopup();
   return TOPUP_PACKAGES.filter((p) => !(p.firstOnly && used));
 }
-const MARKET_FEE_COINS = 20;
-const MARKET_MIN_PRICE = 21;
+const MARKET_FEE_COINS = 5;
+const MARKET_MIN_PRICE = 10;
 // Vật phẩm dùng cho 1 Pokémon.
 const MON_ITEMS = {
   exp_candy_1: { ask: 'Dùng 1 Kẹo EXP Nhỏ?', effect: '+1.000 EXP', img: 'assets/shop/exp-candy-s.webp', exp: 1000 },
@@ -5787,7 +5883,7 @@ document.addEventListener('click', (e) => {
   if (marketDoor) openMarketDialog(marketDoor.dataset.openMarket);
 });
 
-// ---- Sàn trao đổi Pokémon & Sàn trao đổi Mảnh Bí Kíp (Chợ dạng lưới gian hàng · Phí sàn 20 xu, giá > 20 xu)
+// ---- Sàn trao đổi Pokémon & Sàn trao đổi Mảnh Bí Kíp (Chợ dạng lưới gian hàng · Phí sàn 5 xu, giá ≥ 10 xu)
 const MARKET_LISTING_DAYS = 7;
 const MARKET_LISTING_TTL_MS = MARKET_LISTING_DAYS * 24 * 3600 * 1000;
 const marketExpiresAt = (l) => n0(l?.expiresAt) || (n0(l?.createdAt) + MARKET_LISTING_TTL_MS);
@@ -5846,6 +5942,7 @@ function marketRowView(r) {
       : (isSerum ? `${rx?.code || s.code || 'RX'} · ${rx?.baseName || s.baseName || ''} · 10 ống = 1 cỗ máy` : ''),
     qty: 1,
     price: n0(r.price),
+    fee: n0(r.fee) || MARKET_FEE_COINS,
     seller: r.seller_tid,
     sellerName: r.seller_name || r.seller_tid,
     buyer: r.buyer_tid || '',
@@ -5929,7 +6026,7 @@ function marketStatusLine(l) {
     return `${MARKET_STATUS_VI[l.status]} · ${l.message || 'đã trả về kho'}`;
   }
   if (l.status === 'rejected' && l.isBought) return `Người bán không còn món này — đã hoàn bạn ${fmtNum(l.price)} xu.`;
-  if (l.status === 'rejected') return `Bị từ chối: ${l.message || 'máy live không nhận'} — đã hoàn ${MARKET_FEE_COINS} xu phí.`;
+  if (l.status === 'rejected') return `Bị từ chối: ${l.message || 'máy live không nhận'} — đã hoàn ${l.fee || MARKET_FEE_COINS} xu phí.`;
   return MARKET_STATUS_VI[l.status] || l.status;
 }
 
@@ -6038,7 +6135,7 @@ async function marketCancel(listing) {
     if (error) throw error;
     marketRemote.active = marketRemote.active.filter((x) => x.id !== listing.id);
     marketRemote.mine = marketRemote.mine.map((x) => (x.id === listing.id ? { ...x, status: 'cancelled', delivery: 'done' } : x));
-    Object.assign(marketState, { pickId: '', error: '', okMsg: `Đã thu hồi "${listing.name}" về ${listing.type === 'pokemon' ? 'Box' : 'kho'}. Phí đăng ${MARKET_FEE_COINS} xu không hoàn.` });
+    Object.assign(marketState, { pickId: '', error: '', okMsg: `Đã thu hồi "${listing.name}" về ${listing.type === 'pokemon' ? 'Box' : 'kho'}. Phí đăng ${listing.fee || MARKET_FEE_COINS} xu không hoàn.` });
   } catch (err) {
     Object.assign(marketState, { error: errText(err), okMsg: '' });
   } finally {
@@ -6212,7 +6309,7 @@ function renderMarketDialog() {
         ${picked.status !== 'active' ? ''
           : picked.isMine
             ? `<button type="button" class="btn-block mkt-recall" data-mkt-cancel="${esc(picked.id)}"${marketBusy ? ' disabled' : ''}>Thu hồi, không bán nữa</button>
-              <div class="mkt-recall-note">Phí đăng ${MARKET_FEE_COINS} xu đã trả khi đăng bán, thu hồi không được hoàn.</div>`
+              <div class="mkt-recall-note">Phí đăng ${picked.fee || MARKET_FEE_COINS} xu đã trả khi đăng bán, thu hồi không được hoàn.</div>`
             : (picked.type === 'bikip' && bikipAlreadyUnlocked(picked.move)
               ? '<button type="button" class="ghost btn-block" disabled>Bạn đã mở khóa bí kíp này</button>'
               : `<button type="button" class="primary btn-block" data-mkt-buy="${esc(picked.id)}"${marketBusy ? ' disabled' : ''}>Mua ngay · ${fmtNum(picked.price)} xu</button>`)}
@@ -6237,7 +6334,7 @@ function renderMarketDialog() {
       </div>
       ${selected ? `<div class="mkt-sell-detail">${isPkm || isSerum ? marketDetailHtml(selected.sub) : marketBikipDetailHtml(selected.move)}</div>` : ''}
       <div class="mkt-sell-row">
-        <input id="mktPriceInput" class="tool-search tnum" type="number" min="${MARKET_MIN_PRICE}" step="1" value="50" aria-label="Giá bán (xu)" placeholder="Giá > 20 xu">
+        <input id="mktPriceInput" class="tool-search tnum" type="number" min="${MARKET_MIN_PRICE}" step="1" value="50" aria-label="Giá bán (xu)" placeholder="Giá ≥ ${MARKET_MIN_PRICE} xu">
         <button type="button" class="primary btn-sm" id="btnMktListSubmit"${marketBusy ? ' disabled' : ''}>Đăng bán · trả ${MARKET_FEE_COINS} xu</button>
       </div>
       <div class="mkt-sell-note">Phí đăng ${MARKET_FEE_COINS} xu/lần, không hoàn. ${isPkm ? 'Pokémon' : (isSerum ? 'Ống huyết thanh' : 'Mảnh')} rời ${isPkm ? 'Box' : 'kho'} trong lúc rao bán; bán được thì nhận đủ giá, sau ${MARKET_LISTING_DAYS} ngày chưa bán thì tự trở về.</div>
@@ -6253,7 +6350,7 @@ function renderMarketDialog() {
     <div class="mkt-head">
       <div>
         <h2>${esc(title)}</h2>
-        <div class="mkt-rules">Phí đăng ${MARKET_FEE_COINS} xu/lần · Giá &gt; ${MARKET_FEE_COINS} xu · Tối đa ${MARKET_LISTING_DAYS} ngày</div>
+        <div class="mkt-rules">Phí đăng ${MARKET_FEE_COINS} xu/lần · Giá tối thiểu ${MARKET_MIN_PRICE} xu · Tối đa ${MARKET_LISTING_DAYS} ngày</div>
       </div>
       <button type="button" class="ghost btn-sm" data-mkt-close aria-label="Đóng">✕</button>
     </div>
@@ -6300,10 +6397,10 @@ $('marketDialog')?.addEventListener('input', (e) => {
   }
   if (e.target?.id !== 'mktPriceInput') return;
   const price = Math.floor(Number(e.target.value) || 0);
-  const ok = price > MARKET_FEE_COINS;
+  const ok = price >= MARKET_MIN_PRICE;
   const netEl = $('mktNetRecv');
   if (netEl) {
-    netEl.textContent = ok ? `${fmtNum(price)} xu` : `Giá phải > ${MARKET_FEE_COINS} xu`;
+    netEl.textContent = ok ? `${fmtNum(price)} xu` : `Giá tối thiểu ${MARKET_MIN_PRICE} xu`;
     netEl.style.color = ok ? 'var(--ok-muted)' : 'var(--bad-muted)';
   }
 });
@@ -6394,8 +6491,8 @@ $('marketDialog')?.addEventListener('click', (e) => {
       renderMarketDialog();
       return;
     }
-    if (!Number.isFinite(price) || price <= MARKET_FEE_COINS) {
-      marketState.error = `Giá bán không được từ ${MARKET_FEE_COINS} xu trở xuống! Vui lòng đặt tối thiểu ${MARKET_MIN_PRICE} xu.`;
+    if (!Number.isFinite(price) || price < MARKET_MIN_PRICE) {
+      marketState.error = `Giá bán không được thấp hơn ${MARKET_MIN_PRICE} xu! Vui lòng đặt tối thiểu ${MARKET_MIN_PRICE} xu.`;
       marketState.okMsg = '';
       renderMarketDialog();
       return;

@@ -3172,6 +3172,30 @@ button:focus-visible {
   border-color: rgba(236, 72, 153, 0.55) !important;
   box-shadow: 0 0 14px rgba(168, 85, 247, 0.22);
 }
+.rebirth-ready-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.92), rgba(217, 119, 6, 0.92));
+  color: #161108;
+  border: 1px solid rgba(254, 240, 138, 0.8);
+  box-shadow: 0 0 10px rgba(245, 158, 11, 0.4);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.rebirth-ready-badge.box-pos {
+  margin-top: 2px;
+  font-size: 9px;
+  padding: 1px 6px;
+}
+.squad-card.has-rebirth, .mon.has-rebirth {
+  border-color: rgba(251, 191, 36, 0.58) !important;
+  box-shadow: 0 0 14px rgba(245, 158, 11, 0.22);
+}
 .fuse-card {
   margin-top: 10px;
   padding: 12px;
@@ -3274,6 +3298,7 @@ button:focus-visible {
 .d-items{display:flex;gap:6px}
 .d-item-btn{flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;gap:5px;min-height:32px;padding:3px 8px;border-radius:10px;border:1px solid rgba(56,189,248,.5);background:rgba(56,189,248,.14);color:#e0f2fe;font:inherit;font-size:12.5px;font-weight:700;white-space:nowrap;cursor:pointer}
 .d-item-btn.is-nature{border-color:rgba(192,132,252,.5);background:rgba(192,132,252,.15);color:#f3e8ff}
+.d-item-btn.is-rebirth{border-color:rgba(251,191,36,.65);background:linear-gradient(135deg,rgba(245,158,11,.24),rgba(217,119,6,.22));color:#fef3c7}
 .d-item-btn img{width:20px;height:20px;object-fit:contain}
 .d-item-btn:disabled{opacity:.5;cursor:wait}
 .d-item-btn:not(:disabled):hover{filter:brightness(1.12)}

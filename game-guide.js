@@ -445,7 +445,7 @@
         {
           heading: 'Điều kiện & Hiệu quả',
           bullets: [
-            'Pokémon phải ở bậc tiến hóa cuối, đạt Lv.100 và đang nằm trong Đội hình chính (ô #1–#6).',
+            'Pokémon phải ở bậc tiến hóa cuối, đạt Lv.100 (trên live: nằm trong Đội hình #1–#6; trên web: cả Đội hình & Box).',
             'Không thể trùng sinh trong lúc bạn đang tham gia vòng PvP / Rank, và Pokémon dạng Rocket Shadow không thể trùng sinh.',
             'Mỗi lần trùng sinh: Pokémon quay về Lv.1 và tăng +1★.',
             'Mỗi sao cộng +5% tổng chỉ số — tối đa 5★ (+25% tổng chỉ số).',
@@ -453,10 +453,11 @@
           ],
         },
         {
-          heading: 'Cách thực hiện trên live',
+          heading: 'Cách thực hiện trên live & web',
           steps: [
-            { label: 'Gửi yêu cầu', text: 'Chat "trungsinh [số ô 1-6]", ví dụ "trungsinh 3".' },
-            { label: 'Xác nhận trong 30 giây', text: 'Chat lại kèm chữ khác (để TikTok không ẩn bình luận trùng), ví dụ "trungsinh 3 ok".' },
+            { label: 'Trên Web Portal', text: 'Khi Pokémon đạt Lv.100 (bậc cuối, chưa max ★5, không phải Rocket Shadow), thẻ sẽ hiện tag 🔱 Trùng sinh — mở chi tiết và bấm "🔱 Trùng sinh → ★N" để xác nhận.' },
+            { label: 'Gửi yêu cầu (live)', text: 'Chat "trungsinh [số ô 1-6]", ví dụ "trungsinh 3".' },
+            { label: 'Xác nhận trong 30 giây (live)', text: 'Chat lại kèm chữ khác (để TikTok không ẩn bình luận trùng), ví dụ "trungsinh 3 ok".' },
           ],
         },
       ],
@@ -587,16 +588,16 @@
       cat: 'web',
       icon: '🏪',
       title: 'Sàn trao đổi, Điểm danh & Xu',
-      short: 'Phí đăng bán 20 xu, hạn 7 ngày, 3 gian hàng Chợ, điểm danh hằng ngày và quy đổi xu.',
-      tags: ['chợ', 'sàn trao đổi', 'market', 'phí', '20 xu', '7 ngày', 'điểm danh', 'xu', 'ủng hộ', 'nạp'],
+      short: 'Phí đăng bán 5 xu, giá tối thiểu 10 xu, hạn 7 ngày, 3 gian hàng Chợ, điểm danh hằng ngày và quy đổi xu.',
+      tags: ['chợ', 'sàn trao đổi', 'market', 'phí', '5 xu', '7 ngày', 'điểm danh', 'xu', 'ủng hộ', 'nạp'],
       intro: 'Sàn trao đổi giúp người chơi mua bán trực tiếp Pokémon, Mảnh Bí Kíp và Ống Huyết Thanh R bằng xu.',
       sections: [
         {
           heading: 'Quy định Sàn trao đổi (Chợ)',
           bullets: [
             'Gồm 3 cửa: Pokémon, Mảnh Bí Kíp và Huyết Thanh R (Cỗ máy huyết thanh đã ghép không đăng bán).',
-            'Xem chợ và mua hàng không tốn phí đăng. Phí đăng bán: 20 xu/lần (không hoàn lại kể cả khi thu hồi hoặc hết hạn).',
-            'Giá bán tối thiểu: 21 xu (tối đa 1.000.000 xu).',
+            'Xem chợ và mua hàng không tốn phí đăng. Phí đăng bán: 5 xu/lần (không hoàn lại kể cả khi thu hồi hoặc hết hạn).',
+            'Giá bán tối thiểu: 10 xu (tối đa 1.000.000 xu).',
             'Mỗi gian hàng treo tối đa 7 ngày; hết hạn mà chưa ai mua sẽ tự động trả đồ về kho người bán.',
           ],
         },
