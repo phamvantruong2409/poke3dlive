@@ -18,7 +18,7 @@
   <script>
     // Phiên bản cổng web & tự động tải lại khi có bản mới (tránh người chơi giữ tab/cache cũ).
     (function () {
-      const CUR = '20261221r3';
+      const CUR = '20261221r6';
       window.PKM_PORTAL_VERSION = CUR;
       if (location.protocol !== 'http:' && location.protocol !== 'https:') return;
       const RELOAD_KEY = 'pkm_portal_reloaded_v';
@@ -164,11 +164,11 @@
     // Giải Pokémon Champions: banner + kết quả hiện tới hết 20/12. Hạn gửi đội hình (00:00 ngày 19/12) do máy chủ quyết định.
     window.PKM_CHAMPIONS_ON = Date.now() < Date.parse('2026-12-21T00:00:00+07:00');
   </script>
-  <link rel="stylesheet" href="style.css?v=20261221r3">
-  <link rel="stylesheet" href="lobby-v2.css?v=20261221r3">
-  <link rel="stylesheet" href="christmas-event.css?v=20261221r3">
-  <link rel="stylesheet" href="rocket-event.css?v=20261221r3">
-  <link rel="stylesheet" href="cup-bracket.css?v=20261221r3">
+  <link rel="stylesheet" href="style.css?v=20261221r6">
+  <link rel="stylesheet" href="lobby-v2.css?v=20261221r6">
+  <link rel="stylesheet" href="christmas-event.css?v=20261221r6">
+  <link rel="stylesheet" href="rocket-event.css?v=20261221r6">
+  <link rel="stylesheet" href="cup-bracket.css?v=20261221r6">
 </head>
 <body>
   <div class="bg-grid" aria-hidden="true"></div>
@@ -275,7 +275,7 @@
               <span>ID TikTok</span>
               <span class="input-wrap has-prefix">
                 <span class="input-prefix" aria-hidden="true">@</span>
-                <input name="tiktok" autocomplete="username" placeholder="ten_tiktok" required>
+                <input name="tiktok" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="text" placeholder="ten_tiktok" required>
               </span>
             </label>
             <label class="field">
@@ -294,7 +294,7 @@
               <span>ID TikTok của bạn</span>
               <span class="input-wrap has-prefix">
                 <span class="input-prefix" aria-hidden="true">@</span>
-                <input name="tiktok" autocomplete="username" placeholder="ten_tiktok (không cần @)" required>
+                <input name="tiktok" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="text" placeholder="ten_tiktok (không cần @)" required>
               </span>
             </label>
             <label class="field">
@@ -349,6 +349,10 @@
 
     <!-- Cổng chính sau khi đăng nhập: Trang chủ Hub + 6 đề mục + Tra cứu -->
     <section id="viewProfile" hidden>
+      <div id="profileLoadStatus" class="welcome" role="status" hidden>
+        <p id="profileLoadMsg"></p>
+        <button id="btnRetryProfile" type="button" class="primary">Thử tải hồ sơ lại</button>
+      </div>
 
       <!-- 0. Trang chủ Hub (Banner Sự Kiện + 6 ô Công Cụ + Tra cứu, vừa khít 1 màn hình) -->
       <div id="tabHome" class="hub-screen">
@@ -560,7 +564,7 @@
           </div>
           <div class="welcome-body">
             <b>Bạn chưa có Pokémon nào</b>
-            <p>Hãy vào buổi live Poke3D Live trên TikTok bằng đúng ID này và tham gia chơi. Khi bạn có Pokémon đầu tiên, đội hình, chỉ số, chiêu và bí kíp sẽ tự hiện ở đây mà không cần tải lại trang.</p>
+            <p>Hãy vào buổi live Poke3D Live trên TikTok bằng đúng ID này và tham gia chơi để nhận Pokémon đầu tiên. Trong lúc chờ, bạn vẫn điểm danh, mua đồ và dùng chợ trên web như bình thường; mọi thứ nhận được sẽ có sẵn khi bạn vào live.</p>
             <div class="welcome-actions">
               <button type="button" class="ghost btn-sm" id="btnGoBoard">Xem bảng xếp hạng tuần</button>
             </div>
@@ -1051,20 +1055,20 @@
   </main>
   </div>
 
-  <script src="config.js?v=20261221r3"></script>
-  <script src="form-art.js?v=20261221r3"></script>
-  <script src="thumbs-3d/index.js?v=20261221r3"></script>
-  <script src="rank-medals.js?v=20261221r3"></script>
-  <script src="pvp-abilities.js?v=20261221r3"></script>
-  <script src="move-effects-catalog.js?v=20261221r3"></script>
-  <script src="bikip-catalog.js?v=20261221r3"></script>
-  <script src="mega-forms-catalog.js?v=20261221r3"></script>
-  <script src="type-chart.js?v=20261221r3"></script>
-  <script src="exp-rules.js?v=20261221r3"></script>
-  <script src="cup-bracket.js?v=20261221r3"></script>
-  <script src="rocket-shadow-catalog.js?v=20261221r3"></script>
-  <script src="christmas-catalog.js?v=20261221r3"></script>
-  <script src="game-guide.js?v=20261221r3"></script>
-  <script type="module" src="app.js?v=20261221r3"></script>
+  <script src="config.js?v=20261221r6"></script>
+  <script src="form-art.js?v=20261221r6"></script>
+  <script src="thumbs-3d/index.js?v=20261221r6"></script>
+  <script src="rank-medals.js?v=20261221r6"></script>
+  <script src="pvp-abilities.js?v=20261221r6"></script>
+  <script src="move-effects-catalog.js?v=20261221r6"></script>
+  <script src="bikip-catalog.js?v=20261221r6"></script>
+  <script src="mega-forms-catalog.js?v=20261221r6"></script>
+  <script src="type-chart.js?v=20261221r6"></script>
+  <script src="exp-rules.js?v=20261221r6"></script>
+  <script src="cup-bracket.js?v=20261221r6"></script>
+  <script src="rocket-shadow-catalog.js?v=20261221r6"></script>
+  <script src="christmas-catalog.js?v=20261221r6"></script>
+  <script src="game-guide.js?v=20261221r6"></script>
+  <script type="module" src="app.js?v=20261221r6"></script>
 </body>
 </html>

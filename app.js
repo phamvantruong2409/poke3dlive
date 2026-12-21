@@ -1,6 +1,6 @@
 // Cổng người chơi Poke3D Live — đăng ký bằng ID TikTok + mật khẩu, xác minh bằng mã bình luận, xem hồ sơ realtime.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261221r3';
+import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261221r6';
 
 const CFG = window.PKM_PORTAL_CONFIG || {};
 const $ = (id) => document.getElementById(id);
@@ -1013,7 +1013,7 @@ $('formLogin').addEventListener('submit', async (e) => {
   try {
     const { data: email, error } = await sb.rpc('login_email', { p_tiktok_id: id });
     if (error) throw error;
-    if (!email) throw new Error('ID này chưa có tài khoản. Hãy bấm "Tạo tài khoản".');
+    if (!email) throw new Error(`Không tìm thấy tài khoản cho ID @${id}. Hãy kiểm tra đúng ID TikTok (không phải tên hiển thị) và đường link web bạn đã dùng để đăng ký.`);
     const { error: e2 } = await sb.auth.signInWithPassword({ email, password: f.password.value });
     if (e2) throw new Error(/invalid/i.test(e2.message) ? 'Sai mật khẩu.' : e2.message);
     f.reset();
@@ -1194,15 +1194,34 @@ function endOptimistic({ reconcile = false, tiktokId = myId } = {}) {
 async function loadProfile(tiktokId, { force = false } = {}) {
   if (!tiktokId) return;
   if (optimisticInFlight > 0 && !force) return;
-  const { data, error } = await sb.from('player_profiles').select('*').eq('tiktok_id', tiktokId).maybeSingle();
-  if (error || tiktokId !== myId) return;
-  if (optimisticInFlight > 0 && !force) {
-    deferredProfileRow = { tiktokId, data };
-    return;
+  try {
+    const { data, error } = await sb.from('player_profiles').select('*').eq('tiktok_id', tiktokId).maybeSingle();
+    if (tiktokId !== myId) return;
+    if (error) throw error;
+    if (optimisticInFlight > 0 && !force) {
+      deferredProfileRow = { tiktokId, data };
+      return;
+    }
+    if (!force && lastProfileId === tiktokId && lastProfileStamp === (data?.updated_at || '')) return;
+    renderProfile(tiktokId, data);
+    if ($('profileLoadStatus')) $('profileLoadStatus').hidden = true;
+  } catch (err) {
+    if (tiktokId !== myId) return;
+    // A failed render must remain eligible for the next poll, even when the row did not change.
+    lastProfileId = '';
+    lastProfileStamp = '';
+    console.error('Không tải được hồ sơ', err);
+    if ($('profileLoadMsg')) $('profileLoadMsg').textContent = `Đã đăng nhập @${tiktokId}, nhưng chưa tải được hồ sơ: ${errText(err)}. Nếu vẫn lỗi, hãy gửi ảnh thông báo này.`;
+    if ($('profileLoadStatus')) $('profileLoadStatus').hidden = false;
   }
-  if (!force && lastProfileId === tiktokId && lastProfileStamp === (data?.updated_at || '')) return;
-  renderProfile(tiktokId, data);
 }
+
+$('btnRetryProfile')?.addEventListener('click', async (e) => {
+  const btn = e.currentTarget;
+  btn.disabled = true;
+  try { await loadProfile(myId, { force: true }); }
+  finally { btn.disabled = false; }
+});
 
 async function checkProfileUpdate(tiktokId) {
   if (optimisticInFlight > 0) return;
@@ -1702,7 +1721,8 @@ function renderProfile(tiktokId, row) {
   $('pHandle').textContent = '@' + tiktokId;
   syncCoinDisplay(d);
   $('pUpdated').textContent = formatUpdatedAt(row?.updated_at) || 'chưa có dữ liệu';
-  $('emptyMsg').hidden = Boolean(d);
+  // Chưa có Pokémon (kể cả hồ sơ trống tạo lúc đăng ký web, chưa lên live): vẫn dùng web bình thường, chỉ nhắc vào live.
+  $('emptyMsg').hidden = Boolean(d) && [...(d.team || []), ...(d.box || []), ...(d.cup?.mons || [])].some(Boolean);
   $('viewProfile').classList.toggle('no-data', !d);
   if (!d) {
     lastProfile = null;
@@ -4305,7 +4325,7 @@ function getOwnedDexCounts() {
 
 function loadPokedex() {
   if (cxDexEntries || cxDexLoading) return cxDexLoading;
-  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261221r3').trim());
+  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261221r6').trim());
   cxDexLoading = fetch(`assets/pokedex.json?v=${dexVer}`)
     .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
     .then((rows) => {
