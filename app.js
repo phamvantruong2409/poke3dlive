@@ -1,6 +1,6 @@
 // Cổng người chơi Poke3D Live — đăng ký bằng ID TikTok + mật khẩu, xác minh bằng mã bình luận, xem hồ sơ realtime.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261221r6';
+import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261222r5';
 
 const CFG = window.PKM_PORTAL_CONFIG || {};
 const $ = (id) => document.getElementById(id);
@@ -715,6 +715,7 @@ const ERR_VI = {
   invalid_ball_pref: 'Bóng không hợp lệ, hãy tải lại trang.',
   checkin_closed: 'Hôm nay không có quà điểm danh (sự kiện từ 16/12 đến 25/12).',
   champion_closed: 'Đã khóa đăng ký và đội hình.',
+  champion_full: 'Giải đã đủ 32 người đăng ký.',
   no_serum: 'Không còn ống huyết thanh này trong túi.',
   not_enough_serum: 'Cần đủ 10 ống huyết thanh cùng loài để ghép 1 cỗ máy.',
   no_machine: 'Bạn chưa có cỗ máy huyết thanh này trong túi.',
@@ -758,8 +759,51 @@ const errText = (err) => {
   return k ? ERR_VI[k] : m;
 };
 
+// Avatar người chơi (có khung rank) cạnh logo, trên điện thoại thay logo; bấm mở Hồ sơ.
+// Chỉ hiện khi đã vào được hồ sơ của mình.
+function setTopAvatar(name, url, points = 0) {
+  const btn = $('topAvatar');
+  if (!btn) return;
+  btn.closest('.brand')?.classList.toggle('has-avatar', name != null);
+  if (name == null) {
+    btn.hidden = true;
+    return;
+  }
+  const slot = $('topAvatarAv');
+  const label = String(name || '?').trim() || '?';
+  const key = `${label}|${url || ''}|${RANK ? RANK.getTier(points).id : ''}`;
+  if (slot.dataset.key !== key) {
+    slot.dataset.key = key;
+    slot.innerHTML = RANK
+      ? RANK.avatarFrameHtml({ points }, { variant: 'top', name: label, avatarUrl: url || '' })
+      : avatarHtml(label, url);
+  }
+  btn.title = `Hồ sơ của ${label}`;
+  btn.hidden = false;
+}
+
+let soonToastTimer = 0;
+function showComingSoon(label) {
+  let el = $('soonToast');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'soonToast';
+    el.className = 'soon-toast';
+    el.setAttribute('role', 'status');
+    el.setAttribute('aria-live', 'polite');
+    document.body.appendChild(el);
+  }
+  el.innerHTML = `<b>${esc(label)}</b><span>Coming soon</span>`;
+  el.classList.remove('on');
+  void el.offsetWidth;
+  el.classList.add('on');
+  clearTimeout(soonToastTimer);
+  soonToastTimer = setTimeout(() => el.classList.remove('on'), 2200);
+}
+
 async function route() {
   stopLive();
+  setTopAvatar(null);
   if (isMaintenanceActive()) {
     $('who').hidden = true;
     if ($('coinBadge')) $('coinBadge').hidden = true;
@@ -799,6 +843,10 @@ async function route() {
   if (acc) {
     $('who').hidden = false;
     $('whoName').textContent = '@' + acc.tiktok_id;
+    const sameMe = myId === acc.tiktok_id;
+    setTopAvatar(sameMe && lastProfileRow?.display_name ? lastProfileRow.display_name : acc.tiktok_id,
+      sameMe ? lastProfileRow?.avatar_url || '' : '',
+      sameMe ? currentRank(lastProfile).points : 0);
     show('viewProfile');
     if (myId !== acc.tiktok_id) {
       resetMarket();
@@ -1716,6 +1764,7 @@ function renderProfile(tiktokId, row) {
   const displayName = row?.display_name || tiktokId;
   if (myId === tiktokId) {
     syncOnlinePresence({ tiktokId, displayName: row?.display_name || '' });
+    setTopAvatar(displayName, row?.avatar_url || '', currentRank(d).points);
   }
   $('pName').textContent = displayName;
   $('pHandle').textContent = '@' + tiktokId;
@@ -3617,6 +3666,7 @@ function switchProfileTab(name, { restoreScrollY = null } = {}) {
     x.classList.toggle('on', on);
     x.setAttribute('aria-selected', on ? 'true' : 'false');
   });
+  $('topAvatar')?.classList.toggle('is-on', target === 'me');
   const tabMap = {
     home: 'tabHome',
     me: 'tabMe',
@@ -3665,10 +3715,15 @@ document.querySelectorAll('[data-go-tab]').forEach((b) => b.addEventListener('cl
     cxLimit = 60;
     document.querySelectorAll('[data-cx-tab]').forEach((x) => x.classList.toggle('on', x.dataset.cxTab === cxTab));
   }
+  if (b.dataset.goShopCat) {
+    shopCat = b.dataset.goShopCat;
+    applyShopCat();
+  }
   switchProfileTab(b.dataset.goTab);
 }));
 document.querySelectorAll('[data-me-tab]').forEach((t) => t.addEventListener('click', () => switchMeTab(t.dataset.meTab)));
 $('coinBadge')?.addEventListener('click', () => switchProfileTab('topup'));
+$('hubLab')?.addEventListener('click', () => showComingSoon('Trung tâm nghiên cứu'));
 $('btnGoBoard')?.addEventListener('click', () => switchProfileTab('board'));
 
 $('btnTopCodex')?.addEventListener('click', () => {
@@ -4325,7 +4380,7 @@ function getOwnedDexCounts() {
 
 function loadPokedex() {
   if (cxDexEntries || cxDexLoading) return cxDexLoading;
-  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261221r6').trim());
+  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261222r5').trim());
   cxDexLoading = fetch(`assets/pokedex.json?v=${dexVer}`)
     .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
     .then((rows) => {
@@ -5110,7 +5165,7 @@ function syncCoinDisplay(d) {
   if ($('topupBalance')) $('topupBalance').textContent = fmtNum(currentCoins);
   // Đã dùng ưu đãi ủng hộ đầu → trang chủ hiển thị mức thường
   const firstUsed = hasUsedFirstTopup(d);
-  if ($('hubTopupBadge')) $('hubTopupBadge').textContent = firstUsed ? '50 xu · 50k' : 'Ủng hộ đầu 50 xu · 20k';
+  if ($('hubTopupBadge')) $('hubTopupBadge').innerHTML = firstUsed ? '50 xu · 50k' : '<span class="t-long">Ủng hộ đầu </span>50 xu · 20k';
   checkActiveInvoicePaid(d);
 }
 
@@ -7359,10 +7414,10 @@ $('checkinDialog')?.addEventListener('click', (e) => {
   else if (e.target.closest('[data-ck-bag]')) { $('checkinDialog').close(); switchProfileTab('bag'); }
 });
 
-// ---- Giải đấu Pokémon Champions 19/12: đội hình + danh sách + nhánh đấu nằm ở máy chủ (supabase/portal-champions.sql).
+// ---- Giải đấu Pokémon Champions 26/12: đội hình + danh sách + nhánh đấu nằm ở máy chủ (supabase/portal-champions.sql).
 // Pokémon trong đội giải rời Túi / Box sang lastProfile.cup; sửa đội được tới lúc khóa sổ.
 const CHAMPION_OFF = () => ({
-  open: false, joined: false, mySquad: null, players: [], legends: new Set(), bracket: null, known: null,
+  open: false, joined: false, mySquad: null, players: [], max: 32, legends: new Set(), bracket: null, known: null,
   loaded: false, busy: false, msg: '', ok: false, pick: null, tab: '', peek: -1, demoSeen: false,
 });
 const champion = { id: '', ...CHAMPION_OFF() };
@@ -7376,6 +7431,8 @@ const championPool = () => [
 ].filter(Boolean);
 const championDirty = () => Boolean(champion.pick) && champion.pick.join() !== championSaved().join();
 const championNamed = () => champion.players.some((p) => p.tiktokId === myId); // đã ghi tên (kể cả bản cũ chưa có đội hình)
+// Đủ người: chỉ chặn người chưa có tên; người đã đăng ký vẫn đổi đội hình được.
+const championFull = () => champion.players.length >= champion.max && !championNamed();
 
 function applyChampion(data) {
   const keep = championDirty();
@@ -7383,6 +7440,7 @@ function applyChampion(data) {
     open: Boolean(data?.open), joined: Boolean(data?.joined), loaded: true,
     mySquad: Array.isArray(data?.mySquad) && data.mySquad.length === 6 ? data.mySquad : null,
     players: Array.isArray(data?.players) ? data.players : [],
+    max: Number(data?.max) || 32,
     legends: new Set((data?.legends || []).map(Number)),
     bracket: data?.bracket?.players?.length && data.bracket.status !== 'stopped' ? data.bracket : null,
   });
@@ -7409,6 +7467,7 @@ function refreshChampion() {
   const { joined, bracket, open, loaded } = champion;
   if ($('championCta')) {
     $('championCta').textContent = bracket ? 'Xem nhánh đấu' : loaded && !open ? 'Xem tuyển thủ'
+      : loaded && championFull() ? `Đã đủ ${champion.max}/${champion.max}`
       : joined ? '✓ Đã gửi đội hình' : championNamed() ? 'Gửi đội hình' : 'Đăng ký thi đấu';
     $('championCta').classList.toggle('is-joined', joined && !bracket);
   }
@@ -7455,15 +7514,18 @@ function championSquadTab() {
   }).join('');
   const left = 6 - picked.length;
   const dirty = championDirty();
+  const full = championFull();
   const label = champion.busy ? 'Đang xử lý…' : !champion.loaded ? 'Đang tải…'
+    : full ? `Đã đủ ${champion.max} người đăng ký`
     : !hasMin ? `Cần đủ 10 Pokémon (đang có ${fmtNum(pool.length)})`
       : left ? `Chọn thêm ${left} Pokémon`
         : champion.joined ? (dirty ? 'Lưu đội hình mới' : '✓ Đã gửi đội hình') : 'Đăng ký thi đấu';
-  const can = champion.loaded && !champion.busy && hasMin && !left && (dirty || !champion.joined);
+  const can = champion.loaded && !champion.busy && !full && hasMin && !left && (dirty || !champion.joined);
   const canCancel = champion.loaded && !champion.busy && (champion.joined || championNamed());
   return `
     <div class="cp-slots"><div><small>Mặc định Vòng 1</small><div>${[0, 1, 2].map(slot).join('')}</div></div><div><small>Thêm từ Tứ kết</small><div>${[3, 4, 5].map(slot).join('')}</div></div></div>
-    <p class="cp-note">Chọn 6 con khác loài từ <b>Túi &amp; Box</b> (tối đa 1 huyền thoại/huyền ảo). Nếu Túi còn dưới 3 con, hệ thống tự kéo từ Box lên đủ 3. Vào trận live vẫn đổi được con ra sân bằng lệnh <b>chon</b> / <b>dau</b>. Sửa hoặc hủy được tới 00:00 ngày 19/12.</p>
+    ${full ? `<p class="cp-empty">Giải đã đủ <b>${champion.max} người</b> đăng ký. Hẹn bạn mùa sau, hoặc vào live xem và dự đoán nhé!</p>` : ''}
+    <p class="cp-note">Chọn 6 con khác loài từ <b>Túi &amp; Box</b> (tối đa 1 huyền thoại/huyền ảo). Nếu Túi còn dưới 3 con, hệ thống tự kéo từ Box lên đủ 3. Vào trận live vẫn đổi được con ra sân bằng lệnh <b>chon</b> / <b>dau</b>. Sửa hoặc hủy được tới 00:00 ngày 26/12.</p>
     ${!hasMin ? `<div class="cp-empty cp-need">Bạn cần có đủ ít nhất <b>10 Pokémon</b> trong Túi và Box để đăng ký thi đấu (hiện có <b>${fmtNum(pool.length)}</b> con). Hãy vào live bắt tiếp hoặc vào Shop / Chợ mua thêm Pokémon!<button type="button" class="ghost btn-sm cp-shop-btn" data-cp-shop>Vào Shop / Chợ</button></div>` : ''}
     <div class="cp-grid">${rows}</div>
     ${championMsg()}
@@ -7548,7 +7610,7 @@ function championBracketDemo(animate) {
   return `
     <div class="cp-demo-head">
       <span class="cp-demo-badge">Minh họa</span>
-      <p>Nhánh đấu chính thức mở khi giải bắt đầu, <b>20:00 Thứ Bảy 19/12</b>.</p>
+      <p>Nhánh đấu chính thức mở khi giải bắt đầu, <b>20:00 Thứ Bảy 26/12</b>.</p>
     </div>
     <div class="cp-demo-card">
       <svg class="cbk-svg cp-demo-svg" viewBox="0 0 400 390" role="img" aria-label="Minh họa nhánh đấu Pokémon Champions">
@@ -7621,6 +7683,7 @@ function championRulesTab() {
       ${prize('Top 3, 4', '1 Ultra Ball, 2 Đá Đổi Tính Cách, 1 Kẹo EXP Vừa')}
     </ul>
     <ul class="cp-rules">
+      <li>Giới hạn <b>${champion.max} người</b> đăng ký, ai đăng ký trước có suất trước. Đã có tên thì vẫn đổi được đội hình khi giải đã đủ người, nhưng <b>đổi đội hình hoặc hủy rồi đăng ký lại sẽ bị xếp xuống cuối danh sách</b>.</li>
       <li>Cần đủ ít nhất <b>10 Pokémon</b> (Túi + Box) để đăng ký. Chọn tự do 6 con khác loài từ Túi &amp; Box, tối đa 1 huyền thoại hoặc huyền ảo.</li>
       <li>Loại trực tiếp, mỗi cặp đánh 1 trận. Trước mỗi trận có vòng chọn đội ra sân: Vòng sơ loại &amp; Vòng 16 đội đánh <b>3v3</b> — chat <b>chon 2 3 1</b> (chọn 3 trong 6 con, ô đầu ra trước) hoặc <b>dau 2</b>; từ Tứ kết đánh cả <b>6v6</b> — chat <b>dau 3</b> hoặc <b>chon 3 1 2...</b> chọn con ra đầu.</li>
       <li>Mọi Pokémon về Lv.50, không tiến hóa trong giải. Sao trùng sinh và bí kíp vẫn tính.</li>
@@ -7628,13 +7691,13 @@ function championRulesTab() {
       <li>Quà tặng không có tác dụng trong trận. Vắng mặt thì Pokémon vẫn tự đánh theo thứ tự mặc định.</li>
       <li>Hòa trận thì hệ thống xét số Pokémon còn sống và tổng % máu còn lại để phân định người đi tiếp.</li>
       <li>Giải luôn chốt nhánh chính <b>16 đội</b>: nếu dưới 16 người, hệ thống tự bù máy (lực chiến không vượt quá người chơi). Từ <b>17 đến 32 người</b>, hệ thống mở <b>vòng sơ loại Play-in</b> để chọn đúng 16 đội, không ai bị loại lẻ.</li>
-      <li>Pokémon đã gửi tạm rời Túi / Box (nếu Túi còn dưới 3 con, hệ thống tự kéo từ Box lên đủ 3). Đăng ký và đội hình đã khóa từ <b>00:00 ngày 19/12</b>; khi bị loại hoặc giải kết thúc Pokémon tự về lại kho.</li>
+      <li>Pokémon đã gửi tạm rời Túi / Box (nếu Túi còn dưới 3 con, hệ thống tự kéo từ Box lên đủ 3). Đăng ký và đội hình đã khóa từ <b>00:00 ngày 26/12</b>; khi bị loại hoặc giải kết thúc Pokémon tự về lại kho.</li>
     </ul>`;
 }
 
 function renderChampion() {
-  const tabs = [...(champion.bracket ? [['bracket', 'Nhánh đấu']] : []), ['squad', 'Đội của tôi'], ['list', `Tuyển thủ ${champion.players.length || ''}`], ['rules', 'Luật & quà'], ...(champion.bracket ? [] : [['bracket', 'Nhánh đấu']])];
-  if (!champion.tab && champion.loaded) champion.tab = champion.bracket ? 'bracket' : champion.open ? 'squad' : 'list';
+  const tabs = [...(champion.bracket ? [['bracket', 'Nhánh đấu']] : []), ['squad', 'Đội của tôi'], ['list', `Tuyển thủ ${champion.players.length}/${champion.max}`], ['rules', 'Luật & quà'], ...(champion.bracket ? [] : [['bracket', 'Nhánh đấu']])];
+  if (!champion.tab && champion.loaded) champion.tab = champion.bracket ? 'bracket' : champion.open && !championFull() ? 'squad' : 'list';
   const tab = champion.tab || 'squad';
   const host = $('championDetail');
   const keep = host.dataset.tab === tab;
@@ -7646,7 +7709,7 @@ function renderChampion() {
   host.innerHTML = `
     <div class="cp-hero">
       <h2 class="ch-title"><small>Pokémon</small><b>Champions</b></h2>
-      <p class="cp-info">20:00 Thứ Bảy 19/12 trên live</p>
+      <p class="cp-info">20:00 Thứ Bảy 26/12 trên live</p>
       <button type="button" class="ghost btn-sm" data-cp-close aria-label="Đóng">✕</button>
     </div>
     <div class="cp-tabs" role="tablist">${tabs.map(([id, name]) => `<button type="button" role="tab" data-cp-tab="${id}" aria-selected="${id === tab}">${esc(name)}</button>`).join('')}</div>
@@ -7672,10 +7735,14 @@ async function saveChampion() {
   const id = myId;
   const uids = [...champion.pick];
   const first = !champion.joined;
-  if (first && !(await askConfirm({
+  if (!(await askConfirm(first ? {
     title: 'Gửi 6 Pokémon vào giải?',
-    note: 'Chúng tạm rời Túi và Box (nếu Túi còn dưới 3 con sẽ tự kéo từ Box lên). Bạn vẫn có thể đổi đội hoặc Hủy đăng ký trước 00:00 ngày 19/12.',
+    note: 'Chúng tạm rời Túi và Box (nếu Túi còn dưới 3 con sẽ tự kéo từ Box lên). Bạn vẫn có thể đổi đội hoặc Hủy đăng ký trước 00:00 ngày 26/12, nhưng làm vậy sẽ bị xếp xuống cuối danh sách.',
     ok: 'Đăng ký',
+  } : {
+    title: 'Lưu đội hình mới?',
+    note: 'Đổi đội hình (kể cả đổi thứ tự) sẽ xếp bạn xuống cuối danh sách đăng ký, như hủy rồi đăng ký lại.',
+    ok: 'Lưu đội hình',
   }))) return;
   Object.assign(champion, { busy: true, msg: '', ok: false });
   renderChampion();
@@ -7691,7 +7758,7 @@ async function saveChampion() {
       if (id !== myId) return;
       // Chỉ xóa pick tạm sau khi hồ sơ mới đã khớp đội vừa lưu — tránh refresh đọc lastProfile cũ rồi nhảy ngược về đội cũ.
       champion.pick = championSaved().join() === uids.join() ? null : uids;
-      Object.assign(champion, { ok: true, msg: first ? 'Đăng ký thành công. Hẹn gặp bạn 20:00 ngày 19/12!' : 'Đã lưu đội hình mới.' });
+      Object.assign(champion, { ok: true, msg: first ? 'Đăng ký thành công. Hẹn gặp bạn 20:00 ngày 26/12!' : 'Đã lưu đội hình mới.' });
     }
   } catch (err) {
     if (id !== myId) return;
@@ -7710,7 +7777,7 @@ async function cancelChampion() {
   const id = myId;
   if (!(await askConfirm({
     title: 'Hủy đăng ký giải Champions?',
-    note: 'Toàn bộ 6 Pokémon đã gửi sẽ quay lại Túi / Box và tên bạn sẽ được xóa khỏi danh sách tuyển thủ.',
+    note: `Toàn bộ 6 Pokémon đã gửi sẽ quay lại Túi / Box và tên bạn sẽ được xóa khỏi danh sách tuyển thủ. Đăng ký lại sẽ xếp cuối danh sách, và có thể hết suất nếu giải đã đủ ${champion.max} người.`,
     ok: 'Hủy đăng ký',
   }))) return;
   Object.assign(champion, { busy: true, msg: '', ok: false });
