@@ -1,6 +1,6 @@
 // Cổng người chơi Poke3D Live — đăng ký bằng ID TikTok + mật khẩu, xác minh bằng mã bình luận, xem hồ sơ realtime.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261221r1';
+import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261221r2';
 
 const CFG = window.PKM_PORTAL_CONFIG || {};
 const $ = (id) => document.getElementById(id);
@@ -1882,44 +1882,6 @@ function getAvailableFusions(mon, list = activeFusionMons) {
   return PORTAL_FUSION_RECIPES.filter((r) => (dex === r.coreDexId && hasBase(r.partnerDexId)) || (dex === r.partnerDexId && hasBase(r.coreDexId)));
 }
 
-function resolveFusionPairInfo(mon, recipe, list = activeFusionMons) {
-  if (!mon || !recipe) return null;
-  const src = (Array.isArray(list) ? list : []).filter(Boolean);
-  const dex = Number(mon.dexId) || 0;
-  const want = dex === recipe.coreDexId ? recipe.partnerDexId : recipe.coreDexId;
-  const partner = src
-    .filter((x) => x.uid !== mon.uid && !x.formKey && Number(x.dexId) === want)
-    .sort((a, b) => (Number(a.slot) || 9999) - (Number(b.slot) || 9999))[0] || null;
-  if (!partner) return null;
-  const coreMon = dex === recipe.coreDexId ? mon : partner;
-  const partnerMon = dex === recipe.coreDexId ? partner : mon;
-  const coreShiny = Boolean(coreMon.isShiny);
-  const partnerShiny = Boolean(partnerMon.isShiny);
-  const bothShiny = coreShiny && partnerShiny;
-  const oneShiny = coreShiny !== partnerShiny;
-  const shinyLabel = bothShiny
-    ? '✦ 100% Shiny (2 Shiny)'
-    : oneShiny
-      ? '✦ 50% Shiny / 50% Thường'
-      : '';
-  const confirmNote = bothShiny
-    ? 'Cả 2 đều Shiny: 100% ra dạng Shiny ✦.'
-    : oneShiny
-      ? '1 Shiny + 1 Thường: xác suất 50% ra Shiny / 50% dạng Thường.'
-      : '';
-  return {
-    coreMon,
-    partnerMon,
-    coreShiny,
-    partnerShiny,
-    bothShiny,
-    oneShiny,
-    shinyLabel,
-    confirmNote,
-    previewShiny: bothShiny || (oneShiny && Boolean(mon.isShiny)),
-  };
-}
-
 const REBIRTH_MAX_STARS = 5;
 const REBIRTH_STAT_PCT_PER_STAR = 5;
 let rebirthBusy = false;
@@ -2331,14 +2293,13 @@ function renderDetail() {
     <p class="fuse-desc">Bạn đang sở hữu đủ nguyên liệu để hợp nhất. <b>2 Pokémon gốc sẽ biến mất</b> và thế chỗ trực tiếp bởi dạng dung hợp này.</p>
     <div class="fuse-list">${fusionOpts.map((f) => {
       const fTypes = f.types.map((t) => typeIcon(t)).join('');
-      const pairInfo = resolveFusionPairInfo(m, f);
-      const fArt = monArt({ dexId: f.coreDexId, formKey: f.formKey, isShiny: pairInfo ? pairInfo.previewShiny : m.isShiny });
+      // Không báo trước ra Shiny hay thường: hình xem trước luôn là dạng thường.
+      const fArt = monArt({ dexId: f.coreDexId, formKey: f.formKey, isShiny: false });
       return `<div class="fuse-opt-row">
         <img class="mega-opt-img" alt="" ${fArt}>
         <div class="fuse-opt-info">
           <div class="fuse-opt-title"><b>${esc(f.targetName)}</b><span class="evo-types">${fTypes}</span></div>
           <small>Cần: ${esc(f.coreName)} + ${esc(f.partnerName)} (chưa dung hợp)</small>
-          ${pairInfo?.shinyLabel ? `<small class="fuse-shiny-rate">${esc(pairInfo.shinyLabel)}</small>` : ''}
         </div>
         <button type="button" class="fuse-btn" data-fuse-key="${esc(f.fuseKey)}" data-fuse-uid="${esc(m.uid)}"${fuseBusy ? ' disabled' : ''}>✦ Dung hợp</button>
       </div>`;
@@ -2496,14 +2457,10 @@ let fuseBusy = false;
 async function submitFusionAction(monUid, fuseKey) {
   const recipe = PORTAL_FUSION_RECIPES.find((r) => r.fuseKey === fuseKey);
   if (fuseBusy || !monUid || !recipe) return;
-  const allNow = [...(lastProfile?.team || []), ...(lastProfile?.box || [])].filter(Boolean);
-  const clickedNow = allNow.find((x) => x.uid === monUid);
-  const pairInfo = resolveFusionPairInfo(clickedNow, recipe, allNow);
-  const shinyNote = pairInfo?.confirmNote ? ` ${pairInfo.confirmNote}` : '';
   const okConfirm = await askConfirm({
-    img: monArt({ dexId: recipe.coreDexId, formKey: recipe.formKey, isShiny: Boolean(pairInfo?.previewShiny) }),
+    img: monArt({ dexId: recipe.coreDexId, formKey: recipe.formKey, isShiny: false }),
     title: `Dung hợp thành ${recipe.targetName}?`,
-    note: `${recipe.coreName} và ${recipe.partnerName} gốc sẽ biến mất hoàn toàn và được thay thế bởi ${recipe.targetName}.${shinyNote}`,
+    note: `${recipe.coreName} và ${recipe.partnerName} gốc sẽ biến mất hoàn toàn và được thay thế bởi ${recipe.targetName}.`,
     ok: 'Dung hợp',
   });
   if (!okConfirm || fuseBusy) return;
@@ -4099,8 +4056,12 @@ function renderBikipDetail(move, pickDex = null) {
   const c = BIKIP[move];
   const fx = MOVE_FX[move] || null;
   const item = bikipItems(lastProfile?.bikip).find((x) => x.move === move) || null;
-  const owned = new Set([...(lastProfile?.team || []), ...(lastProfile?.box || [])].map((m) => Number(m.dexId)));
-  const species = (c?.s || []).slice().sort((a, b) => owned.has(b[0]) - owned.has(a[0]));
+  // Mỗi dòng: [dexId, tên, hệ, formKey?] — có formKey = dạng hợp thể dùng được bí kíp của partner (Dusk Mane Necrozma ← Sunsteel Strike).
+  const myMons = [...(lastProfile?.team || []), ...(lastProfile?.box || [])];
+  const lnKey = (s) => s[3] || String(s[0]);
+  const isOwned = (s) => myMons.some((m) => Number(m.dexId) === Number(s[0])
+    && (s[3] ? String(m.formKey || '').toLowerCase() === s[3] : true));
+  const species = (c?.s || []).slice().sort((a, b) => isOwned(b) - isOwned(a));
   const status = item ? (item.unlocked ? '<span class="stars">Đã mở</span>' : `${item.shards}/${item.required} mảnh`) : '';
   const mvType = c?.t || fx?.t || '';
   const mvCat = c?.c || fx?.c || 'special';
@@ -4111,8 +4072,8 @@ function renderBikipDetail(move, pickDex = null) {
     c?.l ? 'Huyền thoại' : '',
     status,
   ].filter(Boolean).join(' · ');
-  const pick = species.find((s) => s[0] === pickDex) || null;
-  const pickAb = pick ? resolveMonAbility(pick[0], null) : null;
+  const pick = species.find((s) => lnKey(s) === String(pickDex)) || null;
+  const pickAb = pick ? resolveMonAbility(pick[0], pick[3] || null) : null;
 
   const info = resolveMoveInfo({
     id: move,
@@ -4147,16 +4108,20 @@ function renderBikipDetail(move, pickDex = null) {
       </div>
       ${effectHtml}
       <h3>Pokémon học được · ${species.length}</h3>
-      ${species.length ? `<div class="learners">${species.map(([dex, name]) => {
-        const ab = resolveMonAbility(dex, null);
+      ${species.length ? `<div class="learners">${species.map((s) => {
+        const [dex, name, , fk] = s;
+        const key = lnKey(s);
+        const own = isOwned(s);
+        const on = key === String(pickDex);
+        const ab = resolveMonAbility(dex, fk || null);
         const abTip = ab ? `${ab.icon} Đặc tính: ${ab.nameVi} — ${ab.desc}` : '';
-        const tip = [owned.has(dex) ? 'Bạn đang có' : '', abTip].filter(Boolean).join(' · ');
-        return `<button type="button" class="ln${owned.has(dex) ? ' own' : ''}${dex === pickDex ? ' on' : ''}" data-dex="${dex}" aria-pressed="${dex === pickDex}"${tip ? ` title="${esc(tip)}"` : ''}>${esc(name)}</button>`;
+        const tip = [own ? 'Bạn đang có' : '', fk ? 'Dạng dung hợp' : '', abTip].filter(Boolean).join(' · ');
+        return `<button type="button" class="ln${own ? ' own' : ''}${on ? ' on' : ''}" data-dex="${esc(key)}" aria-pressed="${on}"${tip ? ` title="${esc(tip)}"` : ''}>${esc(name)}</button>`;
       }).join('')}</div>`
         : '<p class="muted">Chưa có dữ liệu</p>'}
       ${pick ? `<div class="ln-view">
-        <img alt="" ${monArt({ dexId: pick[0] })}>
-        <div><b>${esc(pick[1])}</b><div class="mon-sub">#${pick[0]}${owned.has(pick[0]) ? ' · <span class="stars">bạn đang có</span>' : ''}</div>
+        <img alt="" ${monArt({ dexId: pick[0], formKey: pick[3] || null })}>
+        <div><b>${esc(pick[1])}</b><div class="mon-sub">#${pick[0]}${pick[3] ? ' · dạng dung hợp' : ''}${isOwned(pick) ? ' · <span class="stars">bạn đang có</span>' : ''}</div>
           <div class="types">${(pick[2] || []).map((t) => `<span>${typeIcon(t)}${esc(TYPE_VI[t] || t)}</span>`).join('')}</div>
           ${pickAb ? `<div class="ln-ab"><span>${esc(pickAb.icon)} <b>Đặc tính: ${esc(pickAb.nameVi)}</b> <small>(${esc(pickAb.nameEn)})</small></span><span class="ln-ab-desc">${esc(pickAb.desc)}</span></div>` : ''}
         </div>
@@ -4176,8 +4141,7 @@ $('bkDialog').addEventListener('click', (e) => {
   if (e.target === $('bkDialog') || e.target.closest('[data-close]')) { $('bkDialog').close(); return; }
   const ln = e.target.closest('.ln[data-dex]');
   if (ln && openBk) {
-    const dex = Number(ln.dataset.dex);
-    renderBikipDetail(openBk, ln.classList.contains('on') ? null : dex);
+    renderBikipDetail(openBk, ln.classList.contains('on') ? null : ln.dataset.dex);
     $('bkDetail').querySelector('.ln-view')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
 });
@@ -4323,7 +4287,7 @@ function getOwnedDexCounts() {
 
 function loadPokedex() {
   if (cxDexEntries || cxDexLoading) return cxDexLoading;
-  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261221r1').trim());
+  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261221r2').trim());
   cxDexLoading = fetch(`assets/pokedex.json?v=${dexVer}`)
     .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
     .then((rows) => {
@@ -4392,8 +4356,8 @@ function initCodexData() {
   // Map tên Pokémon từ Bí kíp & hồ sơ hiện có để gắn ví dụ lên từng Đặc tính
   cxSpeciesNames = new Map();
   for (const bk of Object.values(BIKIP)) {
-    for (const [dex, name] of (bk.s || [])) {
-      if (!cxSpeciesNames.has(Number(dex))) cxSpeciesNames.set(Number(dex), name);
+    for (const [dex, name, , fk] of (bk.s || [])) {
+      if (!fk && !cxSpeciesNames.has(Number(dex))) cxSpeciesNames.set(Number(dex), name);
     }
   }
   for (const m of [...(lastProfile?.team || []), ...(lastProfile?.box || [])]) {
