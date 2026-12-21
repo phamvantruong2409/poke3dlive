@@ -1,6 +1,6 @@
 // Cổng người chơi Poke3D Live — đăng ký bằng ID TikTok + mật khẩu, xác minh bằng mã bình luận, xem hồ sơ realtime.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261221r2';
+import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261221r3';
 
 const CFG = window.PKM_PORTAL_CONFIG || {};
 const $ = (id) => document.getElementById(id);
@@ -70,12 +70,28 @@ const ABILITIES_API = window.PvpAbilities || null;
 const MOVE_FX = window.PKM_MOVE_EFFECTS || {};
 const MEGA_FORMS = window.PKM_MEGA_FORMS || {};
 const ROCKET_SHADOW = window.PKM_ROCKET_SHADOW || null;
+// Thumbnail 3D chụp sẵn từ model game (tools/thumbs-3d) — ảnh WebP nhẹ, giống hệt balo trên live.
+const THUMBS3D = window.PKM_THUMBS3D || null;
+const T3_NORMAL = new Set(THUMBS3D?.n || []);
+const T3_SHINY = new Set(THUMBS3D?.s || []);
+function thumb3dUrl(dexId, formKey = null, isShiny = false) {
+  if (!THUMBS3D) return '';
+  const fk = String(formKey || '').trim().toLowerCase();
+  const base = String(Number(dexId) || Number(fk.split(':')[0]) || 0);
+  const fkHas3d = Boolean(fk && (T3_NORMAL.has(fk) || (isShiny && T3_SHINY.has(fk))));
+  // Dạng chưa có model 3D riêng nhưng có ảnh HOME riêng → giữ ảnh HOME của dạng (không lùi về ảnh loài gốc).
+  if (fk && !fkHas3d && FORM_ART[fk]) return '';
+  const key = fkHas3d ? fk : base;
+  // Shiny mà game chưa có model Shiny 3D → trả rỗng để dùng ảnh Shiny HOME (giữ đúng màu Shiny).
+  if (isShiny ? !T3_SHINY.has(key) : !T3_NORMAL.has(key)) return '';
+  return `thumbs-3d/${isShiny ? 'shiny/' : ''}${key.replace(':', '-')}.webp?v=${THUMBS3D.v}`;
+}
 const MEGA_GROUP_VI = { mega: 'Mega', primal: 'Nguyên Thủy', transform: 'Biến hình' };
 
 function megaFormArtAttr(dexId, formKey, isShiny = false) {
   const fk = String(formKey || '').trim().toLowerCase();
   const id = Number(fk.split(':')[0]) || Number(dexId) || 0;
-  if (fk && FORM_ART[fk]) return monArt({ dexId: id, formKey: fk, isShiny });
+  if (fk && (T3_NORMAL.has(fk) || T3_SHINY.has(fk) || FORM_ART[fk])) return monArt({ dexId: id, formKey: fk, isShiny });
   const cat = fk ? MEGA_FORMS[fk] : null;
   if (cat?.th) {
     const fallback = `${SPRITE_BASE}/home/${isShiny && !NO_SHINY.has(fk) ? 'shiny/' : ''}${id}.png`;
@@ -344,6 +360,8 @@ function monArtUrl(m) {
   }
   const file = (m.formKey && FORM_ART[m.formKey]) || String(Number(m.dexId) || 0);
   const shiny = Boolean(m.isShiny) && !NO_SHINY.has(m.formKey);
+  const t3 = thumb3dUrl(m.dexId, m.formKey, shiny);
+  if (t3) return { src: t3, fallback: `${SPRITE_BASE}/home/${shiny ? 'shiny/' : ''}${file}.png`, attrs: '' };
   return {
     src: `${SPRITE_BASE}/home/${shiny ? 'shiny/' : ''}${file}.png`,
     fallback: `${SPRITE_BASE}/official-artwork/${shiny ? 'shiny/' : ''}${file.replace('female/', '')}.png`,
@@ -4287,7 +4305,7 @@ function getOwnedDexCounts() {
 
 function loadPokedex() {
   if (cxDexEntries || cxDexLoading) return cxDexLoading;
-  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261221r2').trim());
+  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261221r3').trim());
   cxDexLoading = fetch(`assets/pokedex.json?v=${dexVer}`)
     .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
     .then((rows) => {
