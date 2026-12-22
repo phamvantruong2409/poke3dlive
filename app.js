@@ -1,6 +1,6 @@
 // Cổng người chơi Poke3D Live — đăng ký bằng ID TikTok + mật khẩu, xác minh bằng mã bình luận, xem hồ sơ realtime.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261222r12';
+import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261222r18';
 
 const CFG = window.PKM_PORTAL_CONFIG || {};
 const $ = (id) => document.getElementById(id);
@@ -230,9 +230,17 @@ function getLockedMoveSetForMon(m) {
   return out;
 }
 
-function resolveMonAbility(dexId, formKey = null, fallback = null) {
+// Đặc tính ẩn của cá thể (ô 'h', loài có ô ẩn và đang dùng đúng đặc tính ẩn đó).
+function isHiddenAbilityOf(dexId, formKey, abilitySlot, ab) {
+  if (abilitySlot !== 'h' || !ab?.id || !ABILITIES_API?.getAbilityPool) return false;
+  const pool = ABILITIES_API.getAbilityPool(Number(dexId) || 0, formKey || null, null);
+  return Boolean(pool && pool[2] && pool[2] === ab.id);
+}
+
+// abilitySlot: ô đặc tính của cá thể (0 | 1 | 'h'); mỗi con cùng loài có thể có đặc tính khác nhau.
+function resolveMonAbility(dexId, formKey = null, fallback = null, abilitySlot = null) {
   const id = Number(dexId) || 0;
-  const ab = id && ABILITIES_API?.resolve ? ABILITIES_API.resolve(id, formKey || null, null) : null;
+  const ab = id && ABILITIES_API?.resolve ? ABILITIES_API.resolve(id, formKey || null, null, abilitySlot) : null;
   const src = ab || fallback;
   if (!src) return null;
   return {
@@ -708,6 +716,20 @@ const ERR_VI = {
   invalid_ball_pref: 'Bóng không hợp lệ, hãy tải lại trang.',
   checkin_closed: 'Hôm nay không có quà điểm danh (sự kiện từ 16/12 đến 25/12).',
   champion_closed: 'Đã khóa đăng ký và đội hình.',
+  challenge_squad_size: 'Hãy chọn đủ số Pokémon theo luật phòng.',
+  challenge_duplicate: 'Đội hình không được có 2 Pokémon trùng loài.',
+  challenge_legendary: 'Đội hình vượt số huyền thoại / huyền ảo phòng cho phép.',
+  challenge_rules: 'Luật phòng không hợp lệ, hãy chọn lại.',
+  challenge_bet: 'Mức cược không hợp lệ.',
+  challenge_self: 'Bạn không thể tự thách đấu chính mình.',
+  challenge_no_player: 'Không tìm thấy người chơi có ID này.',
+  challenge_busy: 'Bạn đang có 1 phòng thách đấu chưa xong — hãy xong hoặc hủy phòng đó trước.',
+  challenge_not_found: 'Phòng không còn nữa (đã hủy hoặc đã đánh xong).',
+  challenge_taken: 'Phòng này vừa có người khác vào trước bạn.',
+  challenge_private: 'Phòng này chỉ dành cho người được mời.',
+  challenge_state: 'Phòng vừa đổi trạng thái — hãy xem lại.',
+  challenge_mon_gone: 'Có Pokémon trong đội đã không còn trong Túi / Box — hủy phòng rồi tạo lại.',
+  challenge_locked: 'Trận đã bắt đầu trên live, không rút được nữa.',
   champion_full: 'Giải đã đủ 32 người đăng ký.',
   no_serum: 'Không còn ống huyết thanh này trong túi.',
   not_enough_serum: 'Cần đủ 10 ống huyết thanh cùng loài để ghép 1 cỗ máy.',
@@ -903,6 +925,7 @@ async function route() {
     startBoardWatch();
     void loadCheckin();
     void loadChampion();
+    void loadChallenge();
     await Promise.allSettled([loadProfile(acc.tiktok_id), loadWallet()]);
     return;
   }
@@ -1905,6 +1928,7 @@ function renderProfile(tiktokId, row) {
 
   refreshBag();
   if ($('championDialog')?.open && !champion.busy) refreshChampion();
+  if ($('challengeDialog')?.open && !challenge.busy) renderChallenge();
   if (activeProfileTab === 'research' && window.PKM_RESEARCH_ON && !rsState.busy) renderResearch();
   if (activeProfileTab === 'player' && activePeerId === tiktokId) {
     renderPeerProfile(tiktokId, row);
@@ -2082,7 +2106,7 @@ function squadCard(m, idx, active, prev, { pvpLocked = false, teamCount = 0 } = 
   const xpPct = Math.max(0, Math.min(100, (n0(m.xp) / Math.max(1, n0(m.xpNeeded))) * 100));
   const bst = statTotal(m);
   const reward = m.reward || (m.rewardMove ? { id: m.rewardMove, name: BIKIP[m.rewardMove]?.n || titleMove(m.rewardMove) } : null);
-  const ab = resolveMonAbility(m.dexId, m.formKey, m.ability);
+  const ab = resolveMonAbility(m.dexId, m.formKey, m.ability, m.abilitySlot);
   const rawSlot = Number(m.slot) || idx + 1;
   const slotNum = String(rawSlot).padStart(2, '0');
   const isSrc = swapMode && swapSource?.slot === rawSlot;
@@ -2214,11 +2238,12 @@ function renderDetail() {
   const types = dispTypes.map((t) => `<span>${typeIcon(t)}${esc(TYPE_VI[t] || t)}</span>`).join('')
     + (typeChanged ? '<span class="change-pill">Đổi hệ</span>' : '');
 
-  const baseAb = resolveMonAbility(m.dexId, m.formKey, m.ability);
+  const baseAb = resolveMonAbility(m.dexId, m.formKey, m.ability, m.abilitySlot);
   const ab = isPreview
-    ? resolveMonAbility(previewDex, previewForm.formKey, previewForm.ability || baseAb)
+    ? resolveMonAbility(previewDex, previewForm.formKey, previewForm.ability || baseAb, m.abilitySlot)
     : baseAb;
   const abChanged = Boolean(isPreview && ab && baseAb && ab.id !== baseAb.id);
+  const abHidden = isHiddenAbilityOf(isPreview ? previewDex : m.dexId, isPreview ? previewForm.formKey : m.formKey, m.abilitySlot, ab);
   const abHtml = ab ? `
     <div class="ability-card">
       <div class="ab-head">
@@ -2228,6 +2253,7 @@ function renderDetail() {
           <small>${esc(ab.nameEn)}</small>
         </div>
         ${abChanged ? '<span class="change-pill">Đổi đặc tính</span>' : ''}
+        ${abHidden ? '<span class="ab-cat ab-hidden" title="Đặc tính ẩn: chỉ khoảng 10% Pokémon có">Ẩn</span>' : ''}
         <span class="ab-cat">${esc(ABILITY_CAT_VI[ab.cat] || ab.cat)}</span>
       </div>
       <p class="ab-desc">${esc(ab.desc)}</p>
@@ -2366,7 +2392,7 @@ function renderDetail() {
   if (evoChain.length) {
     const next = evoChain[0];
     const nextArt = monArt({ dexId: next.dexId, formKey: next.formKey || null, isShiny: m.isShiny });
-    const nextAb = resolveMonAbility(next.dexId, next.formKey || null, next.ability);
+    const nextAb = resolveMonAbility(next.dexId, next.formKey || null, next.ability, m.abilitySlot);
     const nextTypes = (next.types || []).map(typeIcon).join('');
     const needLv = Number(next.atLevel) || 0;
     let evoHint = needLv > 0
@@ -4467,7 +4493,7 @@ function getOwnedDexCounts() {
 
 function loadPokedex() {
   if (cxDexEntries || cxDexLoading) return cxDexLoading;
-  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261222r12').trim());
+  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261222r18').trim());
   cxDexLoading = fetch(`assets/pokedex.json?v=${dexVer}`)
     .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
     .then((rows) => {
@@ -4547,23 +4573,43 @@ function initCodexData() {
   const abDefs = ABILITIES_API?.ABILITY_DEFS || {};
   const spMap = ABILITIES_API?.SPECIES_ABILITY_MAP || {};
   const fmMap = ABILITIES_API?.FORM_ABILITY_MAP || {};
+  // Mỗi cá thể có 1 trong các Đặc tính của loài (Ô 1 / Ô 2 / Ẩn) → loài có Đặc tính ở bất kỳ ô nào đều được liệt kê.
+  const pools = ABILITIES_API?.ABILITY_POOLS || {};
   const abDexes = new Map();
+  const abHiddenDex = new Map();
   const abForms = new Map();
-  for (const [dexStr, abId] of Object.entries(spMap)) {
-    if (!abDexes.has(abId)) abDexes.set(abId, []);
-    abDexes.get(abId).push(Number(dexStr));
+  const addDex = (abId, dex, hidden) => {
+    if (!abId) return;
+    if (!abDexes.has(abId)) abDexes.set(abId, new Set());
+    abDexes.get(abId).add(dex);
+    if (hidden) {
+      if (!abHiddenDex.has(abId)) abHiddenDex.set(abId, new Set());
+      abHiddenDex.get(abId).add(dex);
+    }
+  };
+  const addForm = (abId, fk) => {
+    if (!abId) return;
+    if (!abForms.has(abId)) abForms.set(abId, new Set());
+    abForms.get(abId).add(fk);
+  };
+  for (const [key, pool] of Object.entries(pools)) {
+    if (key.includes(':')) { for (const a of pool) addForm(a, key); continue; }
+    const dex = Number(key);
+    const [a1, a2, ah] = pool;
+    addDex(a1, dex, false);
+    addDex(a2, dex, false);
+    if (ah && ah !== a1 && ah !== a2) addDex(ah, dex, true);
   }
-  for (const [fk, abId] of Object.entries(fmMap)) {
-    if (!abForms.has(abId)) abForms.set(abId, []);
-    abForms.get(abId).push(fk);
-  }
+  for (const [dexStr, abId] of Object.entries(spMap)) addDex(abId, Number(dexStr), false);
+  for (const [fk, abId] of Object.entries(fmMap)) addForm(abId, fk);
 
   cxAbEntries = Object.values(abDefs).map((ab) => {
     const dexList = [...(abDexes.get(ab.id) || [])].sort((a, b) => a - b);
+    const hiddenSet = abHiddenDex.get(ab.id) || new Set();
     const formList = [...(abForms.get(ab.id) || [])].sort();
     const knownNames = dexList.map((d) => cxSpeciesNames.get(d)).filter(Boolean).slice(0, 4);
     const searchBlob = normSearch([ab.id, ab.nameVi, ab.nameEn, ab.desc, ABILITY_CAT_VI[ab.cat], ...knownNames].join(' '));
-    return { ...ab, dexList, formList, dexCount: dexList.length, formCount: formList.length, knownNames, searchBlob };
+    return { ...ab, dexList, hiddenSet, formList, dexCount: dexList.length, hiddenCount: hiddenSet.size, formCount: formList.length, knownNames, searchBlob };
   }).sort((a, b) => a.nameVi.localeCompare(b.nameVi, 'vi'));
 
   cxMvEntries = Object.entries(MOVE_FX).map(([id, raw]) => {
@@ -4876,13 +4922,14 @@ function openCodexAbility(abId) {
         <div class="d-head-main">
           <h2>${esc(ab.nameVi)}</h2>
           <div class="mon-sub">${esc(ab.nameEn)} · <code>${esc(ab.id)}</code></div>
-          <div class="mon-sub">${ab.dexCount} loài gốc${ab.formCount ? ` · ${ab.formCount} dạng đặc biệt` : ''}</div>
+          <div class="mon-sub">${ab.dexCount} loài gốc${ab.hiddenCount ? ` (${ab.hiddenCount} loài chỉ có ở dạng ẩn)` : ''}${ab.formCount ? ` · ${ab.formCount} dạng đặc biệt` : ''}</div>
         </div>
       </div>
       <div class="bk-effect-box">
         <div class="bk-effect-title">Hiệu ứng Đặc tính</div>
         <div class="mdesc-main">${esc(ab.desc)}</div>
       </div>
+      <p class="muted hint">Mỗi con chỉ có 1 trong các Đặc tính của loài (Ô 1 / Ô 2 / Ẩn). Loài đánh dấu <b>Ẩn</b> chỉ có Đặc tính này ở dạng ẩn (khoảng 10% số con).</p>
       ${formLinks.length ? `
         <h3>Dạng Mega / Đặc biệt sở hữu · ${formLinks.length}</h3>
         <div class="learners">
@@ -4893,7 +4940,8 @@ function openCodexAbility(abId) {
         ${shownDex.map((dex) => {
           const spName = cxDexById.get(dex)?.name || cxSpeciesNames?.get(dex) || `#${dex}`;
           const ownCnt = ownedCounts.get(dex) || 0;
-          return `<button type="button" class="ln${ownCnt ? ' own' : ''}" data-cx-open-dex="${dex}" title="${ownCnt ? `Bạn đang có ${ownCnt}` : `#${dex}`}">${esc(spName)}</button>`;
+          const isHid = ab.hiddenSet?.has(dex);
+          return `<button type="button" class="ln${ownCnt ? ' own' : ''}" data-cx-open-dex="${dex}" title="${ownCnt ? `Bạn đang có ${ownCnt}` : `#${dex}`}${isHid ? ' · Đặc tính ẩn' : ''}">${esc(spName)}${isHid ? ' <span class="ab-cat ab-hidden">Ẩn</span>' : ''}</button>`;
         }).join('')}
         ${restDex ? `<span class="ln">+${restDex} loài khác</span>` : ''}
       </div>` : '<p class="muted">Chỉ xuất hiện trên dạng đặc biệt.</p>'}
@@ -4992,7 +5040,23 @@ function openCodexDex(dexId) {
     ? (ownedCount ? `Đã bắt · Đang giữ ×${ownedCount}` : 'Đã bắt')
     : 'Pokédex';
   const monTint = hexTint(TYPE_COLOR[(sp.types || [])[0]] || '#eab64d', 0.16);
-  const ab = resolveMonAbility(sp.id, null);
+  // Mỗi cá thể cùng loài có thể mang đặc tính khác nhau: liệt kê đủ Ô 1 / Ô 2 / Ẩn.
+  const abPool = ABILITIES_API?.getAbilityPool ? ABILITIES_API.getAbilityPool(sp.id, null, null) : null;
+  const abList = [];
+  if (abPool) {
+    const slotDefs = [[0, 'Ô 1'], [1, 'Ô 2'], ['h', 'Ẩn · ~10%']];
+    for (const [slot, label] of slotDefs) {
+      const rawId = abPool[slot === 'h' ? 2 : slot];
+      if (!rawId) continue;
+      const one = resolveMonAbility(sp.id, null, null, slot);
+      if (!one || one.id !== rawId || abList.some((x) => x.ab.id === one.id)) continue;
+      abList.push({ ab: one, label, hidden: slot === 'h' });
+    }
+  }
+  if (!abList.length) {
+    const one = resolveMonAbility(sp.id, null);
+    if (one) abList.push({ ab: one, label: '', hidden: false });
+  }
 
   const weak = [];
   const resist = [];
@@ -5021,7 +5085,7 @@ function openCodexDex(dexId) {
           <div class="types">${(sp.types || []).map((t) => `<span>${typeIcon(t)}${esc(TYPE_VI[t] || t)}</span>`).join('')}</div>
         </div>
       </div>
-      ${ab ? `
+      ${abList.length ? `<div class="dex-ab-list">${abList.length > 1 ? '<p class="dex-ab-note">Mỗi con cùng loài có thể mang một đặc tính khác nhau. Bắt được con nào thì đặc tính của con đó cố định.</p>' : ''}${abList.map(({ ab, label, hidden }) => `
         <button type="button" class="ability-card cx-ab-click" data-cx-open-ability="${esc(ab.id)}">
           <div class="ab-head">
             <span class="ab-ico" aria-hidden="true">${esc(ab.icon)}</span>
@@ -5029,10 +5093,11 @@ function openCodexDex(dexId) {
               <b>${esc(ab.nameVi)}</b>
               <small>${esc(ab.nameEn)}</small>
             </div>
+            ${label ? `<span class="ab-cat${hidden ? ' ab-hidden' : ''}">${esc(label)}</span>` : ''}
             <span class="ab-cat">${esc(ABILITY_CAT_VI[ab.cat] || ab.cat)}</span>
           </div>
           <p class="ab-desc">${esc(ab.desc)}</p>
-        </button>` : ''}
+        </button>`).join('')}</div>` : ''}
       <div class="d-stats-card">
         <div class="detail-sec-head">
           <h3>Khắc hệ phòng thủ</h3>
@@ -7925,6 +7990,334 @@ document.querySelectorAll('[data-open-champions]').forEach((b) => b.addEventList
   clearInterval(championTimer);
   championTimer = setInterval(() => { if (!document.hidden && !champion.busy) void loadChampion(); }, 12000);
 }));
+
+// ---- Thách đấu: phòng 1v1 tự tạo (supabase/portal-challenge.sql). Luật phòng, đội hình, cược nằm ở máy chủ; máy live đánh
+// khi chủ live bấm Bắt đầu. Pokémon không rời Túi / Box. Mức cược khớp challenge_bets() và live-bridge/challenge.mjs.
+const CHALLENGE_BETS = [0, 5, 10, 20, 50, 100];
+const CHALLENGE_FORM = () => ({ size: 3, mega: 1, legends: 1, level: 'lv50', bet: 0, invite: '', note: '' });
+const CHALLENGE_OFF = () => ({
+  loaded: false, busy: false, msg: '', ok: false, tab: '', view: '', joinId: 0, pick: [],
+  mine: null, open: [], queue: [], recent: [], coins: 0, legends: new Set(), form: CHALLENGE_FORM(),
+});
+const challenge = { id: '', ...CHALLENGE_OFF() };
+let challengeTimer = 0;
+
+async function loadChallenge() {
+  if (!myId) return;
+  const id = myId;
+  if (challenge.id !== id) Object.assign(challenge, CHALLENGE_OFF(), { id });
+  const { data, error } = await sb.rpc('challenge_status');
+  if (id !== myId || challenge.busy) return;
+  if (error) {
+    const missing = error.code === 'PGRST202' || /challenge_status/.test(error.message || '');
+    Object.assign(challenge, { loaded: true, ok: false, msg: missing ? 'Chế độ Thách đấu chưa mở trên máy chủ.' : errText(error) });
+  } else applyChallenge(data);
+  renderChallenge();
+}
+
+function applyChallenge(data) {
+  Object.assign(challenge, {
+    loaded: true,
+    mine: data?.mine || null,
+    open: Array.isArray(data?.open) ? data.open : [],
+    queue: Array.isArray(data?.queue) ? data.queue : [],
+    recent: Array.isArray(data?.recent) ? data.recent : [],
+    coins: n0(data?.coins),
+    legends: new Set((data?.legends || []).map(Number)),
+  });
+  if (challenge.view === 'join' && !challenge.open.some((r) => Number(r.id) === challenge.joinId)) challenge.view = '';
+}
+
+const chlPool = () => [...(lastProfile?.team || []), ...(lastProfile?.box || [])].filter(Boolean);
+const chlIsHost = (r) => r?.host?.id === myId;
+const chlRules = (r) => [`${r.size} đấu ${r.size}`, r.level === 'real' ? 'Cấp thật' : 'Lv.50', r.mega ? `${r.mega} lần Mega` : 'Cấm Mega',
+  Number(r.legends) >= Number(r.size) ? 'Huyền thoại tự do' : Number(r.legends) ? `Tối đa ${r.legends} huyền thoại` : 'Cấm huyền thoại'];
+const chlBet = (r) => (Number(r.bet) ? `<b class="chl-bet tnum">Cược ${fmtNum(r.bet)} xu</b>` : '<b class="chl-bet is-free">Giao hữu</b>');
+const chlMini = (squad) => `<span class="cp-mini">${(squad || []).map((m) => `<img ${monArt(m)} alt="${esc(m.name)}" title="${esc(m.name)}" loading="lazy">`).join('')}</span>`;
+const chlSide = (side, label) => (side ? `<div class="chl-side">${avatarHtml(side.name, side.avatar)}<span class="bname"><b>${esc(side.name)}${side.id === myId ? '<small class="you">Bạn</small>' : ''}</b>
+  <small>${label}</small>${chlMini(side.squad)}${Number(side.missing) ? `<em class="chl-warn">Thiếu ${n0(side.missing)} PKM trong kho</em>` : ''}</span></div>`
+  : '<div class="chl-side is-empty"><span class="bname"><b>Đang chờ đối thủ…</b></span></div>');
+
+function chlRoomCard(r, actions = '') {
+  return `<article class="chl-room">
+    <header><span class="chl-no tnum">#${n0(r.id)}</span>${chlBet(r)}${r.invite ? `<em class="chl-tag">Mời @${esc(r.invite)}</em>` : ''}</header>
+    <div class="chl-chips">${chlRules(r).map((x) => `<span>${esc(x)}</span>`).join('')}</div>
+    ${r.note ? `<p class="chl-note">“${esc(r.note)}”</p>` : ''}
+    <div class="chl-vs">${chlSide(r.host, 'Chủ phòng')}<b class="chl-x">VS</b>${chlSide(r.guest, 'Người thách đấu')}</div>
+    ${actions ? `<div class="chl-acts">${actions}</div>` : ''}
+  </article>`;
+}
+
+const chlMsg = () => (challenge.msg ? `<p class="ck-msg${challenge.ok ? ' is-ok' : ''}" role="status">${esc(challenge.msg)}</p>` : '');
+
+function chlMineTab() {
+  const r = challenge.mine;
+  if (!r) return `<p class="cp-empty">Bạn chưa có phòng nào.</p>${chlMsg()}<div class="cp-actions"><button type="button" class="cp-join" data-chl-new>＋ Tạo phòng thách đấu</button></div>`;
+  const host = chlIsHost(r);
+  const b = challenge.busy ? ' disabled' : '';
+  const status = {
+    open: host ? 'Đang chờ người vào phòng. Bạn sẽ thấy đối thủ ở đây để xác nhận.' : '',
+    pending: host ? `<b>${esc(r.guest?.name)}</b> đã vào phòng. Xem đội của họ rồi bấm <b>Xác nhận đánh</b>.` : 'Đã vào phòng. Đang chờ chủ phòng xác nhận.',
+    ready: 'Đã chốt trận! Trận nằm trong hàng chờ của chủ live và sẽ được mở trên live bất cứ lúc nào — hãy theo dõi live nhé.',
+    live: '🔴 Trận đang diễn ra trên live!',
+  }[r.status] || '';
+  const acts = [];
+  if (host && r.status === 'pending') acts.push(`<button type="button" class="cp-join" data-chl-accept="${n0(r.id)}"${b}>⚔ Xác nhận đánh</button>`,
+    `<button type="button" class="cp-cancel" data-chl-reject="${n0(r.id)}"${b}>Từ chối người này</button>`);
+  if (host && r.status === 'ready') acts.push(`<button type="button" class="cp-cancel" data-chl-reject="${n0(r.id)}"${b}>Từ chối người này</button>`);
+  if (r.status !== 'live') acts.push(`<button type="button" class="cp-cancel" data-chl-leave="${n0(r.id)}"${b}>${host ? 'Hủy phòng (hoàn cược)' : 'Rời phòng (hoàn cược)'}</button>`);
+  return `<p class="cp-note chl-status is-${esc(r.status)}">${status}</p>${chlRoomCard(r)}${chlMsg()}<div class="cp-actions">${acts.join('')}</div>`;
+}
+
+function chlRoomsTab() {
+  const busy = Boolean(challenge.mine);
+  const list = challenge.open.map((r) => chlRoomCard(r, `<button type="button" class="cp-join" data-chl-join="${n0(r.id)}"${busy || challenge.busy ? ' disabled' : ''}>${busy ? 'Bạn đang có phòng khác' : `Vào phòng${Number(r.bet) ? ` · cược ${fmtNum(r.bet)} xu` : ''}`}</button>`)).join('');
+  return `<div class="cp-actions chl-top"><button type="button" class="cp-join" data-chl-new${busy || challenge.busy ? ' disabled' : ''}>${busy ? 'Bạn đang có 1 phòng chưa xong' : '＋ Tạo phòng thách đấu'}</button></div>
+    ${chlMsg()}
+    ${list || `<p class="cp-empty">${challenge.loaded ? 'Chưa có phòng nào đang mở. Hãy tạo phòng đầu tiên!' : 'Đang tải…'}</p>`}`;
+}
+
+function chlLiveTab() {
+  const q = challenge.queue.map((r) => chlRoomCard(r, r.status === 'live' ? '<p class="chl-live">🔴 Đang đánh trên live</p>' : '')).join('');
+  const done = challenge.recent.map((r) => {
+    const win = r.winner ? (r.winner === r.host?.id ? r.host : r.guest) : null;
+    return `<li><span class="chl-no tnum">#${n0(r.id)}</span><span>${esc(r.host?.name)} <b>vs</b> ${esc(r.guest?.name)}</span>
+      <em class="${win ? 'is-win' : ''}">${win ? `🏆 ${esc(win.name)}${Number(r.bet) ? ` +${fmtNum(r.bet * 2)} xu` : ''}` : 'Hòa'}</em></li>`;
+  }).join('');
+  return `<h3 class="chl-h">Chờ mở trên live (${challenge.queue.length})</h3>${q || '<p class="cp-empty">Chưa có trận nào được chốt.</p>'}
+    <h3 class="chl-h">Kết quả gần đây</h3>${done ? `<ol class="chl-results">${done}</ol>` : '<p class="cp-empty">Chưa có trận nào đánh xong.</p>'}`;
+}
+
+function chlRulesTab() {
+  return `<ul class="chl-rules">
+    <li><b>Tạo phòng</b>: tự chọn số Pokémon mỗi bên (1–6), số lần Mega mỗi bên trong trận, số huyền thoại / huyền ảo tối đa, cấp độ (Lv.50 cân bằng như Champions hoặc cấp thật) và mức cược.</li>
+    <li><b>Vào phòng</b>: chọn đội theo đúng luật phòng và đặt cược bằng chủ phòng. Chủ phòng bấm <b>Xác nhận đánh</b> là trận được chốt và chuyển lên live.</li>
+    <li><b>Trên live</b>: chủ live mở trận bất cứ lúc nào. Pokémon ra sân lần lượt theo thứ tự bạn xếp; vắng mặt vẫn tự đánh. Có mặt thì chat <b>mega</b> (theo số lần phòng cho) và <b>doi 2</b> để đổi Pokémon. Quà không ảnh hưởng trận.</li>
+    <li><b>Cược</b>: xu bị giữ ngay khi tạo / vào phòng. Người thắng nhận <b>cả 2 phần cược</b>. Hết giờ: bên còn nhiều Pokémon đứng hơn thắng, rồi tới bên còn nhiều % máu hơn; bằng hết thì hòa và hoàn cược.</li>
+    <li><b>Rút lui</b>: trước khi trận bắt đầu, chủ phòng hủy được phòng, khách rời được phòng — đều hoàn cược. Phòng chưa chốt sau 3 ngày tự hủy và hoàn cược.</li>
+    <li>Pokémon <b>không rời Túi / Box</b> — vẫn chơi live bình thường. Nhưng nếu bạn bán / thả / dung hợp mất con đã chọn thì trận không bắt đầu được.</li>
+    <li>Mỗi người chỉ có 1 phòng chưa xong. Không tính điểm rank, không cộng EXP.</li>
+  </ul>`;
+}
+
+// Lý do không chọn được 1 Pokémon (rỗng = chọn được). Cùng luật với challenge_squad trên máy chủ.
+function chlBlock(m, picked, size, legends) {
+  if (picked.some((x) => Number(x.dexId) === Number(m.dexId))) return 'Trùng loài';
+  if (challenge.legends.has(Number(m.dexId)) && picked.filter((x) => challenge.legends.has(Number(x.dexId))).length >= legends) {
+    return legends ? 'Đủ huyền thoại' : 'Cấm huyền thoại';
+  }
+  if (picked.length >= size) return `Đã đủ ${size} con`;
+  return '';
+}
+
+function chlPicker(size, legends) {
+  const pool = chlPool();
+  const byUid = new Map(pool.map((m) => [m.uid, m]));
+  challenge.pick = challenge.pick.filter((u) => byUid.has(u)).slice(0, size);
+  const picked = challenge.pick.map((u) => byUid.get(u));
+  const inBag = new Set((lastProfile?.team || []).filter(Boolean).map((m) => m.uid));
+  const slots = Array.from({ length: size }, (_, i) => {
+    const m = picked[i];
+    return m ? `<button type="button" class="cp-slot" data-chl-pick="${esc(m.uid)}" aria-label="Bỏ ${esc(m.name)}"><img ${monArt(m)} alt=""><i class="tnum">${i + 1}</i></button>`
+      : `<span class="cp-slot is-empty"><i class="tnum">${i + 1}</i></span>`;
+  }).join('');
+  const cells = pool.map((m) => {
+    const at = challenge.pick.indexOf(m.uid);
+    const why = at >= 0 ? '' : chlBlock(m, picked, size, legends);
+    return `<button type="button" class="mkt-cell cp-cell${at >= 0 ? ' is-on' : ''}" data-chl-pick="${esc(m.uid)}" aria-pressed="${at >= 0}"${why || challenge.busy ? ' disabled' : ''}>
+      ${at >= 0 ? `<i class="tnum">${at + 1}</i>` : `<em class="cp-loc">${inBag.has(m.uid) ? 'Túi' : 'Box'}</em>`}<img ${monArt(m)} alt="" loading="lazy"><b>${esc(m.name)}</b><span class="mkt-cell-sub">${why || `Lv.${n0(m.level)}${m.stars ? ` ★${m.stars}` : ''}`}</span></button>`;
+  }).join('');
+  return `<p class="chl-label">Đội hình · thứ tự ra sân (bấm ô trên để bỏ)</p><div class="chl-slots" style="--n:${size}">${slots}</div>
+    <div class="cp-grid">${cells || '<p class="cp-empty">Bạn chưa có Pokémon nào trong Túi / Box.</p>'}</div>`;
+}
+
+const chlChips = (key, opts, cur) => `<div class="chl-opts" role="group">${opts.map(([v, label, dis]) => `<button type="button" data-chl-set="${key}" data-v="${esc(v)}" aria-pressed="${String(v) === String(cur)}"${dis ? ' disabled' : ''}>${esc(label)}</button>`).join('')}</div>`;
+
+function chlCreateView() {
+  const f = challenge.form;
+  const coins = walletReady ? n0(wallet?.coins) : challenge.coins;
+  const legendOpts = [0, 1, 2, 3].filter((n) => n < f.size).map((n) => [n, n ? `Tối đa ${n}` : 'Cấm']);
+  legendOpts.push([f.size, 'Tự do']);
+  const left = f.size - challenge.pick.length;
+  const can = !challenge.busy && !left && coins >= f.bet;
+  return `<button type="button" class="ghost btn-sm chl-back" data-chl-back>← Quay lại</button>
+    <h3 class="chl-h">Tạo phòng thách đấu</h3>
+    <p class="chl-label">Số Pokémon mỗi bên</p>${chlChips('size', [1, 2, 3, 4, 5, 6].map((n) => [n, `${n} con`]), f.size)}
+    <p class="chl-label">Số lần Mega mỗi bên trong trận</p>${chlChips('mega', Array.from({ length: f.size + 1 }, (_, n) => [n, n ? `${n} lần` : 'Cấm Mega']), f.mega)}
+    <p class="chl-label">Huyền thoại / huyền ảo mỗi đội</p>${chlChips('legends', legendOpts, f.legends)}
+    <p class="chl-label">Cấp độ</p>${chlChips('level', [['lv50', 'Lv.50 cân bằng'], ['real', 'Cấp thật']], f.level)}
+    <p class="chl-label">Tiền cược mỗi người <small>(bạn có ${fmtNum(coins)} xu)</small></p>${chlChips('bet', CHALLENGE_BETS.map((n) => [n, n ? `${n} xu` : 'Giao hữu', n > coins]), f.bet)}
+    <label class="chl-field"><span>Mời đích danh (tùy chọn)</span><input type="text" data-chl-input="invite" maxlength="30" placeholder="ID TikTok, bỏ trống = ai cũng vào được" value="${esc(f.invite)}" autocomplete="off"></label>
+    <label class="chl-field"><span>Lời thách đấu (tùy chọn)</span><input type="text" data-chl-input="note" maxlength="80" placeholder="VD: Ai dám đấu 3v3 không Mega?" value="${esc(f.note)}" autocomplete="off"></label>
+    ${chlPicker(f.size, f.legends)}
+    ${chlMsg()}
+    <div class="cp-actions"><button type="button" class="cp-join" data-chl-create${can ? '' : ' disabled'}>${challenge.busy ? 'Đang xử lý…' : left ? `Chọn thêm ${left} Pokémon` : coins < f.bet ? 'Không đủ xu để cược' : `Tạo phòng${f.bet ? ` · cược ${fmtNum(f.bet)} xu` : ''}`}</button></div>`;
+}
+
+function chlJoinView() {
+  const r = challenge.open.find((x) => Number(x.id) === challenge.joinId);
+  if (!r) return '';
+  const coins = walletReady ? n0(wallet?.coins) : challenge.coins;
+  const left = Number(r.size) - challenge.pick.length;
+  const can = !challenge.busy && !left && coins >= Number(r.bet);
+  return `<button type="button" class="ghost btn-sm chl-back" data-chl-back>← Quay lại</button>
+    ${chlRoomCard(r)}
+    ${chlPicker(Number(r.size), Number(r.legends))}
+    ${chlMsg()}
+    <div class="cp-actions"><button type="button" class="cp-join" data-chl-dojoin="${n0(r.id)}"${can ? '' : ' disabled'}>${challenge.busy ? 'Đang xử lý…' : left ? `Chọn thêm ${left} Pokémon` : coins < Number(r.bet) ? `Không đủ xu (cần ${fmtNum(r.bet)})` : `Vào phòng${Number(r.bet) ? ` · cược ${fmtNum(r.bet)} xu` : ''}`}</button></div>`;
+}
+
+function renderChallenge() {
+  const mine = challenge.mine;
+  const needAct = Boolean(mine && chlIsHost(mine) && mine.status === 'pending');
+  if ($('hubChlCount')) {
+    $('hubChlCount').textContent = challenge.open.length ? String(challenge.open.length) : '';
+    $('hubChlCount').hidden = !challenge.open.length;
+  }
+  if ($('chlDot')) $('chlDot').hidden = !needAct;
+  const host = $('challengeDetail');
+  if (!host || !$('challengeDialog')?.open) return;
+  const tabs = [['mine', `Phòng của tôi${needAct ? ' •' : ''}`], ['rooms', `Phòng đang mở (${challenge.open.length})`], ['live', 'Lịch đấu & kết quả'], ['rules', 'Luật']];
+  if (!challenge.tab) challenge.tab = mine ? 'mine' : 'rooms';
+  const tab = challenge.tab;
+  const view = challenge.view;
+  const key = `${tab}:${view}`;
+  const keep = host.dataset.key === key;
+  const top = keep ? host.querySelector('.cp-body')?.scrollTop || 0 : 0;
+  const grid = keep ? host.querySelector('.cp-grid')?.scrollTop || 0 : 0;
+  const active = document.activeElement?.dataset?.chlInput;
+  host.dataset.key = key;
+  const body = view === 'create' ? chlCreateView() : view === 'join' ? chlJoinView()
+    : { mine: chlMineTab, rooms: chlRoomsTab, live: chlLiveTab, rules: chlRulesTab }[tab]();
+  host.innerHTML = `
+    <div class="cp-hero chl-hero">
+      <h2 class="ch-title"><small>Đấu đối kháng</small><b>Thách đấu</b></h2>
+      <p class="cp-info">Tự tạo phòng · đặt luật · cược xu · đánh trên live</p>
+      <button type="button" class="ghost btn-sm" data-chl-close aria-label="Đóng">✕</button>
+    </div>
+    ${view ? '' : `<div class="cp-tabs" role="tablist">${tabs.map(([id, name]) => `<button type="button" role="tab" data-chl-tab="${id}" aria-selected="${id === tab}">${esc(name)}</button>`).join('')}</div>`}
+    <div class="cp-body chl-body">${body}</div>`;
+  host.querySelector('.cp-body').scrollTop = top;
+  if (host.querySelector('.cp-grid')) host.querySelector('.cp-grid').scrollTop = grid;
+  if (active) {
+    const el = host.querySelector(`[data-chl-input="${active}"]`);
+    if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+  }
+}
+
+async function chlCall(fn, args, { confirm = null, done = '', after = null } = {}) {
+  if (challenge.busy) return;
+  if (confirm && !(await askConfirm(confirm))) return;
+  const id = myId;
+  Object.assign(challenge, { busy: true, msg: '', ok: false });
+  renderChallenge();
+  try {
+    const { data, error } = await sb.rpc(fn, args);
+    if (id !== myId) return;
+    if (error) Object.assign(challenge, { ok: false, msg: errText(error) || 'Không làm được, hãy thử lại.' });
+    else {
+      applyChallenge(data);
+      Object.assign(challenge, { ok: true, msg: done });
+      after?.();
+    }
+  } catch (err) {
+    if (id === myId) Object.assign(challenge, { ok: false, msg: errText(err) || 'Không kết nối được máy chủ, hãy thử lại.' });
+  } finally {
+    if (id === myId) {
+      challenge.busy = false;
+      void loadWallet({ force: true });
+      renderChallenge();
+      $('challengeDetail')?.querySelector('.ck-msg')?.scrollIntoView({ block: 'nearest' });
+    }
+  }
+}
+
+function chlSet(key, v) {
+  const f = challenge.form;
+  if (key === 'level') f.level = v === 'real' ? 'real' : 'lv50';
+  else f[key] = n0(v);
+  f.mega = Math.min(f.mega, f.size);
+  if (key === 'size') f.legends = Math.min(f.legends, f.size);
+  f.legends = Math.min(f.legends, f.size);
+  challenge.msg = '';
+  renderChallenge();
+}
+
+document.querySelectorAll('[data-open-challenge]').forEach((b) => b.addEventListener('click', () => {
+  Object.assign(challenge, { msg: '', tab: '', view: '' });
+  if (!$('challengeDialog').open) $('challengeDialog').showModal();
+  renderChallenge();
+  void loadChallenge();
+  clearInterval(challengeTimer);
+  challengeTimer = setInterval(() => { if (!document.hidden && !challenge.busy && !challenge.view) void loadChallenge(); }, 12000);
+}));
+$('challengeDialog')?.addEventListener('close', () => clearInterval(challengeTimer));
+$('challengeDialog')?.addEventListener('input', (e) => {
+  const k = e.target.dataset?.chlInput;
+  if (k) challenge.form[k] = e.target.value;
+});
+$('challengeDialog')?.addEventListener('click', (e) => {
+  const t = e.target;
+  const q = (sel) => t.closest(sel);
+  if (t === $('challengeDialog') || q('[data-chl-close]')) { $('challengeDialog').close(); return; }
+  if (q('[data-chl-tab]')) { Object.assign(challenge, { tab: q('[data-chl-tab]').dataset.chlTab, msg: '' }); renderChallenge(); return; }
+  if (q('[data-chl-back]')) { Object.assign(challenge, { view: '', msg: '', pick: [] }); void loadChallenge(); return; }
+  if (q('[data-chl-new]')) { Object.assign(challenge, { view: 'create', msg: '', pick: [] }); renderChallenge(); return; }
+  if (q('[data-chl-join]')) { Object.assign(challenge, { view: 'join', joinId: Number(q('[data-chl-join]').dataset.chlJoin), msg: '', pick: [] }); renderChallenge(); return; }
+  if (q('[data-chl-set]')) { const b = q('[data-chl-set]'); if (!b.disabled) chlSet(b.dataset.chlSet, b.dataset.v); return; }
+  if (q('[data-chl-pick]')) {
+    const uid = q('[data-chl-pick]').dataset.chlPick;
+    const at = challenge.pick.indexOf(uid);
+    if (at >= 0) challenge.pick.splice(at, 1);
+    else challenge.pick.push(uid);
+    challenge.msg = '';
+    renderChallenge();
+    return;
+  }
+  const backToMine = () => Object.assign(challenge, { view: '', tab: 'mine', pick: [] });
+  if (q('[data-chl-create]')) {
+    const f = challenge.form;
+    void chlCall('challenge_create', {
+      p_size: f.size, p_mega: f.mega, p_legends: f.legends, p_level: f.level, p_bet: f.bet,
+      p_uids: [...challenge.pick], p_invite: f.invite.trim() || null, p_note: f.note.trim(),
+    }, {
+      confirm: { title: 'Tạo phòng thách đấu?', rows: [['Luật', chlRules(f).join(' · ')], ['Cược', f.bet ? `${fmtNum(f.bet)} xu (giữ ngay, hoàn lại nếu hủy)` : 'Giao hữu']], ok: 'Tạo phòng' },
+      done: 'Đã tạo phòng! Chờ người khác vào thách đấu.', after: () => { backToMine(); challenge.form = CHALLENGE_FORM(); },
+    });
+    return;
+  }
+  if (q('[data-chl-dojoin]')) {
+    const r = challenge.open.find((x) => Number(x.id) === Number(q('[data-chl-dojoin]').dataset.chlDojoin));
+    if (!r) return;
+    void chlCall('challenge_join', { p_id: Number(r.id), p_uids: [...challenge.pick] }, {
+      confirm: { title: `Vào phòng #${r.id} của ${r.host?.name}?`, rows: [['Luật', chlRules(r).join(' · ')], ['Cược', Number(r.bet) ? `${fmtNum(r.bet)} xu (giữ ngay, hoàn lại nếu bị từ chối / rời phòng)` : 'Giao hữu']], ok: 'Vào phòng' },
+      done: 'Đã vào phòng! Chờ chủ phòng xác nhận đánh.', after: backToMine,
+    });
+    return;
+  }
+  if (q('[data-chl-accept]')) {
+    void chlCall('challenge_accept', { p_id: Number(q('[data-chl-accept]').dataset.chlAccept) }, {
+      confirm: { title: 'Xác nhận đánh?', note: 'Trận sẽ được chốt và chuyển cho chủ live mở trên live bất cứ lúc nào.', ok: 'Xác nhận đánh' },
+      done: 'Đã chốt trận! Chờ chủ live mở trên live nhé.',
+    });
+    return;
+  }
+  if (q('[data-chl-reject]')) {
+    void chlCall('challenge_reject', { p_id: Number(q('[data-chl-reject]').dataset.chlReject) }, {
+      confirm: { title: 'Từ chối người thách đấu?', note: 'Họ được hoàn cược, phòng mở lại chờ người khác.', ok: 'Từ chối', danger: true },
+      done: 'Đã từ chối. Phòng mở lại chờ người khác.',
+    });
+    return;
+  }
+  if (q('[data-chl-leave]')) {
+    const host = chlIsHost(challenge.mine);
+    void chlCall('challenge_leave', { p_id: Number(q('[data-chl-leave]').dataset.chlLeave) }, {
+      confirm: host ? { title: 'Hủy phòng?', note: 'Phòng bị xóa, ai đã đặt cược đều được hoàn xu.', ok: 'Hủy phòng', danger: true }
+        : { title: 'Rời phòng?', note: 'Bạn được hoàn cược, phòng mở lại cho người khác.', ok: 'Rời phòng', danger: true },
+      done: host ? 'Đã hủy phòng và hoàn cược.' : 'Đã rời phòng và hoàn cược.', after: () => { challenge.tab = 'rooms'; },
+    });
+  }
+});
 
 // The Noel event lives in the swipeable home banner; its full collection opens on demand.
 document.querySelectorAll('[data-open-christmas]').forEach(button => button.addEventListener('click', () => {

@@ -3372,3 +3372,8 @@ button.champ-reward:hover { border-color: var(--accent-line); color: var(--text)
   .guide-card { padding: 9px 10px; gap: 9px; }
   .gd-table td.gd-key { white-space: normal; }
 }
+/* Đặc tính ẩn của cá thể (khoảng 10% Pokémon) */
+.ab-cat.ab-hidden { background: rgba(168, 85, 247, 0.18); border-color: rgba(192, 132, 252, 0.5); color: #e9d5ff; }
+.dex-ab-list { display: flex; flex-direction: column; gap: 6px; }
+.dex-ab-list .ability-card { width: 100%; text-align: left; }
+.dex-ab-note { margin: 0; font-size: 11.5px; opacity: 0.75; }

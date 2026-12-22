@@ -18,7 +18,7 @@
   <script>
     // Phiên bản cổng web & tự động tải lại khi có bản mới (tránh người chơi giữ tab/cache cũ).
     (function () {
-      const CUR = '20261222r12';
+      const CUR = '20261222r18';
       window.PKM_PORTAL_VERSION = CUR;
       if (location.protocol !== 'http:' && location.protocol !== 'https:') return;
       const RELOAD_KEY = 'pkm_portal_reloaded_v';
@@ -166,12 +166,12 @@
     // Trung tâm nghiên cứu: Thám hiểm, Tinh thể & Thức tỉnh Mega / Biến hình đặc biệt.
     window.PKM_RESEARCH_ON = true;
   </script>
-  <link rel="stylesheet" href="style.css?v=20261222r12">
-  <link rel="stylesheet" href="lobby-v2.css?v=20261222r12">
-  <link rel="stylesheet" href="christmas-event.css?v=20261222r12">
-  <link rel="stylesheet" href="rocket-event.css?v=20261222r12">
-  <link rel="stylesheet" href="cup-bracket.css?v=20261222r12">
-  <link rel="stylesheet" href="research.css?v=20261222r12">
+  <link rel="stylesheet" href="style.css?v=20261222r18">
+  <link rel="stylesheet" href="lobby-v2.css?v=20261222r18">
+  <link rel="stylesheet" href="christmas-event.css?v=20261222r18">
+  <link rel="stylesheet" href="rocket-event.css?v=20261222r18">
+  <link rel="stylesheet" href="cup-bracket.css?v=20261222r18">
+  <link rel="stylesheet" href="research.css?v=20261222r18">
 </head>
 <body>
   <div class="bg-grid" aria-hidden="true"></div>
@@ -505,6 +505,10 @@
           <button type="button" class="hub-codex-btn" data-go-tab="bag">
             <svg viewBox="0 0 18 18" width="16" height="16" aria-hidden="true"><path d="M4 7.4A4 4 0 0 1 8 3.6h2a4 4 0 0 1 4 3.8v6.4a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 13.8V7.4ZM6.8 3.6V2.4h4.4v1.2M6.4 10.4h5.2v5.2H6.4zM7.4 7h3.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>
             <span>Túi đồ</span><b class="hub-count tnum" id="hubBagCount" hidden></b>
+          </button>
+          <button type="button" class="hub-codex-btn is-challenge" data-open-challenge title="Thách đấu: tự tạo phòng đấu 1v1, đặt luật và cược xu">
+            <svg viewBox="0 0 18 18" width="16" height="16" aria-hidden="true"><path d="M2.6 2.6 10 10M2.6 2.6h3l6.2 6.2M2.6 2.6v3l6.2 6.2M15.4 2.6 8 10M15.4 2.6h-3L6.2 8.8M15.4 2.6v3l-6.2 6.2M4.2 11.6l2.2 2.2M13.8 11.6l-2.2 2.2M3 15l2-2M15 15l-2-2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span>Thách đấu</span><b class="hub-count tnum" id="hubChlCount" hidden></b><i class="hub-dot" id="chlDot" hidden title="Có người vào phòng của bạn"></i>
           </button>
           <button type="button" class="hub-codex-btn" data-go-tab="shop" data-go-shop-cat="markets" title="Chợ trao đổi giữa người chơi">
             <svg viewBox="0 0 18 18" width="16" height="16" aria-hidden="true"><path d="M3 6.2h11l-2.6-2.6M15 11.8H4l2.6 2.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -1046,6 +1050,7 @@
 
     <dialog id="checkinDialog" class="detail checkin-dialog" aria-label="Điểm danh Giáng Sinh"><div id="checkinDetail"></div></dialog>
     <dialog id="championDialog" class="detail champion-dialog" aria-label="Giải đấu Pokémon Champions"><div id="championDetail"></div></dialog>
+    <dialog id="challengeDialog" class="detail champion-dialog challenge-dialog" aria-label="Thách đấu"><div id="challengeDetail"></div></dialog>
 
     <section id="viewMaintenance" class="card center maint-card" hidden>
       <div class="maint-ico" aria-hidden="true">
@@ -1064,19 +1069,19 @@
   </main>
   </div>
 
-  <script src="config.js?v=20261222r12"></script>
-  <script src="thumbs-3d/index.js?v=20261222r12"></script>
-  <script src="rank-medals.js?v=20261222r12"></script>
-  <script src="pvp-abilities.js?v=20261222r12"></script>
-  <script src="move-effects-catalog.js?v=20261222r12"></script>
-  <script src="bikip-catalog.js?v=20261222r12"></script>
-  <script src="mega-forms-catalog.js?v=20261222r12"></script>
-  <script src="type-chart.js?v=20261222r12"></script>
-  <script src="exp-rules.js?v=20261222r12"></script>
-  <script src="cup-bracket.js?v=20261222r12"></script>
-  <script src="rocket-shadow-catalog.js?v=20261222r12"></script>
-  <script src="christmas-catalog.js?v=20261222r12"></script>
-  <script src="game-guide.js?v=20261222r12"></script>
-  <script type="module" src="app.js?v=20261222r12"></script>
+  <script src="config.js?v=20261222r18"></script>
+  <script src="thumbs-3d/index.js?v=20261222r18"></script>
+  <script src="rank-medals.js?v=20261222r18"></script>
+  <script src="pvp-abilities.js?v=20261222r18"></script>
+  <script src="move-effects-catalog.js?v=20261222r18"></script>
+  <script src="bikip-catalog.js?v=20261222r18"></script>
+  <script src="mega-forms-catalog.js?v=20261222r18"></script>
+  <script src="type-chart.js?v=20261222r18"></script>
+  <script src="exp-rules.js?v=20261222r18"></script>
+  <script src="cup-bracket.js?v=20261222r18"></script>
+  <script src="rocket-shadow-catalog.js?v=20261222r18"></script>
+  <script src="christmas-catalog.js?v=20261222r18"></script>
+  <script src="game-guide.js?v=20261222r18"></script>
+  <script type="module" src="app.js?v=20261222r18"></script>
 </body>
 </html>

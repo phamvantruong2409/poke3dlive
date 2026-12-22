@@ -468,7 +468,7 @@
       icon: '🧬',
       title: 'Dung hợp (Fusion) vĩnh viễn',
       short: 'Danh sách 6 cặp Huyền thoại có thể dung hợp vĩnh viễn ngay trên Web Portal.',
-      tags: ['dung hợp', 'fusion', 'hợp thể', 'calyrex', 'necrozma', 'kyurem', 'spectrier', 'glastrier', 'solgaleo', 'lunala', 'zekrom', 'reshiram'],
+      tags: ['dung hợp', 'fusion', 'hợp thể', 'calyrex', 'necrozma', 'kyurem', 'spectrier', 'glastrier', 'solgaleo', 'lunala', 'zekrom', 'reshiram', 'fusion bolt', 'fusion flare', 'kho chiêu'],
       intro: 'Dung hợp thực hiện trên Web Portal (trong chi tiết Pokémon) để hợp thể 2 Pokémon Huyền thoại thành dạng mạnh hơn vĩnh viễn.',
       sections: [
         {
@@ -493,6 +493,16 @@
             '1 Shiny + 1 Thường → 50% ra dạng Shiny, 50% ra dạng Thường.',
           ],
         },
+        {
+          heading: 'Bộ chiêu & Bí kíp sau dung hợp',
+          bullets: [
+            'Mỗi dạng dung hợp có bảng học chiêu riêng theo game chính thức, nên trong Đổi chiêu có đủ kho chiêu để thay qua lại.',
+            'Black Kyurem luôn có Fusion Bolt, White Kyurem luôn có Fusion Flare trong 3 chiêu tấn công (thay cho Scary Face của Kyurem thường).',
+            'Ice Rider có Close Combat, High Horsepower; Dusk Mane / Ice Rider đổi được chiêu hỗ trợ sang Swords Dance; Black Kyurem đổi được sang Dragon Dance.',
+            'Chiêu thứ 5 (Bí kíp): dạng dung hợp dùng được Bí kíp của chính nó và cả Bí kíp của Pokémon ghép. VD Dusk Mane dùng được Sunsteel Strike; Black Kyurem dùng được Bolt Strike, Freeze Shock và Ice Burn.',
+            'Đặc tính của dạng dung hợp là cố định: Black Kyurem Teravolt, White Kyurem Turboblaze, Necrozma Prism Armor, Ice Rider Chilling Neigh, Shadow Rider Grim Neigh.',
+          ],
+        },
       ],
       note: 'Dung hợp là thao tác vĩnh viễn — 2 Pokémon gốc sẽ được thay thế bằng 1 Pokémon dạng dung hợp. Hãy kiểm tra kỹ trước khi xác nhận.',
     },
@@ -501,8 +511,8 @@
       cat: 'power',
       img: 'assets/shop/nature-stone.webp',
       title: 'Tính cách, Chiêu thức, Khắc hệ & Đặc tính',
-      short: 'Cách đọc 25 tính cách (+10%/−10%), đổi chiêu, hệ số khắc hệ và tra cứu Đặc tính.',
-      tags: ['tính cách', 'nature', 'đổi chiêu', 'khắc hệ', 'đặc tính', 'ability', 'x2', 'x0.5', 'x0'],
+      short: 'Cách đọc 25 tính cách (+10%/−10%), đổi chiêu, hệ số khắc hệ, Đặc tính riêng từng con (ẩn 10%) và Đặc tính khóa thời tiết.',
+      tags: ['tính cách', 'nature', 'đổi chiêu', 'khắc hệ', 'đặc tính', 'ability', 'đặc tính ẩn', 'hidden ability', 'thời tiết', 'air lock', 'rayquaza', 'x2', 'x0.5', 'x0'],
       intro: 'Để tối ưu sát thương khi đánh Boss và leo Rank PvP, hãy kết hợp đúng Tính cách, bộ 4 chiêu, Đặc tính và lợi thế Khắc hệ.',
       sections: [
         {
@@ -520,11 +530,31 @@
           ],
         },
         {
-          heading: 'Khắc hệ & Đặc tính',
+          heading: 'Khắc hệ',
           bullets: [
             '×2: rất hiệu quả · ×0.5: giảm sát thương · ×0: vô hiệu (không gây sát thương).',
             'Nếu mục tiêu có 2 hệ, hai hệ số nhân với nhau (có thể lên tới ×4 hoặc giảm còn ×0.25).',
-            'Mỗi loài/dạng đặc biệt có Đặc tính riêng kích hoạt tự động trong trận (xem chi tiết tại tab Đặc tính).',
+          ],
+        },
+        {
+          heading: 'Đặc tính (Ability): mỗi con một kiểu',
+          bullets: [
+            'Đặc tính kích hoạt tự động trong trận. Giống game chính thức, cùng một loài nhưng mỗi con có thể có Đặc tính khác nhau.',
+            'Mỗi loài có tới 3 Đặc tính: Ô 1, Ô 2 và Đặc tính ẩn. Pokémon mới bắt / nhận được bốc ngẫu nhiên: Ô 1 hoặc Ô 2 (mỗi ô 45%), Đặc tính ẩn hiếm 10%. Loài chỉ có 1 Đặc tính thường thì 90% ra Đặc tính đó.',
+            'Ví dụ Lucario: Steadfast hoặc Inner Focus, hiếm hơn là Justified (ẩn).',
+            'Con có Đặc tính ẩn hiện nhãn tím "Ẩn" trên thẻ Đặc tính trong chi tiết Pokémon.',
+            'Tiến hóa giữ nguyên ô Đặc tính: con có Đặc tính ẩn tiến hóa lên vẫn có Đặc tính ẩn của dạng mới.',
+            'Dạng Mega và dạng dung hợp luôn dùng Đặc tính cố định của dạng đó (VD Mega Lucario Z luôn có Aura Guard).',
+            'Pokémon bạn đã có từ trước ngày 22/12/2026 giữ nguyên Đặc tính đang có.',
+            'Xem mọi Đặc tính của một loài trong Tra cứu → Pokédex, và Pokémon nào có Đặc tính nào trong tab Đặc tính.',
+          ],
+        },
+        {
+          heading: 'Đặc tính khóa thời tiết',
+          bullets: [
+            'Air Lock (Rayquaza), Cloud Nine và Delta Stream (Mega Rayquaza): khi Pokémon này còn trên sân, thời tiết mất hết tác dụng với cả hai phe và tắt luôn hiệu ứng trên màn hình (mưa, nắng, bão cát, tuyết, sương).',
+            'Delta Stream còn khóa cả Nắng / Mưa Cực Điểm của Groudon / Kyogre Nguyên Thủy.',
+            'Khi Pokémon đó bị hạ, nếu thời tiết chưa hết giờ thì sẽ hiện lại và có tác dụng trở lại.',
           ],
         },
       ],
