@@ -3963,6 +3963,19 @@ details[open] .cp-mini { display: none; }
 .cp-rules li + li { margin-top: 6px; }
 .cp-rules b { color: #fde68a; }
 
+/* ---- Thanh nút đáy trang chủ (Điểm danh · Túi đồ · Thách đấu · Chợ): các cột chia đều, chữ dài không đẩy rộng trang ---- */
+.hub-codex-bar { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; min-width: 0; }
+.hub-codex-btn { width: auto; min-width: 0; }
+.hub-codex-btn > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.hub-codex-btn > svg { flex: none; }
+@media (max-width: 560px) {
+  .hub-codex-bar { gap: 6px; }
+  .hub-codex-btn { flex-direction: column; gap: 4px; padding: 8px 4px 7px; font-size: 12px; line-height: 1.15; }
+  .hub-codex-btn > span { max-width: 100%; }
+  .hub-codex-btn > svg { width: 18px; height: 18px; }
+  .hub-codex-btn .hub-count { position: absolute; top: -6px; right: -4px; min-width: 18px; padding: 0 5px; font-size: 10.5px; line-height: 16px; border-radius: 8px; }
+}
+
 /* ---- Thách đấu (phòng 1v1 tự tạo) — dùng chung khung hộp thoại Champions (.cp-*) ---- */
 .hub-codex-btn.is-challenge { border-color: rgba(251, 146, 60, 0.6); color: #ffedd5; }
 .hub-codex-btn.is-challenge .hub-count { background: #fb923c; color: #2a1202; }
