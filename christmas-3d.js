@@ -66,7 +66,7 @@ class ChristmasGallery {
       if (this.tiles.some(t => t.visible)) {
         void this.initialize().then(() => { this.pump(); this.wake(); }).catch(() => this.fallback());
       } else this.sleep();
-    }, { threshold: 0.01, rootMargin: '220px 0px' });
+    }, { threshold: 0.01, rootMargin: '80px 0px' });
     for (const item of items) {
       const el = host.querySelector(`[${this.opts.modelAttr}="${item.dexId}"]`);
       if (!el) continue;
@@ -77,7 +77,10 @@ class ChristmasGallery {
     }
     this.resize = new ResizeObserver(() => this.wake());
     this.resize.observe(host);
-    document.addEventListener('visibilitychange', () => document.hidden ? this.sleep() : this.wake());
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) this.sleep();
+      else { this.pump(); this.wake(); }
+    });
     window.addEventListener('pagehide', () => this.sleep());
     window.addEventListener('pageshow', () => this.wake());
   }
@@ -162,8 +165,12 @@ class ChristmasGallery {
   }
 
   pump() {
-    while (this.loading < 4 && this.queue.length) {
-      const tile = this.queue.shift();
+    if (document.hidden || !this.loader) return;
+    const limit = window.innerWidth <= 640 ? 1 : 2;
+    while (this.loading < limit && this.queue.length) {
+      const index = this.queue.findIndex(tile => tile.visible);
+      if (index < 0) break;
+      const [tile] = this.queue.splice(index, 1);
       this.loading++;
       void this.loadTile(tile).catch(() => {
         tile.el.dataset.renderState = 'error';

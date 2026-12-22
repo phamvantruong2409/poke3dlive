@@ -1,6 +1,6 @@
 // Cổng người chơi Poke3D Live — đăng ký bằng ID TikTok + mật khẩu, xác minh bằng mã bình luận, xem hồ sơ realtime.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261222r8';
+import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261222r10';
 
 const CFG = window.PKM_PORTAL_CONFIG || {};
 const $ = (id) => document.getElementById(id);
@@ -364,7 +364,7 @@ function monArtUrl(m) {
   return { src: thumb3dUrl(m.dexId, m.formKey, Boolean(m.isShiny)) || NO_ART, fallback: '', attrs: '' };
 }
 function preloadMonArts(mons) {
-  if (!Array.isArray(mons) || !mons.length || preloadedArtUrls.size >= 250) return;
+  if (!Array.isArray(mons) || !mons.length || preloadedArtUrls.size >= 250 || document.hidden || navigator.connection?.saveData) return;
   const queue = [];
   for (const m of mons) {
     if (!m) continue;
@@ -372,22 +372,20 @@ function preloadMonArts(mons) {
     if (!src || preloadedArtUrls.has(src)) continue;
     preloadedArtUrls.add(src);
     queue.push(src);
-    if (queue.length >= 40 || preloadedArtUrls.size >= 250) break;
+    if (queue.length >= 6 || preloadedArtUrls.size >= 250) break;
   }
   const loadBatch = (urls) => {
     for (const u of urls) {
       const im = new Image();
       im.decoding = 'async';
+      im.fetchPriority = 'low';
       im.src = u;
     }
   };
-  loadBatch(queue.slice(0, 22));
-  const rest = queue.slice(22);
-  if (rest.length) {
-    const run = () => loadBatch(rest);
-    if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 600 });
-    else setTimeout(run, 400);
-  }
+  // Visible cards load their own images; warm a few thumbnails only when the page is idle.
+  const run = () => { if (!document.hidden) loadBatch(queue); };
+  if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 2000 });
+  else setTimeout(run, 1000);
 }
 // Hộp xác nhận theo giao diện game (thay window.confirm: trình duyệt tự chèn tên trang web, không chỉnh được).
 // rows: [[nhãn, giá trị]...]. Trả true nếu bấm đồng ý; đóng / Huỷ / đổi tài khoản giữa chừng → false.
@@ -1003,18 +1001,63 @@ function applyWallet() {
   if (moveSwap.open && openUid && $('monDialog')?.open && !moveSwap.busy) renderDetail();
 }
 
+// Realtime handles updates; fallback reads back off when the connection stays unavailable.
+function createPortalRefresh(tiktokId, refresh) {
+  let connected = false;
+  let busy = false;
+  let stopped = false;
+  let pending = false;
+  let checkedAt = Date.now();
+  let retryMs = 15000;
+  const unavailable = () => stopped || document.hidden || myId !== tiktokId || (typeof navigator !== 'undefined' && navigator.onLine === false);
+  async function run() {
+    if (unavailable()) return;
+    if (busy) { pending = true; return; }
+    busy = true;
+    checkedAt = Date.now();
+    try { await refresh(); }
+    catch (err) { console.warn('Chưa cập nhật được dữ liệu web:', err); }
+    finally {
+      busy = false;
+      if (pending) { pending = false; void run(); }
+    }
+  }
+  return {
+    run,
+    stop() { stopped = true; },
+    status(status) {
+      connected = status === 'SUBSCRIBED';
+      if (connected) {
+        retryMs = 15000;
+        void run(); // Catch changes missed before subscription/reconnection.
+      }
+    },
+    poll() {
+      if (unavailable() || busy || Date.now() - checkedAt < (connected ? 30000 : retryMs)) return;
+      if (!connected) retryMs = Math.min(60000, retryMs * 2);
+      void run();
+    },
+  };
+}
+let profileRefresh = null;
+let walletRefresh = null;
+
 function startWalletWatch(tiktokId) {
+  const watcher = createPortalRefresh(tiktokId, async () => {
+    if (walletOptimisticPending === 0) await loadWallet();
+  });
+  walletRefresh = watcher;
   walletChannel = sb.channel('wallet-' + tiktokId)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'player_wallets', filter: `tiktok_id=eq.${tiktokId}` }, () => {
-      if (walletOptimisticPending === 0) void loadWallet();
+      void watcher.run();
     })
-    .subscribe();
-  walletTimer = setInterval(() => {
-    if (!document.hidden && walletOptimisticPending === 0) void loadWallet();
-  }, 30000);
+    .subscribe(status => watcher.status(status));
+  walletTimer = setInterval(() => watcher.poll(), 5000);
 }
 
 function stopLive() {
+  profileRefresh?.stop(); profileRefresh = null;
+  walletRefresh?.stop(); walletRefresh = null;
   document.body.classList.remove('is-rs-wide');
   if (walletChannel) { sb.removeChannel(walletChannel); walletChannel = null; }
   clearInterval(walletTimer); walletTimer = null;
@@ -1306,7 +1349,7 @@ async function checkProfileUpdate(tiktokId) {
   if (optimisticInFlight > 0) return;
   // Poll only the timestamp; Realtime delivers the full row when connected.
   const { data, error } = await sb.from('player_profiles').select('updated_at').eq('tiktok_id', tiktokId).maybeSingle();
-  if (error) return;
+  if (error || tiktokId !== myId) return;
   if (lastProfileId !== tiktokId || lastProfileStamp !== (data?.updated_at || '')) await loadProfile(tiktokId);
 }
 
@@ -1320,6 +1363,8 @@ function notifyRejectedTeamAction(row) {
 }
 
 function startProfileWatch(tiktokId, userId) {
+  const watcher = createPortalRefresh(tiktokId, () => checkProfileUpdate(tiktokId));
+  profileRefresh = watcher;
   channel = sb.channel('prof-' + tiktokId)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'player_profiles', filter: `tiktok_id=eq.${tiktokId}` },
       (payload) => {
@@ -1336,10 +1381,8 @@ function startProfileWatch(tiktokId, userId) {
     .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'player_mega_actions', filter: `user_id=eq.${userId}` },
       (payload) => { if (myId === tiktokId && (payload.new?.mega_key === '0:release_mon' || payload.new?.mega_key === '0:rebirth_mon')) notifyRejectedTeamAction(payload.new); })
     .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'player_accounts' }, () => route())
-    .subscribe();
-  pollTimer = setInterval(() => {
-    if (!document.hidden && optimisticInFlight === 0) void checkProfileUpdate(tiktokId);
-  }, 30000);
+    .subscribe(status => watcher.status(status));
+  pollTimer = setInterval(() => watcher.poll(), 5000);
 }
 
 function syncBoxTypeOptions(box) {
@@ -1845,7 +1888,7 @@ function renderProfile(tiktokId, row) {
   if ($('hubBadgeBikip')) $('hubBadgeBikip').textContent = `${unlockedCount}/${bikips.length}`;
 
   lastProfile = d;
-  preloadMonArts([...team, ...box]);
+  preloadMonArts(team);
   renderChristmasEvent(d);
   renderRocketEvent(d);
 
@@ -4423,7 +4466,7 @@ function getOwnedDexCounts() {
 
 function loadPokedex() {
   if (cxDexEntries || cxDexLoading) return cxDexLoading;
-  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261222r8').trim());
+  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261222r10').trim());
   cxDexLoading = fetch(`assets/pokedex.json?v=${dexVer}`)
     .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
     .then((rows) => {
@@ -8050,10 +8093,20 @@ sb.auth.onAuthStateChange((event, session) => {
 });
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden && myId && !$('viewProfile').hidden) {
-    void checkProfileUpdate(myId);
+    void profileRefresh?.run();
+    void walletRefresh?.run();
     void loadCheckin(); // qua ngày mới thì hiện quà mới
     void loadChampion();
   }
+});
+window.addEventListener('online', () => {
+  void profileRefresh?.run();
+  void walletRefresh?.run();
+});
+window.addEventListener('pageshow', (event) => {
+  if (!event.persisted) return;
+  void profileRefresh?.run();
+  void walletRefresh?.run();
 });
 // Hoãn tự động tải lại khi người chơi đang gửi thao tác, mở mã QR nạp hoặc đang gõ liệu.
 window.PKM_DEFER_RELOAD = () => {
