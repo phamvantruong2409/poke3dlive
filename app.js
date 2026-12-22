@@ -1,6 +1,6 @@
 // Cổng người chơi Poke3D Live — đăng ký bằng ID TikTok + mật khẩu, xác minh bằng mã bình luận, xem hồ sơ realtime.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261222r10';
+import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261222r11';
 
 const CFG = window.PKM_PORTAL_CONFIG || {};
 const $ = (id) => document.getElementById(id);
@@ -1278,6 +1278,7 @@ let expQueueError = '';
 let expQueueUid = '';
 
 function resetOptimisticState() {
+  resetResearchSession();
   optimisticInFlight = 0;
   deferredProfileRow = null;
   lastProfileRow = null;
@@ -1904,7 +1905,7 @@ function renderProfile(tiktokId, row) {
 
   refreshBag();
   if ($('championDialog')?.open && !champion.busy) refreshChampion();
-  if (activeProfileTab === 'research' && window.PKM_RESEARCH_ON) renderResearch();
+  if (activeProfileTab === 'research' && window.PKM_RESEARCH_ON && !rsState.busy) renderResearch();
   if (activeProfileTab === 'player' && activePeerId === tiktokId) {
     renderPeerProfile(tiktokId, row);
   }
@@ -4466,7 +4467,7 @@ function getOwnedDexCounts() {
 
 function loadPokedex() {
   if (cxDexEntries || cxDexLoading) return cxDexLoading;
-  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261222r10').trim());
+  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261222r11').trim());
   cxDexLoading = fetch(`assets/pokedex.json?v=${dexVer}`)
     .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
     .then((rows) => {
@@ -8133,6 +8134,9 @@ const rsState = {
   sub: 'survey', // 'survey' | 'mega'
   data: null,
   loadedAt: 0,
+  session: 0,
+  revision: 0,
+  statusRequest: null,
   busy: false,
   loading: false,
   msg: '',
@@ -8161,6 +8165,28 @@ const rsState = {
   awakenModal: null,
   eventsBound: false,
 };
+
+function resetResearchSession() {
+  rsState.session++;
+  rsState.revision++;
+  rsState.statusRequest = null;
+  rsState.data = null;
+  rsState.loadedAt = 0;
+  rsState.busy = false;
+  rsState.loading = false;
+  rsState.msg = '';
+  rsState.tone = '';
+  rsState.uids = [];
+  rsState.builderOpen = false;
+  rsState.quizOpen = false;
+  rsState.quizFeedback = null;
+  rsState.rewardModal = null;
+  rsState.awakenModal = null;
+  rsState.trialMonUid = '';
+  rsState.activeTaskHint = '';
+  rsState.cancelConfirmId = '';
+  rsState.speedupConfirmId = '';
+}
 
 const RS_CANDY_IMG = {
   exp_candy_1: 'assets/shop/exp-candy-s.webp',
@@ -8219,10 +8245,11 @@ function stopResearchTimer() {
 function ensureResearchTimer() {
   if (rsState.timer) return;
   rsState.timer = setInterval(() => {
-    if (activeProfileTab !== 'research' || !rsState.data) {
+    if (activeProfileTab !== 'research') {
       stopResearchTimer();
       return;
     }
+    if (document.hidden || !rsState.data || rsState.busy || rsState.loading) return;
     const now = rsNow();
     let changedReady = false;
     document.querySelectorAll('#tabResearch [data-rs-end]').forEach((el) => {
@@ -8245,21 +8272,39 @@ function ensureResearchTimer() {
         el.textContent = el.dataset.rsSpeedupMode === 'confirm' ? `⚡ Xong (${cost} xu)` : `⚡ ${cost} xu`;
       }
     });
-    if (changedReady) void loadResearchStatus({ silent: true });
+    if (changedReady) void loadResearchStatus({ silent: true, force: true });
   }, 1000);
 }
 
-async function loadResearchStatus({ silent = false } = {}) {
-  if (!window.PKM_RESEARCH_ON) return;
+async function loadResearchStatus({ silent = false, force = false } = {}) {
+  if (!window.PKM_RESEARCH_ON || !myId || rsState.busy) return;
+  if (rsState.statusRequest) return rsState.statusRequest.promise;
+  // Brief cache for tab switches; countdowns continue locally without reading Supabase.
+  if (!force && rsState.data && Date.now() - rsState.loadedAt < 15000) { renderResearch(); return; }
+  const request = { account: myId, session: rsState.session, revision: rsState.revision, promise: null };
+  rsState.statusRequest = request;
+  const current = () => myId === request.account && rsState.session === request.session;
   if (!silent) { rsState.loading = true; renderResearch(); }
-  const { data, error } = await sb.rpc('research_status');
-  rsState.loading = false;
-  if (error) setRsMsg(errText(error), 'err');
-  else if (data) {
-    rsState.data = data;
-    rsState.loadedAt = Date.now();
-  }
-  renderResearch();
+  request.promise = (async () => {
+    try {
+      const { data, error } = await sb.rpc('research_status');
+      if (!current() || rsState.revision !== request.revision) return;
+      if (error) setRsMsg(errText(error), 'err');
+      else if (data) {
+        rsState.data = data;
+        rsState.loadedAt = Date.now();
+      }
+    } catch (err) {
+      if (current() && rsState.revision === request.revision) setRsMsg(errText(err), 'err');
+    } finally {
+      if (rsState.statusRequest === request) rsState.statusRequest = null;
+      if (current()) {
+        rsState.loading = false;
+        if (!rsState.busy) renderResearch();
+      }
+    }
+  })();
+  return request.promise;
 }
 
 async function openResearchTab() {
@@ -8290,10 +8335,14 @@ function rsCalcPreview(areaDef, hours, teamNo, selectedMons, hasContract, cfg) {
 
 async function rsCall(rpcName, args, okTextBuilder) {
   if (rsState.busy) return;
+  const account = myId;
+  const session = rsState.session;
+  rsState.revision++; // An earlier status read must not overwrite the mutation result.
   rsState.busy = true;
   renderResearch();
   try {
     const { data, error } = await sb.rpc(rpcName, args || {});
+    if (myId !== account || rsState.session !== session) return;
     if (error) {
       setRsMsg(errText(error), 'err');
       return;
@@ -8303,10 +8352,21 @@ async function rsCall(rpcName, args, okTextBuilder) {
       rsState.loadedAt = Date.now();
     }
     setRsMsg(typeof okTextBuilder === 'function' ? okTextBuilder(data) : (okTextBuilder || 'Xong!'), 'ok');
-    await Promise.all([loadProfile(myId, { force: true }), loadWallet({ force: true })]);
+    renderResearch(); // Show the authoritative result before refreshing related data.
+    const statusOnly = ['research_pick_topic', 'research_analysis_start', 'research_analysis_claim', 'research_trial_arm', 'research_weekly_claim'];
+    if (!statusOnly.includes(rpcName)) {
+      const refreshes = [];
+      if (!['research_craft', 'research_buy_pass', 'research_awaken_claim'].includes(rpcName)) refreshes.push(loadProfile(account, { force: true }));
+      if (rpcName !== 'research_send') refreshes.push(loadWallet({ force: true }));
+      await Promise.all(refreshes);
+    }
+  } catch (err) {
+    if (myId === account && rsState.session === session) setRsMsg(errText(err), 'err');
   } finally {
-    rsState.busy = false;
-    renderResearch();
+    if (myId === account && rsState.session === session) {
+      rsState.busy = false;
+      renderResearch();
+    }
   }
 }
 
@@ -8848,6 +8908,7 @@ function renderResearch() {
         <button type="button" class="${rsState.sub === 'survey' ? 'on' : ''}" data-rs-sub="survey" role="tab" aria-selected="${rsState.sub === 'survey' ? 'true' : 'false'}">Thám hiểm</button>
         <button type="button" class="${rsState.sub === 'mega' ? 'on' : ''}" data-rs-sub="mega" role="tab" aria-selected="${rsState.sub === 'mega' ? 'true' : 'false'}">Thức tỉnh</button>
       </div>
+      <button type="button" class="rs-btn-ghost" data-rs-refresh ${rsState.loading || rsState.busy ? 'disabled' : ''}>${rsState.loading ? 'Đang tải…' : 'Làm mới'}</button>
     </div>
     ${chipsHtml}
     ${rsState.msg ? `<div class="rs-toast ${esc(rsState.tone)}" role="status">${esc(rsState.msg)}</div>` : ''}
@@ -8900,6 +8961,7 @@ function bindResearchEvents() {
   });
 
   host.addEventListener('click', (e) => {
+    if (e.target.closest('[data-rs-refresh]')) { void loadResearchStatus({ force: true }); return; }
     if (e.target.closest('[data-rs-awaken-close]') || e.target.matches?.('[data-rs-awaken-backdrop]')) {
       rsState.awakenModal = null;
       renderResearch();
@@ -8959,6 +9021,9 @@ function bindResearchEvents() {
       const prevQ = rsState.data?.activeQuest?.nextQuiz;
       void (async () => {
         if (rsState.busy) return;
+        const account = myId;
+        const session = rsState.session;
+        rsState.revision++;
         rsState.busy = true;
         renderResearch();
         try {
@@ -8967,6 +9032,7 @@ function bindResearchEvents() {
             p_q_idx: qIdx,
             p_choice: choice,
           });
+          if (myId !== account || rsState.session !== session) return;
           if (error) { setRsMsg(errText(error), 'err'); return; }
           if (data?.status) { rsState.data = data.status; rsState.loadedAt = Date.now(); }
           const ok = Boolean(data?.correct);
@@ -8988,9 +9054,13 @@ function bindResearchEvents() {
           } else {
             setRsMsg('Sai! Đặt lại chuỗi · hồi chiêu 1g', 'warn');
           }
+        } catch (err) {
+          if (myId === account && rsState.session === session) setRsMsg(errText(err), 'err');
         } finally {
-          rsState.busy = false;
-          renderResearch();
+          if (myId === account && rsState.session === session) {
+            rsState.busy = false;
+            renderResearch();
+          }
         }
       })();
       return;
