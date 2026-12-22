@@ -1,6 +1,6 @@
 // Cổng người chơi Poke3D Live — đăng ký bằng ID TikTok + mật khẩu, xác minh bằng mã bình luận, xem hồ sơ realtime.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261222r11';
+import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261222r12';
 
 const CFG = window.PKM_PORTAL_CONFIG || {};
 const $ = (id) => document.getElementById(id);
@@ -4467,7 +4467,7 @@ function getOwnedDexCounts() {
 
 function loadPokedex() {
   if (cxDexEntries || cxDexLoading) return cxDexLoading;
-  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261222r11').trim());
+  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261222r12').trim());
   cxDexLoading = fetch(`assets/pokedex.json?v=${dexVer}`)
     .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
     .then((rows) => {
@@ -8113,6 +8113,7 @@ window.addEventListener('pageshow', (event) => {
 window.PKM_DEFER_RELOAD = () => {
   if (optimisticInFlight > 0 || walletOptimisticPending > 0 || expQueuePending > 0) return true;
   if (itemUse.busy || moveSwap.busy || checkin.busy || champion.busy) return true;
+  if (rsState.busy || rsState.loading) return true;
   if (activeProfileTab === 'invoice') return true;
   const el = document.activeElement;
   if (el && !el.disabled && !el.readOnly) {
@@ -8353,10 +8354,10 @@ async function rsCall(rpcName, args, okTextBuilder) {
     }
     setRsMsg(typeof okTextBuilder === 'function' ? okTextBuilder(data) : (okTextBuilder || 'Xong!'), 'ok');
     renderResearch(); // Show the authoritative result before refreshing related data.
-    const statusOnly = ['research_pick_topic', 'research_analysis_start', 'research_analysis_claim', 'research_trial_arm', 'research_weekly_claim'];
+    const statusOnly = ['research_pick_topic', 'research_analysis_start', 'research_trial_arm', 'research_weekly_claim'];
     if (!statusOnly.includes(rpcName)) {
       const refreshes = [];
-      if (!['research_craft', 'research_buy_pass', 'research_awaken_claim'].includes(rpcName)) refreshes.push(loadProfile(account, { force: true }));
+      if (!['research_craft', 'research_buy_pass', 'research_awaken_claim', 'research_analysis_claim'].includes(rpcName)) refreshes.push(loadProfile(account, { force: true }));
       if (rpcName !== 'research_send') refreshes.push(loadWallet({ force: true }));
       await Promise.all(refreshes);
     }
