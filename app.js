@@ -1,6 +1,6 @@
 // Cổng người chơi Poke3D Live — đăng ký bằng ID TikTok + mật khẩu, xác minh bằng mã bình luận, xem hồ sơ realtime.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261222r19';
+import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261223r5';
 
 const CFG = window.PKM_PORTAL_CONFIG || {};
 const $ = (id) => document.getElementById(id);
@@ -192,6 +192,11 @@ function getFreeSwapMoveSet(m) {
       if (vv) out.add(vv);
     }
   }
+  // Lịch sử đổi chiêu trước dung hợp không được mở chiêu ngoài kho của dạng hiện tại.
+  if (PORTAL_FUSION_RECIPES.some((r) => r.formKey === String(m?.formKey || '').toLowerCase())) {
+    const legal = new Set(Array.isArray(m?.moveLibrary) ? m.moveLibrary : []);
+    for (const id of out) if (!legal.has(id)) out.delete(id);
+  }
   return out;
 }
 
@@ -205,7 +210,7 @@ function getMoveLibraryForMon(m) {
   ]);
   const pool = [...(Array.isArray(m?.moveLibrary) ? m.moveLibrary : []), ...freeSet];
   return [...new Set(pool.map((id) => String(id || '').trim().toLowerCase()))]
-    .filter((id) => id && !BIKIP[id] && !current.has(id) && Number(MOVE_FX[id]?.p) > 0)
+    .filter((id) => id && (!BIKIP[id] || (m.formRegularMoves || []).includes(id)) && !current.has(id) && Number(MOVE_FX[id]?.p) > 0)
     .sort((a, b) => (Number(freeSet.has(b)) - Number(freeSet.has(a))) || ((Number(MOVE_FX[b]?.p) || 0) - (Number(MOVE_FX[a]?.p) || 0)));
 }
 
@@ -223,7 +228,7 @@ function getLockedMoveSetForMon(m) {
     const isPika = Number(m?.dexId) === 25;
     for (const raw of m.moveLibrary) {
       const id = String(raw || '').trim().toLowerCase();
-      if (!id || BIKIP[id] || (isPika && id === 'iron-tail')) continue;
+      if (!id || (BIKIP[id] && !(m.formRegularMoves || []).includes(id)) || (isPika && id === 'iron-tail')) continue;
       if ((Number(MOVE_FX[id]?.p) || 0) > cap) out.add(id);
     }
   }
@@ -257,6 +262,7 @@ function resolveMoveInfo(mv, { isReward = false, isTactical = false } = {}) {
   const rawId = String(mv?.id || mv?.name || '').trim().toLowerCase();
   const fx = MOVE_FX[rawId] || null;
   const bk = isReward ? BIKIP[rawId] : null;
+  const normalFx = !isReward && !isTactical ? fx?.normal : null;
   const tags = [];
   const pushTag = (tg) => {
     const s = String(tg || '').trim();
@@ -267,10 +273,10 @@ function resolveMoveInfo(mv, { isReward = false, isTactical = false } = {}) {
 
   const baseTags = isReward
     ? (bk?.tags?.length ? bk.tags : fx?.tags || [])
-    : (isTactical && fx?.tags?.length ? fx.tags : (mv?.tags?.length ? mv.tags : fx?.tags || []));
-  for (const tg of baseTags) pushTag(tg);
+    : (isTactical && fx?.tags?.length ? fx.tags : (mv?.tags?.length ? mv.tags : normalFx?.tags || fx?.tags || []));
+  for (const tg of baseTags) if (isReward || tg !== 'Bí kíp') pushTag(tg);
 
-  const cd = Number(isReward ? (bk?.cd || fx?.cd || mv?.cd) : (isTactical ? (fx?.cd || mv?.cd) : (mv?.cd || fx?.cd))) || 0;
+  const cd = Number(isReward ? (bk?.cd || fx?.cd || mv?.cd) : (isTactical ? (fx?.cd || mv?.cd) : (mv?.cd || normalFx?.cd || fx?.cd))) || 0;
   if (cd > 0 && !tags.some((t) => t.startsWith('Hồi'))) pushTag(`Hồi ~${cd}s`);
 
   let mainText = '';
@@ -4262,11 +4268,16 @@ function renderBikipDetail(move, pickDex = null) {
   const c = BIKIP[move];
   const fx = MOVE_FX[move] || null;
   const item = bikipItems(lastProfile?.bikip).find((x) => x.move === move) || null;
-  // Mỗi dòng: [dexId, tên, hệ, formKey?] — có formKey = dạng hợp thể dùng được bí kíp của partner (Dusk Mane Necrozma ← Sunsteel Strike).
+  // Mỗi dòng: [dexId, tên, hệ, formKey?] — có formKey = dạng hợp thể dùng được bí kíp cũ lúc chưa dung hợp (Dusk Mane Necrozma ← Photon Geyser / Sunsteel Strike).
   const myMons = [...(lastProfile?.team || []), ...(lastProfile?.box || [])];
   const lnKey = (s) => s[3] || String(s[0]);
-  const isOwned = (s) => myMons.some((m) => Number(m.dexId) === Number(s[0])
-    && (s[3] ? String(m.formKey || '').toLowerCase() === s[3] : true));
+  // Dòng loài gốc (không formKey) không tính con đã dung hợp khi dạng đó có dòng riêng.
+  const formRows = new Set((c?.s || []).map((s) => s[3]).filter(Boolean));
+  const isOwned = (s) => myMons.some((m) => {
+    if (Number(m.dexId) !== Number(s[0])) return false;
+    const fk = String(m.formKey || '').toLowerCase();
+    return s[3] ? fk === s[3] : !formRows.has(fk);
+  });
   const species = (c?.s || []).slice().sort((a, b) => isOwned(b) - isOwned(a));
   const status = item ? (item.unlocked ? '<span class="stars">Đã mở</span>' : `${item.shards}/${item.required} mảnh`) : '';
   const mvType = c?.t || fx?.t || '';
@@ -4493,7 +4504,7 @@ function getOwnedDexCounts() {
 
 function loadPokedex() {
   if (cxDexEntries || cxDexLoading) return cxDexLoading;
-  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261222r19').trim());
+  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261223r5').trim());
   cxDexLoading = fetch(`assets/pokedex.json?v=${dexVer}`)
     .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
     .then((rows) => {
