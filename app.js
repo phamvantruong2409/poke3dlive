@@ -1,6 +1,6 @@
 // Cổng người chơi Poke3D Live — đăng ký bằng ID TikTok + mật khẩu, xác minh bằng mã bình luận, xem hồ sơ realtime.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261223r5';
+import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261223r6';
 
 const CFG = window.PKM_PORTAL_CONFIG || {};
 const $ = (id) => document.getElementById(id);
@@ -1031,7 +1031,9 @@ function applyWallet() {
 }
 
 // Realtime handles updates; fallback reads back off when the connection stays unavailable.
-function createPortalRefresh(tiktokId, refresh) {
+// steadyMs: data with no Realtime feed (player_profiles, to save Supabase Disk IO) is polled at this fixed gap,
+// connected or not, with no backoff.
+function createPortalRefresh(tiktokId, refresh, { steadyMs = 0 } = {}) {
   let connected = false;
   let busy = false;
   let stopped = false;
@@ -1062,8 +1064,8 @@ function createPortalRefresh(tiktokId, refresh) {
       }
     },
     poll() {
-      if (unavailable() || busy || Date.now() - checkedAt < (connected ? 30000 : retryMs)) return;
-      if (!connected) retryMs = Math.min(60000, retryMs * 2);
+      if (unavailable() || busy || Date.now() - checkedAt < (steadyMs || (connected ? 30000 : retryMs))) return;
+      if (!steadyMs && !connected) retryMs = Math.min(60000, retryMs * 2);
       void run();
     },
   };
@@ -1377,7 +1379,7 @@ $('btnRetryProfile')?.addEventListener('click', async (e) => {
 
 async function checkProfileUpdate(tiktokId) {
   if (optimisticInFlight > 0) return;
-  // Poll only the timestamp; Realtime delivers the full row when connected.
+  // Poll only the timestamp (player_profiles has no Realtime feed); load the full row only when it changed.
   const { data, error } = await sb.from('player_profiles').select('updated_at').eq('tiktok_id', tiktokId).maybeSingle();
   if (error || tiktokId !== myId) return;
   if (lastProfileId !== tiktokId || lastProfileStamp !== (data?.updated_at || '')) await loadProfile(tiktokId);
@@ -1393,19 +1395,11 @@ function notifyRejectedTeamAction(row) {
 }
 
 function startProfileWatch(tiktokId, userId) {
-  const watcher = createPortalRefresh(tiktokId, () => checkProfileUpdate(tiktokId));
+  // Profile: no Realtime (each live push rewrites a 24–137 KB row; decoding it for Realtime cost Supabase Disk IO).
+  // Poll updated_at every ~5 s instead (pollTimer below ticks every 5000 ms; 4500 absorbs timer jitter).
+  const watcher = createPortalRefresh(tiktokId, () => checkProfileUpdate(tiktokId), { steadyMs: 4500 });
   profileRefresh = watcher;
   channel = sb.channel('prof-' + tiktokId)
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'player_profiles', filter: `tiktok_id=eq.${tiktokId}` },
-      (payload) => {
-        if (myId !== tiktokId) return;
-        if (optimisticInFlight > 0) {
-          deferredProfileRow = { tiktokId, data: payload.new };
-          return;
-        }
-        if (lastProfileId === tiktokId && lastProfileStamp === (payload.new?.updated_at || '')) return;
-        renderProfile(tiktokId, payload.new);
-      })
     .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'player_box_actions', filter: `user_id=eq.${userId}` },
       (payload) => { if (myId === tiktokId) notifyRejectedTeamAction(payload.new); })
     .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'player_mega_actions', filter: `user_id=eq.${userId}` },
@@ -4504,7 +4498,7 @@ function getOwnedDexCounts() {
 
 function loadPokedex() {
   if (cxDexEntries || cxDexLoading) return cxDexLoading;
-  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261223r5').trim());
+  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261223r6').trim());
   cxDexLoading = fetch(`assets/pokedex.json?v=${dexVer}`)
     .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
     .then((rows) => {
