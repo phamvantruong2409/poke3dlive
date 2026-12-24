@@ -1,6 +1,6 @@
 // Cổng người chơi Poke3D Live — đăng ký bằng ID TikTok + mật khẩu, xác minh bằng mã bình luận, xem hồ sơ realtime.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261224r4';
+import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261224r5';
 
 const CFG = window.PKM_PORTAL_CONFIG || {};
 const $ = (id) => document.getElementById(id);
@@ -787,6 +787,10 @@ const ERR_VI = {
   too_many_mons: 'Đội khảo sát cần chọn từ 1 đến 3 Pokémon.',
   mon_duplicate: 'Bạn đã chọn trùng Pokémon.',
   trip_not_ready: 'Chuyến thám hiểm chưa hoàn thành.',
+  incident_active: 'Đội đang gặp sự cố — xử lý xong thì chuyến mới đi tiếp.',
+  no_incident: 'Sự cố này đã được xử lý rồi.',
+  invalid_choice: 'Lựa chọn này không còn dùng được — hãy tải lại.',
+  incident_not_ready: 'Sự cố chưa sẵn sàng, thử lại sau ít phút.',
   trip_already_ready: 'Chuyến thám hiểm đã xong, bấm Nhận miễn phí!',
   trip_not_found: 'Không tìm thấy chuyến khảo sát.',
   box_full: 'Box đã đầy — hãy dọn đủ ô trống trước khi nhận Pokémon về.',
@@ -4505,7 +4509,7 @@ function getOwnedDexCounts() {
 
 function loadPokedex() {
   if (cxDexEntries || cxDexLoading) return cxDexLoading;
-  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261224r4').trim());
+  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261224r5').trim());
   cxDexLoading = fetch(`assets/pokedex.json?v=${dexVer}`)
     .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
     .then((rows) => {
@@ -8603,6 +8607,7 @@ const rsState = {
   speedupConfirmId: '',
   rewardModal: null,
   awakenModal: null,
+  inc: null, // { tripId, view, say } — hộp xử lý sự cố đang mở
   eventsBound: false,
 };
 
@@ -8622,6 +8627,7 @@ function resetResearchSession() {
   rsState.quizFeedback = null;
   rsState.rewardModal = null;
   rsState.awakenModal = null;
+  rsState.inc = null;
   rsState.trialMonUid = '';
   rsState.activeTaskHint = '';
   rsState.cancelConfirmId = '';
@@ -8636,6 +8642,21 @@ const RS_CANDY_IMG = {
 const RS_CANDY_BADGE = { exp_candy_1: '+1k', exp_candy_5: '+5k', exp_candy_10: '+10k' };
 const RS_MEGA_STONE_IMG = 'assets/shop/mega-stone-awaken.png';
 const RS_CRYSTAL_IMG = 'assets/shop/research-crystal.png';
+// Đồ nhặt được nhờ xử lý sự cố thám hiểm (chỉ hiện lúc Nhận chuyến) — khớp INCIDENT_ITEMS trong live-bridge/research-incidents.
+const RS_INC_ITEMS = {
+  ultra: { name: 'Ultra Ball', img: 'assets/shop/ultra-ball.svg' },
+  move: { name: 'Thẻ Đổi Chiêu Thức', img: 'assets/shop/move-card.webp' },
+};
+const rsIncItemList = (items) => Object.entries(items || {})
+  .filter(([k, n]) => RS_INC_ITEMS[k] && n0(n) > 0)
+  .map(([k, n]) => ({ key: k, qty: n0(n), ...RS_INC_ITEMS[k] }));
+// Ảnh kẻ địch của sự cố: '94' hoặc '720-unbound' (dạng riêng).
+const rsIncArt = (img) => {
+  const [dex, form] = String(img || '').split('-');
+  return monArt({ dexId: Number(dex) || 0, formKey: form ? `${Number(dex) || 0}:${form}` : null });
+};
+const rsTripPaused = (t) => Boolean(t?.paused && t?.incident);
+const rsTripReady = (t, now) => !rsTripPaused(t) && (Boolean(t?.ready) || n0(t?.endsAt) <= now);
 const RS_AREA_BG = {
   forest: 'assets/bg/battle-neon.jpg',
   sea: 'assets/bg/battle-event-dialga.jpg',
@@ -8793,7 +8814,7 @@ async function rsCall(rpcName, args, okTextBuilder) {
     }
     setRsMsg(typeof okTextBuilder === 'function' ? okTextBuilder(data) : (okTextBuilder || 'Xong!'), 'ok');
     renderResearch(); // Show the authoritative result before refreshing related data.
-    const statusOnly = ['research_pick_topic', 'research_analysis_start', 'research_trial_arm', 'research_weekly_claim'];
+    const statusOnly = ['research_pick_topic', 'research_analysis_start', 'research_trial_arm', 'research_weekly_claim', 'research_incident_choose'];
     if (!statusOnly.includes(rpcName)) {
       const refreshes = [];
       if (!['research_craft', 'research_buy_pass', 'research_awaken_claim', 'research_analysis_claim'].includes(rpcName)) refreshes.push(loadProfile(account, { force: true }));
@@ -8824,7 +8845,8 @@ function renderResearchSurvey(st) {
   const now = rsNow();
   const remDaily = Math.max(0, n0(st.dailyCapCent) - n0(st.dailySampleCent));
   const trips = Array.isArray(st.trips) ? st.trips : [];
-  const readyTrips = trips.filter((t) => n0(t.endsAt) <= now);
+  const readyTrips = trips.filter((t) => rsTripReady(t, now) && !t.aborted);
+  const pausedTrips = trips.filter(rsTripPaused);
   const unlock = st.unlock || { unlocked: true, ownedCount: 0, sessions: 0, minOwned: 10, minSessions: 2 };
 
   const stageHtml = (teamNo) => {
@@ -8848,13 +8870,56 @@ function renderResearchSurvey(st) {
         </div>
       </article>`;
     }
-    const isReady = n0(trip.endsAt) <= now;
+    const isReady = rsTripReady(trip, now);
     const bg = rsAreaBg(cfg, trip.area);
     const areaTypes = cfg.areas?.[trip.area]?.types || [];
     const minsPerCoin = n0(cfg.speedupMinutesPerCoin || 15);
-    const speedCost = calcSpeedupCost(trip.endsAt, now, minsPerCoin);
+    // Còn sự cố phía trước: tăng tốc chỉ tới mốc đó (stopAt) — giá tính theo quãng đó.
+    const stopAt = n0(trip.stopAt) || n0(trip.endsAt);
+    const speedCost = calcSpeedupCost(stopAt, now, minsPerCoin);
     const confirmCancel = rsState.cancelConfirmId === trip.id;
     const confirmSpeed = rsState.speedupConfirmId === trip.id;
+    const cancelBtns = confirmCancel
+      ? `<button type="button" class="rs-btn-ghost rs-btn-xs rs-btn-danger" data-rs-cancel-yes="${esc(trip.id)}" ${rsState.busy ? 'disabled' : ''}>Hủy</button>
+         <button type="button" class="rs-btn-ghost rs-btn-xs" data-rs-cancel-no>Giữ</button>`
+      : `<button type="button" class="rs-btn-ghost rs-btn-xs" data-rs-cancel="${esc(trip.id)}" title="Hủy chuyến" ${rsState.busy ? 'disabled' : ''}>✕</button>`;
+    const monsHtml = `<div class="rs-stage-mons">
+        ${(trip.mons || []).map((m) => `<div class="rs-stage-mon"><img ${monArt(m)} alt="${esc(m.name)}"><span>${esc(m.name)}</span></div>`).join('')}
+      </div>`;
+    if (rsTripPaused(trip)) {
+      const v = trip.incident;
+      return `<article class="rs-stage is-paused" style="background-image:url('${bg}')">
+      <div class="rs-stage-top">
+        <span class="rs-stage-name">${esc(rsAreaShort(cfg, trip.area))} · ${areaTypes.slice(0, 4).map((t) => typeIcon(t)).join('')}</span>
+        <span class="rs-pill is-red">⏸ Tạm dừng</span>
+      </div>
+      ${monsHtml}
+      <button type="button" class="rs-inc-strip ${v.hard ? 'is-hard' : ''}" data-rs-inc-open="${esc(trip.id)}">
+        <img class="rs-inc-strip-enemy ${v.enemy?.shadow ? 'is-shadow' : ''}" ${rsIncArt(v.enemy?.img)} alt="">
+        <span class="rs-inc-strip-txt"><small>⚠ ${v.hard ? 'Sự cố khó' : 'Sự cố'}</small><b>${esc(v.title)}</b></span>
+        <span class="rs-btn-red rs-btn-xs">Xử lý →</span>
+      </button>
+      <div class="rs-stage-foot">
+        <span class="rs-pill">Chuyến dừng tới khi xử lý xong</span>
+        <div class="rs-stage-btns">${cancelBtns}</div>
+      </div>
+    </article>`;
+    }
+    if (trip.aborted) {
+      return `<article class="rs-stage is-aborted" style="background-image:url('${bg}')">
+      <div class="rs-stage-top">
+        <span class="rs-stage-name">${esc(rsAreaShort(cfg, trip.area))} · ${areaTypes.slice(0, 4).map((t) => typeIcon(t)).join('')}</span>
+        <span class="rs-pill is-red">✕ Phải huỷ</span>
+      </div>
+      ${monsHtml}
+      <div class="rs-stage-foot">
+        <span class="rs-pill is-red">Chuyến bị huỷ vì sự cố</span>
+        <div class="rs-stage-btns">
+          <button type="button" class="rs-btn-ghost rs-btn-danger" data-rs-collect="${esc(trip.id)}" ${rsState.busy ? 'disabled' : ''}>Đưa đội về</button>
+        </div>
+      </div>
+    </article>`;
+    }
     return `<article class="rs-stage ${isReady ? 'is-ready' : 'is-running'}" style="background-image:url('${bg}')">
       <div class="rs-stage-top">
         <span class="rs-stage-name">${esc(rsAreaShort(cfg, trip.area))} · ${areaTypes.slice(0, 4).map((t) => typeIcon(t)).join('')}</span>
@@ -8872,9 +8937,9 @@ function renderResearchSurvey(st) {
               ? `<button type="button" class="rs-btn-ghost rs-btn-xs rs-btn-danger" data-rs-cancel-yes="${esc(trip.id)}" ${rsState.busy ? 'disabled' : ''}>Hủy</button>
                  <button type="button" class="rs-btn-ghost rs-btn-xs" data-rs-cancel-no>Giữ</button>`
               : (confirmSpeed
-                ? `<button type="button" class="rs-btn-gold rs-btn-xs" data-rs-speedup-yes="${esc(trip.id)}" data-rs-speedup-end="${n0(trip.endsAt)}" data-rs-speedup-mode="confirm" ${rsState.busy || currentCoins < speedCost ? 'disabled' : ''}>⚡ Xong (${speedCost} xu)</button>
+                ? `<button type="button" class="rs-btn-gold rs-btn-xs" data-rs-speedup-yes="${esc(trip.id)}" data-rs-speedup-end="${stopAt}" data-rs-speedup-mode="confirm" ${rsState.busy || currentCoins < speedCost ? 'disabled' : ''}>⚡ Xong (${speedCost} xu)</button>
                    <button type="button" class="rs-btn-ghost rs-btn-xs" data-rs-speedup-no>Hủy</button>`
-                : `<button type="button" class="rs-btn-gold rs-btn-xs" data-rs-speedup="${esc(trip.id)}" data-rs-speedup-end="${n0(trip.endsAt)}" title="Hoàn thành ngay (${speedCost} xu · 1 xu/${minsPerCoin} phút)" ${rsState.busy ? 'disabled' : ''}>⚡ ${speedCost} xu</button>
+                : `<button type="button" class="rs-btn-gold rs-btn-xs" data-rs-speedup="${esc(trip.id)}" data-rs-speedup-end="${stopAt}" title="Tăng tốc (${speedCost} xu · 1 xu/${minsPerCoin} phút)" ${rsState.busy ? 'disabled' : ''}>⚡ ${speedCost} xu</button>
                    <button type="button" class="rs-btn-ghost rs-btn-xs" data-rs-cancel="${esc(trip.id)}" title="Hủy chuyến" ${rsState.busy ? 'disabled' : ''}>✕</button>`))}
         </div>
       </div>
@@ -8968,6 +9033,9 @@ function renderResearchSurvey(st) {
   const recipes = Object.values(cfg.recipes || {});
   return `
     ${!unlock.unlocked ? `<div class="rs-lock-chip">🔒 ${unlock.ownedCount}/${unlock.minOwned} PKM · ${unlock.sessions}/${unlock.minSessions} live</div>` : ''}
+    ${pausedTrips.map((t) => `<button type="button" class="rs-inc-banner" data-rs-inc-open="${esc(t.id)}">
+      <span>⚠ <b>Đội ${n0(t.teamNo)}</b> gặp sự cố ở ${esc(rsAreaShort(cfg, t.area))} — chuyến đang tạm dừng.</span><b>Xử lý →</b>
+    </button>`).join('')}
     <div class="rs-stages">${stageHtml(1)}${stageHtml(2)}</div>
     ${readyTrips.length >= 2 ? `<button type="button" class="rs-btn-gold" style="align-self:flex-end" data-rs-collect-all ${rsState.busy ? 'disabled' : ''}>Nhận hết (${readyTrips.length})</button>` : ''}
     ${galleryHtml}
@@ -9255,6 +9323,12 @@ function renderRsRewardModal(st) {
         </div>
       </div>
       ${m.unlockedTeam2 ? '<div class="rs-reward-unlock">🎉 Đã mở khóa <b>Đội Thám hiểm 2</b>!</div>' : ''}
+      ${rsIncItemList(m.items).length ? `<div class="rs-reward-items">
+        <span class="rs-reward-items-head">✦ Nhặt được trên đường</span>
+        <div class="rs-reward-items-row">${rsIncItemList(m.items).map((it) => `<div class="rs-reward-item">
+          <img src="${esc(it.img)}" alt=""><b>${esc(it.name)}</b><span class="tnum">×${it.qty}</span>
+        </div>`).join('')}</div>
+      </div>` : ''}
       ${mons.length ? `<div class="rs-reward-mons">
         ${mons.map((pm) => {
           const evo = pm.evolved && pm.prevName && pm.prevName !== pm.name;
@@ -9276,6 +9350,66 @@ function renderRsRewardModal(st) {
       </div>` : ''}
       <div class="rs-reward-foot">
         <button type="button" class="rs-btn-gold rs-reward-ok" data-rs-reward-close>Tuyệt vời!</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+// Hộp xử lý sự cố thám hiểm. Chỉ có lời kể + nút bấm; điểm, cờ, kết quả từng nút nằm ở máy chủ.
+function renderRsIncidentModal(st) {
+  const inc = rsState.inc;
+  if (!inc?.view) return '';
+  const trip = (st?.trips || []).find((t) => t.id === inc.tripId);
+  const v = inc.view;
+  const cfg = st?.cfg || {};
+  const area = trip?.area || inc.area || '';
+  const teamNo = trip?.teamNo || inc.teamNo || 1;
+  const mons = trip?.mons || inc.mons || [];
+  const story = Array.isArray(v.story) ? v.story : [];
+  const doing = v.step && !inc.say ? 1 : 0;
+  const total = v.step ? n0(v.step.total) : story.length;
+  const done = inc.say ? story.length : (v.step ? n0(v.step.no) - 1 : story.length);
+  const past = (inc.say ? story.slice(0, -1) : story).map((x, i) => `<div class="rs-inc-past">
+      <span class="rs-inc-past-q">Bước ${i + 1}: ${esc(x.q)}</span>
+      <span class="rs-inc-past-a">→ ${esc(x.a)}</span>
+    </div>`).join('');
+  let body = '';
+  if (inc.say) {
+    const last = story[story.length - 1];
+    body = `${last ? `<div class="rs-inc-past is-now"><span class="rs-inc-past-q">Bước ${story.length}: ${esc(last.q)}</span><span class="rs-inc-past-a">→ ${esc(last.a)}</span></div>` : ''}
+      <div class="rs-inc-say">${esc(inc.say)}</div>
+      <div class="rs-inc-actions"><button type="button" class="rs-btn-teal" data-rs-inc-cont>Tiếp tục →</button></div>`;
+  } else if (v.final) {
+    const abort = Boolean(v.final.abort);
+    body = `<div class="rs-inc-say ${abort ? 'is-abort' : ''}">${esc(v.final.text)}</div>
+      ${v.final.epilogue ? `<div class="rs-inc-epi">${esc(v.final.epilogue)}</div>` : ''}
+      <div class="rs-inc-actions">${abort
+        ? `<button type="button" class="rs-btn-ghost rs-btn-danger" data-rs-collect="${esc(inc.tripId)}" data-rs-inc-close ${rsState.busy ? 'disabled' : ''}>Đưa đội về</button>`
+        : '<button type="button" class="rs-btn-teal" data-rs-inc-close>Đội đi tiếp →</button>'}</div>`;
+  } else if (v.step) {
+    body = `<div class="rs-inc-q">${esc(v.step.text)}</div>
+      <div class="rs-inc-choices">${(v.step.choices || []).map((c) => `<button type="button" class="rs-inc-choice ${c.helper ? 'is-type' : ''}" data-rs-inc-choose="${n0(c.i)}" ${rsState.busy ? 'disabled' : ''}>
+        ${c.helper ? `<img class="rs-inc-mini" ${monArt(c.helper)} alt="">` : '<span class="rs-inc-dot">▸</span>'}
+        <span>${esc(c.label)}${c.helper ? ` <span class="rs-inc-types">${(c.helper.types || []).map((t) => typeIcon(t)).join('')}</span>` : ''}</span>
+      </button>`).join('')}</div>`;
+  }
+  return `<div class="rs-reward-backdrop" data-rs-inc-backdrop role="dialog" aria-modal="true" aria-label="Sự cố thám hiểm">
+    <div class="rs-reward-modal rs-inc-modal ${v.hard ? 'is-hard' : ''}">
+      <div class="rs-reward-head rs-inc-head" style="background-image:url('${rsAreaBg(cfg, area)}')">
+        <img class="rs-inc-enemy ${v.enemy?.shadow ? 'is-shadow' : ''}" ${rsIncArt(v.enemy?.img)} alt="">
+        <div class="rs-inc-head-txt">
+          <span class="rs-reward-eyebrow rs-inc-kicker">⚠ ${v.hard ? 'Sự cố khó' : 'Sự cố'} · ${esc(rsAreaShort(cfg, area))} · Đội ${n0(teamNo)}</span>
+          <h3>${esc(v.title)}</h3>
+          <small>${v.final ? (v.final.abort ? 'Chuyến phải huỷ' : 'Đã xử lý xong') : 'Chuyến đang tạm dừng tới khi xử lý xong'}</small>
+        </div>
+        <button type="button" class="rs-btn-ghost rs-reward-x" data-rs-inc-close aria-label="Để sau">✕</button>
+      </div>
+      <div class="rs-inc-body">
+        <p class="rs-inc-intro">${esc(v.intro)}</p>
+        <div class="rs-inc-team">${mons.map((m) => `<span><img ${monArt(m)} alt="">${esc(m.name)} ${(m.types || []).map((t) => typeIcon(String(t).toLowerCase())).join('')}</span>`).join('')}</div>
+        ${past}
+        ${total > 0 ? `<div class="rs-inc-progress">${Array.from({ length: total }, (_, i) => `<i class="${i < done ? 'on' : ''} ${i === done && doing ? 'cur' : ''}"></i>`).join('')}<span class="tnum">Bước ${Math.min(done + doing, total)}/${total}</span></div>` : ''}
+        ${body}
       </div>
     </div>
   </div>`;
@@ -9354,6 +9488,7 @@ function renderResearch() {
     ${rsState.msg ? `<div class="rs-toast ${esc(rsState.tone)}" role="status">${esc(rsState.msg)}</div>` : ''}
     ${bodyHtml}
     ${renderRsRewardModal(st)}
+    ${renderRsIncidentModal(st)}
     ${renderRsAwakenModal()}`;
 }
 
@@ -9393,9 +9528,10 @@ function bindResearchEvents() {
   });
 
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && (rsState.rewardModal || rsState.awakenModal)) {
+    if (e.key === 'Escape' && (rsState.rewardModal || rsState.awakenModal || rsState.inc)) {
       rsState.rewardModal = null;
       rsState.awakenModal = null;
+      rsState.inc = null;
       renderResearch();
     }
   });
@@ -9409,6 +9545,32 @@ function bindResearchEvents() {
     }
     if (e.target.closest('[data-rs-reward-close]') || e.target.matches?.('[data-rs-reward-backdrop]')) {
       rsState.rewardModal = null;
+      renderResearch();
+      return;
+    }
+    // ---- Sự cố thám hiểm
+    const incOpen = e.target.closest('[data-rs-inc-open]');
+    if (incOpen) {
+      const trip = (rsState.data?.trips || []).find((t) => t.id === incOpen.dataset.rsIncOpen);
+      if (trip?.incident) rsState.inc = { tripId: trip.id, teamNo: trip.teamNo, area: trip.area, mons: trip.mons, view: trip.incident, say: '' };
+      renderResearch();
+      return;
+    }
+    const incChoose = e.target.closest('[data-rs-inc-choose]');
+    if (incChoose && rsState.inc) {
+      const inc = rsState.inc;
+      void rsCall('research_incident_choose', { p_trip: inc.tripId, p_choice: Number(incChoose.dataset.rsIncChoose) || 0 }, (d) => {
+        if (rsState.inc === inc && d?.incident) {
+          inc.view = d.incident;
+          inc.say = d.say || '';
+        }
+        return '';
+      });
+      return;
+    }
+    if (e.target.closest('[data-rs-inc-cont]') && rsState.inc) { rsState.inc.say = ''; renderResearch(); return; }
+    if (e.target.matches?.('[data-rs-inc-backdrop]') || (e.target.closest('[data-rs-inc-close]') && !e.target.closest('[data-rs-collect]'))) {
+      rsState.inc = null;
       renderResearch();
       return;
     }
@@ -9586,7 +9748,9 @@ function bindResearchEvents() {
     }
     const collectBtn = e.target.closest('[data-rs-collect]');
     if (collectBtn) {
+      if (rsState.inc?.tripId === collectBtn.dataset.rsCollect) rsState.inc = null;
       void rsCall('research_collect', { p_trip: collectBtn.dataset.rsCollect }, (d) => {
+        if (d?.aborted) return `Đội ${d?.teamNo || 1} đã về Box (chuyến bị huỷ vì sự cố).`;
         const extra = [];
         if (d?.unlockedTeam2) extra.push('Mở Đội 2!');
         if (d?.ptsAdded) extra.push(`+${d.ptsAdded}đ`);
@@ -9602,6 +9766,7 @@ function bindResearchEvents() {
           totalExp: n0(d?.totalExpGained),
           totalLevels: n0(d?.totalLevelsGained),
           unlockedTeam2: Boolean(d?.unlockedTeam2),
+          items: d?.incidentItems || null,
           mons: Array.isArray(d?.expGrants) ? d.expGrants : [],
         };
         return `+${fmtSamples(d?.grantedCent)} Tinh thể${expTxt}${lvTxt}${d?.cappedByDay ? ' (trần ngày)' : ''}${extra.length ? ' · ' + extra.join(' · ') : ''}`;
@@ -9610,7 +9775,7 @@ function bindResearchEvents() {
     }
     if (e.target.closest('[data-rs-collect-all]')) {
       void rsCall('research_collect_all', {}, (d) => {
-        if (n0(d?.collected) > 0) {
+        if (n0(d?.collected) > n0(d?.abortedTrips)) {
           rsState.rewardModal = {
             title: `Hoàn thành ${n0(d?.collected)} chuyến!`,
             sub: (d?.tripsSummary || []).map((x) => `Đội ${x.teamNo} · ${x.areaName} (${x.hours}g)`).join(' / '),
@@ -9620,6 +9785,7 @@ function bindResearchEvents() {
             totalExp: n0(d?.totalExpGained),
             totalLevels: n0(d?.totalLevelsGained),
             unlockedTeam2: Boolean(d?.unlockedTeam2),
+            items: d?.incidentItems || null,
             mons: Array.isArray(d?.expGrants) ? d.expGrants : [],
           };
         }
@@ -9633,7 +9799,14 @@ function bindResearchEvents() {
     const speedYes = e.target.closest('[data-rs-speedup-yes]');
     if (speedYes) {
       rsState.speedupConfirmId = '';
-      void rsCall('research_speedup', { p_trip: speedYes.dataset.rsSpeedupYes }, (d) => {
+      const speedTrip = speedYes.dataset.rsSpeedupYes;
+      void rsCall('research_speedup', { p_trip: speedTrip }, (d) => {
+        if (d?.incident) {
+          // Tăng tốc tới giữa đường thì gặp sự cố: mở luôn hộp xử lý.
+          const trip = (d.status?.trips || []).find((t) => t.id === speedTrip);
+          if (trip?.incident) rsState.inc = { tripId: trip.id, teamNo: trip.teamNo, area: trip.area, mons: trip.mons, view: trip.incident, say: '' };
+          return `⚡ −${n0(d?.spentCoins)} xu · Đội ${d?.teamNo || 1} gặp sự cố giữa đường!`;
+        }
         rsState.rewardModal = {
           title: `Đội ${d?.teamNo || 1} hoàn thành!`,
           sub: `${d?.areaName || ''} · ${d?.hours || 0} giờ · Tăng tốc −${n0(d?.spentCoins)} xu`,
@@ -9643,6 +9816,7 @@ function bindResearchEvents() {
           totalExp: n0(d?.totalExpGained),
           totalLevels: n0(d?.totalLevelsGained),
           unlockedTeam2: Boolean(d?.unlockedTeam2),
+          items: d?.incidentItems || null,
           mons: Array.isArray(d?.expGrants) ? d.expGrants : [],
         };
         return `⚡ Xong nhanh (−${n0(d?.spentCoins)} xu) · +${fmtSamples(d?.grantedCent)} Tinh thể${d?.totalExpGained ? ` · +${fmtNum(d.totalExpGained)} EXP` : ''}`;
