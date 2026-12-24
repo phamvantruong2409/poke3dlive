@@ -18,7 +18,7 @@
   <script>
     // Phiên bản cổng web & tự động tải lại khi có bản mới (tránh người chơi giữ tab/cache cũ).
     (function () {
-      const CUR = '20261224r5';
+      const CUR = '20261225r1';
       window.PKM_PORTAL_VERSION = CUR;
       if (location.protocol !== 'http:' && location.protocol !== 'https:') return;
       const RELOAD_KEY = 'pkm_portal_reloaded_v';
@@ -158,20 +158,22 @@
       document.addEventListener('visibilitychange', () => { if (!document.hidden) void checkUpdate(false); });
       setInterval(() => { if (!document.hidden) void checkUpdate(false); }, CHECK_INTERVAL_MS);
     })();
-    // Sự kiện Giáng Sinh 2026 (giờ Việt Nam): đổi nền + mở điểm danh; hết hạn tự trở về giao diện thường.
-    window.PKM_EVENT_ON = Date.now() < Date.parse('2026-12-26T00:00:00+07:00');
-    if (window.PKM_EVENT_ON) document.documentElement.classList.add('ev-noel');
+    // Sự kiện điểm danh (giờ Việt Nam): đổi nền + mở điểm danh; hết hạn tự trở về giao diện thường.
+    //   Giáng Sinh → hết 25/12/2026 · Chào Năm Mới 2027: 26/12/2026 → hết 05/01/2027
+    window.PKM_CHECKIN_EVENT = Date.now() < Date.parse('2026-12-26T00:00:00+07:00') ? 'noel' : Date.now() < Date.parse('2027-01-06T00:00:00+07:00') ? 'newyear' : '';
+    window.PKM_EVENT_ON = Boolean(window.PKM_CHECKIN_EVENT);
+    if (window.PKM_EVENT_ON) document.documentElement.classList.add(`ev-${window.PKM_CHECKIN_EVENT}`);
     // Giải Pokémon Champions mùa 2: banner + kết quả hiện tới hết 27/12. Hạn gửi đội hình (00:00 ngày 26/12) và giới hạn 32 người do máy chủ quyết định.
     window.PKM_CHAMPIONS_ON = Date.now() < Date.parse('2026-12-28T00:00:00+07:00');
     // Trung tâm nghiên cứu: Thám hiểm, Tinh thể & Thức tỉnh Mega / Biến hình đặc biệt.
     window.PKM_RESEARCH_ON = true;
   </script>
-  <link rel="stylesheet" href="style.css?v=20261224r5">
-  <link rel="stylesheet" href="lobby-v2.css?v=20261224r5">
-  <link rel="stylesheet" href="christmas-event.css?v=20261224r5">
-  <link rel="stylesheet" href="rocket-event.css?v=20261224r5">
-  <link rel="stylesheet" href="cup-bracket.css?v=20261224r5">
-  <link rel="stylesheet" href="research.css?v=20261224r5">
+  <link rel="stylesheet" href="style.css?v=20261225r1">
+  <link rel="stylesheet" href="lobby-v2.css?v=20261225r1">
+  <link rel="stylesheet" href="christmas-event.css?v=20261225r1">
+  <link rel="stylesheet" href="rocket-event.css?v=20261225r1">
+  <link rel="stylesheet" href="cup-bracket.css?v=20261225r1">
+  <link rel="stylesheet" href="research.css?v=20261225r1">
 </head>
 <body>
   <div class="bg-grid" aria-hidden="true"></div>
@@ -399,11 +401,18 @@
                 <span class="rx-banner-cta">Khám phá <span aria-hidden="true">↗</span></span>
               </span>
             </button>
-            <button type="button" class="hub-ev-slide is-noel" data-open-checkin data-event-only>
+            <button type="button" class="hub-ev-slide is-noel" data-open-checkin data-event-only data-checkin-ev="noel">
               <div class="hub-ev-info">
                 <span class="hub-ev-tag is-noel">16/12 – 25/12</span>
                 <strong class="hub-ev-title">Điểm Danh Giáng Sinh</strong>
                 <span class="hub-ev-sub">Mỗi ngày 1 món quà, ngày cuối nhận Rương Mảnh Bí Kíp</span>
+              </div>
+            </button>
+            <button type="button" class="hub-ev-slide is-newyear" data-open-checkin data-event-only data-checkin-ev="newyear">
+              <div class="hub-ev-info">
+                <span class="hub-ev-tag is-newyear">26/12 – 05/01</span>
+                <strong class="hub-ev-title" id="newyearBannerTitle">Chào Năm Mới 2027</strong>
+                <span class="hub-ev-sub">Điểm danh 11 ngày: Rương Bí Kíp mùng 1, Kẹo EXP Lớn ngày cuối</span>
               </div>
             </button>
 
@@ -1049,7 +1058,7 @@
       </section>
     </dialog>
 
-    <dialog id="checkinDialog" class="detail checkin-dialog" aria-label="Điểm danh Giáng Sinh"><div id="checkinDetail"></div></dialog>
+    <dialog id="checkinDialog" class="detail checkin-dialog" aria-label="Điểm danh"><div id="checkinDetail"></div></dialog>
     <dialog id="championDialog" class="detail champion-dialog" aria-label="Giải đấu Pokémon Champions"><div id="championDetail"></div></dialog>
     <dialog id="challengeDialog" class="detail champion-dialog challenge-dialog" aria-label="Thách đấu"><div id="challengeDetail"></div></dialog>
 
@@ -1070,19 +1079,19 @@
   </main>
   </div>
 
-  <script src="config.js?v=20261224r5"></script>
-  <script src="thumbs-3d/index.js?v=20261224r5"></script>
-  <script src="rank-medals.js?v=20261224r5"></script>
-  <script src="pvp-abilities.js?v=20261224r5"></script>
-  <script src="move-effects-catalog.js?v=20261224r5"></script>
-  <script src="bikip-catalog.js?v=20261224r5"></script>
-  <script src="mega-forms-catalog.js?v=20261224r5"></script>
-  <script src="type-chart.js?v=20261224r5"></script>
-  <script src="exp-rules.js?v=20261224r5"></script>
-  <script src="cup-bracket.js?v=20261224r5"></script>
-  <script src="rocket-shadow-catalog.js?v=20261224r5"></script>
-  <script src="christmas-catalog.js?v=20261224r5"></script>
-  <script src="game-guide.js?v=20261224r5"></script>
-  <script type="module" src="app.js?v=20261224r5"></script>
+  <script src="config.js?v=20261225r1"></script>
+  <script src="thumbs-3d/index.js?v=20261225r1"></script>
+  <script src="rank-medals.js?v=20261225r1"></script>
+  <script src="pvp-abilities.js?v=20261225r1"></script>
+  <script src="move-effects-catalog.js?v=20261225r1"></script>
+  <script src="bikip-catalog.js?v=20261225r1"></script>
+  <script src="mega-forms-catalog.js?v=20261225r1"></script>
+  <script src="type-chart.js?v=20261225r1"></script>
+  <script src="exp-rules.js?v=20261225r1"></script>
+  <script src="cup-bracket.js?v=20261225r1"></script>
+  <script src="rocket-shadow-catalog.js?v=20261225r1"></script>
+  <script src="christmas-catalog.js?v=20261225r1"></script>
+  <script src="game-guide.js?v=20261225r1"></script>
+  <script type="module" src="app.js?v=20261225r1"></script>
 </body>
 </html>

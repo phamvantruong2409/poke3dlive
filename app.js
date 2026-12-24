@@ -1,6 +1,6 @@
 // Cổng người chơi Poke3D Live — đăng ký bằng ID TikTok + mật khẩu, xác minh bằng mã bình luận, xem hồ sơ realtime.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261224r5';
+import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261225r1';
 
 const CFG = window.PKM_PORTAL_CONFIG || {};
 const $ = (id) => document.getElementById(id);
@@ -721,7 +721,7 @@ const ERR_VI = {
   no_profile: 'Chưa có hồ sơ trong game — hãy vào live chơi trước.',
   checkin_done: 'Hôm nay bạn đã điểm danh rồi.',
   invalid_ball_pref: 'Bóng không hợp lệ, hãy tải lại trang.',
-  checkin_closed: 'Hôm nay không có quà điểm danh (sự kiện từ 16/12 đến 25/12).',
+  checkin_closed: 'Hôm nay không có quà điểm danh (sự kiện từ 26/12 đến 05/01).',
   champion_closed: 'Đã khóa đăng ký và đội hình.',
   challenge_squad_size: 'Hãy chọn đủ số Pokémon theo luật phòng.',
   challenge_duplicate: 'Đội hình không được có 2 Pokémon trùng loài.',
@@ -4509,7 +4509,7 @@ function getOwnedDexCounts() {
 
 function loadPokedex() {
   if (cxDexEntries || cxDexLoading) return cxDexLoading;
-  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261224r5').trim());
+  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261225r1').trim());
   cxDexLoading = fetch(`assets/pokedex.json?v=${dexVer}`)
     .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
     .then((rows) => {
@@ -7521,8 +7521,10 @@ $('bagDialog')?.addEventListener('click', (e) => {
   void useItemOnMon(bagOpenId, uid);
 });
 
-// ---- Điểm danh Giáng Sinh 16/12 → 25/12: quà và ngày do máy chủ quyết định (supabase/portal-checkin.sql), web chỉ hiển thị.
-const CHECKIN_DAYS = [
+// ---- Điểm danh theo sự kiện: quà và ngày do máy chủ quyết định (supabase/portal-checkin.sql), web chỉ hiển thị.
+// Sự kiện nối tiếp nhau; web tự chuyển theo ngày của máy chủ. `wide` = ô ngang (cả hàng trên điện thoại).
+const CHECKIN_EVENTS = [
+{ id: 'noel', title: 'Điểm Danh Giáng Sinh', days: [
   { day: '2026-12-16', tag: 'Ball', img: 'ultra-ball.svg', name: 'Ultra Ball', qty: 1 },
   { day: '2026-12-17', tag: 'Nâng cấp', img: 'exp-candy-s.webp', name: 'Kẹo EXP Nhỏ', sub: '+1.000 EXP', qty: 1 },
   { day: '2026-12-18', tag: 'Tính cách', img: 'nature-stone.webp', name: 'Đá Đổi Tính Cách', qty: 1, short: 'Đá Tính Cách' },
@@ -7532,11 +7534,29 @@ const CHECKIN_DAYS = [
   { day: '2026-12-22', tag: 'Ball', img: 'ultra-ball.svg', name: 'Ultra Ball', qty: 2 },
   { day: '2026-12-23', tag: 'Chiến thuật', img: 'move-card.webp', name: 'Thẻ Đổi Chiêu Thức', qty: 1, short: 'Thẻ Đổi Chiêu' },
   { day: '2026-12-24', tag: 'Bí kíp', img: 'bikip-shard.webp', name: 'Mảnh Bí Kíp', sub: 'Ngẫu nhiên', qty: 1 },
-  { day: '2026-12-25', tag: 'Mốc chốt', big: true, img: 'bikip-chest.webp', extra: 'premier-ball.svg', name: 'Rương Mảnh Bí Kíp', sub: '+ 1 Premier Ball', qty: 1, short: 'Rương Bí Kíp' },
+  { day: '2026-12-25', tag: 'Mốc chốt', big: true, wide: true, img: 'bikip-chest.webp', extra: 'premier-ball.svg', name: 'Rương Mảnh Bí Kíp', sub: '+ 1 Premier Ball', qty: 1, short: 'Rương Bí Kíp' },
+] },
+// Tới hết 31/12 là "Tạm Biệt Năm Cũ 2026", từ 01/01 đổi thành "Chào Năm Mới 2027" (banner đổi theo cùng mốc ở initEventBanner).
+{ id: 'newyear', title: 'Chào Năm Mới 2027', before: { day: '2027-01-01', title: 'Tạm Biệt Năm Cũ 2026' }, days: [
+  { day: '2026-12-26', tag: 'Nâng cấp', img: 'exp-candy-s.webp', name: 'Kẹo EXP Nhỏ', sub: '+1.000 EXP', qty: 1 },
+  { day: '2026-12-27', tag: 'Ball', img: 'ultra-ball.svg', name: 'Ultra Ball', qty: 2 },
+  { day: '2026-12-28', tag: 'Tính cách', img: 'nature-stone.webp', name: 'Đá Đổi Tính Cách', qty: 1, short: 'Đá Tính Cách' },
+  { day: '2026-12-29', tag: 'Bí kíp', img: 'bikip-shard.webp', name: 'Mảnh Bí Kíp', sub: 'Ngẫu nhiên', qty: 1 },
+  { day: '2026-12-30', tag: 'Chiến thuật', img: 'move-card.webp', name: 'Thẻ Đổi Chiêu Thức', qty: 1, short: 'Thẻ Đổi Chiêu' },
+  { day: '2026-12-31', tag: 'Cuối năm', big: true, img: 'premier-ball.svg', name: 'Premier Ball', qty: 2 },
+  { day: '2027-01-01', tag: 'Năm mới', big: true, wide: true, img: 'bikip-chest.webp', extra: 'premier-ball.svg', name: 'Rương Mảnh Bí Kíp', sub: '+ 1 Premier Ball', qty: 1, short: 'Rương Bí Kíp' },
+  { day: '2027-01-02', tag: 'Ball', img: 'ultra-ball.svg', name: 'Ultra Ball', qty: 2 },
+  { day: '2027-01-03', tag: 'Tính cách', img: 'nature-stone.webp', name: 'Đá Đổi Tính Cách', qty: 1, short: 'Đá Tính Cách' },
+  { day: '2027-01-04', tag: 'Bí kíp', img: 'bikip-shard.webp', name: 'Mảnh Bí Kíp', sub: 'Ngẫu nhiên', qty: 1 },
+  { day: '2027-01-05', tag: 'Mốc chốt', big: true, wide: true, img: 'exp-candy-l.webp', extra: 'premier-ball.svg', name: 'Kẹo EXP Lớn', sub: '+10.000 EXP + 1 Premier Ball', qty: 1 },
+] },
 ];
 const checkin = { id: '', today: '', claimed: [], loaded: false, busy: false, msg: '', ok: false };
+const vnToday = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
 const ddmm = (day) => `${day.slice(8)}/${day.slice(5, 7)}`;
-const checkinToday = () => (checkin.loaded ? CHECKIN_DAYS.find((x) => x.day === checkin.today) || null : null);
+// Sự kiện đang hiện: sự kiện đầu tiên chưa hết hạn theo ngày máy chủ (chưa tải xong thì theo giao diện trang).
+const checkinEvent = () => (checkin.loaded ? CHECKIN_EVENTS.find((ev) => checkin.today <= ev.days.at(-1).day) : CHECKIN_EVENTS.find((ev) => ev.id === window.PKM_CHECKIN_EVENT)) || CHECKIN_EVENTS.at(-1);
+const checkinToday = () => (checkin.loaded ? checkinEvent().days.find((x) => x.day === checkin.today) || null : null);
 const canCheckin = () => Boolean(checkinToday()) && !checkin.claimed.includes(checkin.today);
 
 async function loadCheckin() {
@@ -7561,30 +7581,35 @@ function refreshCheckin() {
 }
 
 function renderCheckin() {
+  const ev = checkinEvent();
+  const title = ev.before && (checkin.today || vnToday()) < ev.before.day ? ev.before.title : ev.title;
+  const claimed = ev.days.filter((x) => checkin.claimed.includes(x.day)).length;
   const cur = checkinToday();
   const ready = canCheckin();
   const label = checkin.busy ? 'Đang nhận quà…'
     : ready ? `Nhận ${cur.name} ×${cur.qty}`
       : cur ? 'Hôm nay đã điểm danh'
         : !checkin.loaded ? (checkin.msg ? 'Chưa điểm danh được' : 'Đang tải…')
-          : checkin.today < CHECKIN_DAYS[0].day ? `Bắt đầu từ ${ddmm(CHECKIN_DAYS[0].day)}` : 'Sự kiện đã kết thúc';
+          : checkin.today < ev.days[0].day ? `Bắt đầu từ ${ddmm(ev.days[0].day)}` : 'Sự kiện đã kết thúc';
   const top = $('checkinDialog').scrollTop;
+  $('checkinDialog').dataset.ev = ev.id;
+  $('checkinDialog').setAttribute('aria-label', title);
   $('checkinDetail').innerHTML = `
     <div class="ck-head">
       <div>
-        <h2>Điểm Danh Giáng Sinh</h2>
-        <p>Mỗi ngày 1 lần, không nhận bù · Đã nhận <b class="tnum">${checkin.claimed.length}/${CHECKIN_DAYS.length}</b></p>
+        <h2>${esc(title)}</h2>
+        <p>Mỗi ngày 1 lần, không nhận bù · Đã nhận <b class="tnum">${claimed}/${ev.days.length}</b></p>
       </div>
       <button type="button" class="ghost btn-sm" data-ck-close aria-label="Đóng">✕</button>
     </div>
     <div class="ck-grid">
-      ${CHECKIN_DAYS.map((x) => {
+      ${ev.days.map((x) => {
         const done = checkin.claimed.includes(x.day);
         const isToday = checkin.loaded && x.day === checkin.today;
         const missed = checkin.loaded && !done && x.day < checkin.today;
         const state = done ? 'is-done' : isToday ? 'is-today' : missed ? 'is-missed' : '';
         return `
-        <div class="ck-card ${x.big ? 'is-big' : ''} ${state}" title="${esc([x.name, x.sub].filter(Boolean).join(' · '))}"${isToday && !done ? ' data-ck-claim' : ''}>
+        <div class="ck-card ${x.big ? 'is-big' : ''} ${x.wide ? 'is-wide' : ''} ${state}" title="${esc([x.name, x.sub].filter(Boolean).join(' · '))}"${isToday && !done ? ' data-ck-claim' : ''}>
           <span class="ck-day tnum">${ddmm(x.day)}</span>
           <span class="ck-art" aria-hidden="true">
             ${x.qty > 1 ? `<img class="is-pair" src="assets/shop/${x.img}" alt="">` : ''}
@@ -8435,8 +8460,10 @@ $('championDialog')?.addEventListener('click', (e) => {
 
 // Slider banner su kien tren Trang chu
 (function initEventBanner() {
-  // Hết sự kiện Giáng Sinh → bỏ banner, nút điểm danh.
+  // Hết sự kiện điểm danh → bỏ banner, nút điểm danh; đang có sự kiện → chỉ giữ banner của sự kiện đó.
   if (!window.PKM_EVENT_ON) document.querySelectorAll('[data-event-only]').forEach((el) => el.remove());
+  document.querySelectorAll('[data-checkin-ev]').forEach((el) => { if (el.dataset.checkinEv !== window.PKM_CHECKIN_EVENT) el.remove(); });
+  if ($('newyearBannerTitle') && vnToday() < '2027-01-01') $('newyearBannerTitle').textContent = 'Tạm Biệt Năm Cũ 2026';
   if (!window.PKM_CHAMPIONS_ON) document.querySelectorAll('[data-champions-only]').forEach((el) => el.remove());
   const slides = Array.from(document.querySelectorAll('#hubEvSlides .hub-ev-slide'));
   if (!slides.length) return;
