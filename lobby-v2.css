@@ -2438,6 +2438,26 @@ button:focus-visible {
   text-align: center;
 }
 .mkt-promo-banner b { color: #fde047; font-weight: 800; }
+/* Tài khoản mới chưa đủ 24 giờ → chợ khoá (mục Chợ + hộp chợ) */
+.mkt-lock {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  background: rgba(15, 23, 42, 0.72);
+  color: #e2e8f0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  text-align: center;
+}
+.mkt-lock[hidden] { display: none; }
+.mkt-lock-title { color: #f8fafc; font-size: 14px; font-weight: 800; }
+.mkt-lock-time b { color: #fde047; }
+#marketDetail .mkt-lock { margin: 14px 0 4px; padding: 16px 14px; }
+.mk-door.is-locked { filter: grayscale(0.85) brightness(0.8); }
 .mkt-tabs {
   display: flex;
   gap: 6px;

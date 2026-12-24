@@ -1,6 +1,6 @@
 // Cổng người chơi Poke3D Live — đăng ký bằng ID TikTok + mật khẩu, xác minh bằng mã bình luận, xem hồ sơ realtime.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261224r3';
+import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261224r4';
 
 const CFG = window.PKM_PORTAL_CONFIG || {};
 const $ = (id) => document.getElementById(id);
@@ -546,6 +546,7 @@ let lastProfileStamp = '';
 let lastProfileId = '';
 let myId = '';
 let myUserId = '';
+let myAccCreatedAt = ''; // player_accounts.created_at: tài khoản mới chưa đủ 24 giờ thì chợ khoá
 let boardChannel = null;
 let boardTimer = null;
 let lastBoard = null;
@@ -754,6 +755,7 @@ const ERR_VI = {
   checkin_not_ready: 'Máy chủ chưa sẵn sàng — thử lại sau ít phút.',
   item_locked: 'Vật phẩm này đang tạm khóa.',
   id_taken: 'ID này đã có người đăng ký.',
+  market_new_account: 'Tài khoản mới tạo chưa đủ 24 giờ nên chưa được mua bán trên chợ.',
   not_on_live: 'ID TikTok này chưa vào live chơi lần nào. Hãy vào live, chat "vao" để tham gia chơi 1 lần, rồi quay lại tạo tài khoản. Nhớ nhập đúng ID (phần sau dấu @ trong trang cá nhân TikTok, không phải tên hiển thị).',
   invalid_tiktok_id: 'ID TikTok không hợp lệ.',
   already_linked: 'Tài khoản này đã gắn với một ID khác.',
@@ -916,6 +918,7 @@ async function route() {
     }
     myId = acc.tiktok_id;
     myUserId = uid;
+    myAccCreatedAt = acc.created_at || '';
     const nav = readSavedNav();
     activeBoxTab = nav.boxTab;
     cxTab = nav.cxTab;
@@ -1200,6 +1203,7 @@ $('formRegister').addEventListener('submit', async (e) => {
       return;
     }
     // Chỉ ID đã vào live chơi mới tạo được tài khoản; chưa vào live → không tạo, bỏ phiên vừa đăng ký.
+    // Được thì máy chủ cấp mã PKMxxxxxx (chưa gắn ID): route() mở màn bình luận mã, chủ thật gõ mã lúc live là tài khoản mở.
     const { error: e2 } = await sb.rpc('claim_id', { p_tiktok_id: id });
     if (e2) {
       if (String(e2.message).includes('id_taken')) { showTaken(id); return; }
@@ -4501,7 +4505,7 @@ function getOwnedDexCounts() {
 
 function loadPokedex() {
   if (cxDexEntries || cxDexLoading) return cxDexLoading;
-  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261224r3').trim());
+  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261224r4').trim());
   cxDexLoading = fetch(`assets/pokedex.json?v=${dexVer}`)
     .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
     .then((rows) => {
@@ -5506,10 +5510,16 @@ function renderShop() {
       </span>
     </button>`;
   }).join('');
+  const mkLock = marketLockUntil();
+  const lockNote = $('mkLockNote');
+  if (lockNote) {
+    lockNote.hidden = !mkLock;
+    lockNote.innerHTML = mkLock ? marketLockHtml(mkLock) : '';
+  }
   $('shopMarkets').innerHTML = SHOP_MARKETS.map((x) => `
-    <button type="button" class="mk-door tone-${x.tone}" data-open-market="${x.type}" aria-haspopup="dialog" aria-label="Vào sàn ${x.name}">
+    <button type="button" class="mk-door tone-${x.tone}${mkLock ? ' is-locked' : ''}" data-open-market="${x.type}" aria-haspopup="dialog" aria-label="${mkLock ? `Sàn ${x.name} đang khoá` : `Vào sàn ${x.name}`}">
       <span class="mk-door-art" aria-hidden="true">${shopArtHtml(x)}</span>
-      <span class="mk-door-text"><b>${x.name}</b><span>Vào sàn ›</span></span>
+      <span class="mk-door-text"><b>${x.name}</b><span>${mkLock ? '🔒 Đang khoá' : 'Vào sàn ›'}</span></span>
     </button>`).join('');
   applyShopCat();
 }
@@ -6540,6 +6550,26 @@ function marketBikipDetailHtml(move) {
     ${users.length ? `<span class="mkt-bk-users">Dùng cho: <b>${esc(users.slice(0, 4).join(', '))}</b>${users.length > 4 ? ` +${users.length - 4}` : ''}</span>` : ''}`;
 }
 
+// Tài khoản mới: chưa đủ 24 giờ kể từ lúc ID gắn vào tài khoản thì chợ khoá (máy chủ cũng chặn: market_unlock_at
+// trong supabase/portal-market.sql). Mọi thứ khác vẫn dùng bình thường.
+const MARKET_NEW_ACCOUNT_MS = 24 * 3600 * 1000;
+function marketLockUntil() {
+  const t = Date.parse(myAccCreatedAt || '');
+  if (!myId || !Number.isFinite(t)) return 0;
+  const until = t + MARKET_NEW_ACCOUNT_MS;
+  return until > Date.now() ? until : 0;
+}
+function marketLockHtml(until) {
+  const mins = Math.max(1, Math.ceil((until - Date.now()) / 60000));
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  const left = h ? `${h} giờ${m ? ` ${m} phút` : ''}` : `${m} phút`;
+  const at = new Date(until).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
+  return `<b class="mkt-lock-title">🔒 Chợ đang khoá</b>
+    <span>Tài khoản mới tạo cần chờ đủ 24 giờ mới được mua bán trên chợ. Mọi thứ khác vẫn dùng bình thường.</span>
+    <span class="mkt-lock-time">Mở lúc <b>${esc(at)}</b> · còn <b>${esc(left)}</b></span>`;
+}
+
 function renderMarketDialog() {
   const host = $('marketDetail');
   if (!host) return;
@@ -6548,6 +6578,14 @@ function renderMarketDialog() {
       <div class="mkt-head"><div><h2>Chợ Trao Đổi</h2></div>
         <button type="button" class="ghost btn-sm" data-mkt-close aria-label="Đóng">✕</button></div>
       <p class="muted mkt-empty">Đăng nhập tài khoản đã gắn ID TikTok để mua bán trên chợ.</p>`;
+    return;
+  }
+  const mkLock = marketLockUntil();
+  if (mkLock) {
+    host.innerHTML = `
+      <div class="mkt-head"><div><h2>Chợ Trao Đổi</h2></div>
+        <button type="button" class="ghost btn-sm" data-mkt-close aria-label="Đóng">✕</button></div>
+      <div class="mkt-lock" role="note">${marketLockHtml(mkLock)}</div>`;
     return;
   }
   const isPkm = marketState.type === 'pokemon';
