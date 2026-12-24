@@ -3397,6 +3397,29 @@ button:focus-visible {
   cursor: wait;
 }
 
+/* Cảnh báo kho đầy (đỏ) / sắp đầy (cam) */
+.storage-warn {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  margin-bottom: 12px;
+  padding: 11px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(248, 113, 113, 0.75);
+  background: linear-gradient(135deg, rgba(127, 29, 29, 0.62), rgba(30, 12, 24, 0.86));
+}
+.storage-warn[hidden] { display: none; }
+.storage-warn-text { flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.storage-warn strong { font-family: var(--font-display); font-size: 15px; line-height: 1.25; color: #fecaca; }
+.storage-warn span { font-size: 12.5px; line-height: 1.45; color: #e2e8f0; }
+.storage-warn-actions { flex: 1 1 230px; max-width: 320px; display: flex; gap: 8px; }
+.storage-warn-actions .fchip { flex: 1 1 0; max-width: none; white-space: nowrap; }
+.storage-warn.is-low { border-color: rgba(251, 191, 36, 0.6); background: linear-gradient(135deg, rgba(120, 74, 8, 0.5), rgba(24, 18, 14, 0.86)); }
+.storage-warn.is-low strong { color: #fde68a; }
+#hubBadgeTeam.is-storage-full { color: #fecaca; background: rgba(185, 28, 28, 0.72); border-color: rgba(248, 113, 113, 0.8); }
+
 /* Box đang khóa (mặc định mở Box 1–2, mua Mở rộng +1 Box để mở thêm) */
 .box-tab.is-locked { opacity: 0.72; border-style: dashed; }
 .box-tab.is-locked span { display: inline-flex; align-items: center; gap: 4px; }

@@ -1,6 +1,6 @@
 // Cổng người chơi Poke3D Live — đăng ký bằng ID TikTok + mật khẩu, xác minh bằng mã bình luận, xem hồ sơ realtime.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261225r1';
+import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261225r2';
 
 const CFG = window.PKM_PORTAL_CONFIG || {};
 const $ = (id) => document.getElementById(id);
@@ -585,6 +585,39 @@ function computeBoxUnlocked(d) {
   return Math.max(1, Math.min(BOX_COUNT, Math.max(fromServer || BOX_DEFAULT_UNLOCKED, used, bonus)));
 }
 const BOX_START = 7;
+// Sức chứa = Túi 6 ô + các Box đang mở (cùng cách tính với storageOf trong live-bridge/live-hub.mjs).
+const STORAGE_LOW_SLOTS = 3;
+function storageOf(d) {
+  const max = BOX_START - 1 + computeBoxUnlocked(d) * BOX_SIZE;
+  const used = (d?.team || []).filter(Boolean).length + (d?.box || []).filter(Boolean).length;
+  const free = Math.max(0, max - used);
+  return { used, max, free, full: free === 0, low: free > 0 && free <= STORAGE_LOW_SLOTS };
+}
+function renderStorageWarn(d) {
+  const el = $('storageWarn');
+  if (!el) return;
+  const st = d ? storageOf(d) : null;
+  el.hidden = !(st?.full || st?.low);
+  if (el.hidden) { el.innerHTML = ''; return; }
+  el.classList.toggle('is-low', st.low);
+  const canExpand = computeBoxUnlocked(d) < BOX_COUNT;
+  el.innerHTML = `
+    <div class="storage-warn-text">
+      <strong>${st.full ? `KHO ĐẦY ${st.used}/${st.max}` : `Kho sắp đầy: còn ${st.free} ô (${st.used}/${st.max})`}</strong>
+      <span>${st.full ? 'Bạn không ném được bóng bắt Boss trên live cho tới khi có ô trống.' : 'Khi kho đầy, bạn sẽ không ném được bóng bắt Boss trên live.'}</span>
+    </div>
+    <div class="storage-warn-actions">
+      <button type="button" class="fchip" data-storage-release>Bỏ bớt PKM</button>
+      ${canExpand ? '<button type="button" class="fchip on" data-open-shop-item="expand_box">Mở thêm Box</button>' : ''}
+    </div>`;
+}
+function renderHubTeamBadge(d) {
+  const el = $('hubBadgeTeam');
+  if (!el) return;
+  const st = storageOf(d);
+  el.textContent = st.full ? `KHO ĐẦY ${st.used}/${st.max}` : `${(d?.team || []).length} · ${(d?.box || []).length} Box`;
+  el.classList.toggle('is-storage-full', st.full);
+}
 let activeBoxTab = 1; // 1..8 hoặc 'all'
 let swapMode = false;
 let releaseMode = false;
@@ -1843,6 +1876,7 @@ function renderTeamTab(d, prev = new Map()) {
     if (d.cup?.mons?.length) parts.push(`${d.cup.mons.length} con đang ở giải Champions`);
     $('boxSummary').textContent = parts.join(' · ');
   }
+  renderStorageWarn(d);
   syncBoxTypeOptions(box);
   renderBoxList(box, prev);
   updateSwapUi(undefined);
@@ -1888,6 +1922,7 @@ function renderProfile(tiktokId, row) {
     profileDirty.team = false;
     profileDirty.bikip = false;
     renderRankHead(row, null);
+    renderStorageWarn(null);
     refreshBag();
     for (const id of ['pKpis', 'pBalls', 'pBikip', 'bikipCount', 'teamCount', 'teamSummary', 'boxCount', 'boxSummary', 'pRank', 'pTeam', 'pBox', 'pRankNow', 'boxTabs', 'meBadgeTeam', 'meBadgeBox', 'meBadgeBikip', 'meBadgeRank']) {
       if ($(id)) $(id).innerHTML = '';
@@ -1919,7 +1954,7 @@ function renderProfile(tiktokId, row) {
   // Cập nhật chỉ số tóm tắt trên Trang chủ Hub
   const rk = currentRank(d);
   if ($('hubBadgeProfile')) $('hubBadgeProfile').textContent = `${fmtNum(rk.points)} đ`;
-  if ($('hubBadgeTeam')) $('hubBadgeTeam').textContent = `${team.length} · ${box.length} Box`;
+  renderHubTeamBadge(d);
   if ($('hubBadgeBikip')) $('hubBadgeBikip').textContent = `${unlockedCount}/${bikips.length}`;
 
   lastProfile = d;
@@ -1962,6 +1997,12 @@ document.addEventListener('click', (e) => {
   const btn = e.target.closest('[data-open-shop-item]');
   if (!btn) return;
   openShopItem(btn.dataset.openShopItem);
+});
+// Dải cảnh báo kho đầy → mở Hộp chứa ở chế độ Bỏ PKM
+$('storageWarn')?.addEventListener('click', (e) => {
+  if (!e.target.closest('[data-storage-release]')) return;
+  switchMeTab('box');
+  if (!releaseMode) $('btnReleaseMode')?.click();
 });
 $('boxSearch')?.addEventListener('input', (e) => {
   boxQuery = e.target.value || '';
@@ -3356,7 +3397,7 @@ function syncLocalTeamBadges(d) {
   const team = d?.team || [];
   const box = d?.box || [];
   activeFusionMons = [...team, ...box];
-  if ($('hubBadgeTeam')) $('hubBadgeTeam').textContent = `${team.length} · ${box.length} Box`;
+  renderHubTeamBadge(d);
   profileDirty.me = true;
 }
 
@@ -4509,7 +4550,7 @@ function getOwnedDexCounts() {
 
 function loadPokedex() {
   if (cxDexEntries || cxDexLoading) return cxDexLoading;
-  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261225r1').trim());
+  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261225r2').trim());
   cxDexLoading = fetch(`assets/pokedex.json?v=${dexVer}`)
     .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
     .then((rows) => {
