@@ -1,6 +1,6 @@
 // Cổng người chơi Poke3D Live — đăng ký bằng ID TikTok + mật khẩu, xác minh bằng mã bình luận, xem hồ sơ realtime.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261224r1';
+import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261224r2';
 
 const CFG = window.PKM_PORTAL_CONFIG || {};
 const $ = (id) => document.getElementById(id);
@@ -754,7 +754,7 @@ const ERR_VI = {
   checkin_not_ready: 'Máy chủ chưa sẵn sàng — thử lại sau ít phút.',
   item_locked: 'Vật phẩm này đang tạm khóa.',
   id_taken: 'ID này đã có người đăng ký.',
-  tiktok_id_not_found: 'ID TikTok của bạn không đúng — trên TikTok không có tài khoản nào mang ID này. Hãy nhập đúng ID (phần sau dấu @ trong trang cá nhân TikTok, không phải tên hiển thị).',
+  tiktok_id_not_found: 'ID TikTok của bạn không đúng — không tìm thấy tài khoản TikTok mang ID này. Hãy nhập đúng ID (phần sau dấu @ trong trang cá nhân TikTok, không phải tên hiển thị). Nếu tài khoản TikTok của bạn để riêng tư: vào live, chat "vao" để tham gia chơi 1 lần rồi tạo tài khoản lại.',
   tiktok_check_unavailable: 'Chưa kiểm tra được ID TikTok lúc này. Vui lòng thử lại sau ít phút.',
   invalid_tiktok_id: 'ID TikTok không hợp lệ.',
   already_linked: 'Tài khoản này đã gắn với một ID khác.',
@@ -4502,7 +4502,7 @@ function getOwnedDexCounts() {
 
 function loadPokedex() {
   if (cxDexEntries || cxDexLoading) return cxDexLoading;
-  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261224r1').trim());
+  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261224r2').trim());
   cxDexLoading = fetch(`assets/pokedex.json?v=${dexVer}`)
     .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
     .then((rows) => {
