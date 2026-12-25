@@ -7091,6 +7091,8 @@ function isPackedRGFormat( format ) {
 
 }
 
+const SCENE_AWARE = /NUM_[A-Z_]*LIGHT|HAS_NORMAL|SHADOWMAP|#include <(?:lights|shadow|envmap)/;
+
 function WebGLPrograms( renderer, environments, extensions, capabilities, bindingStates, clipping ) {
 
 	const _programLayers = new Layers();
@@ -7481,6 +7483,19 @@ function WebGLPrograms( renderer, environments, extensions, capabilities, bindin
 		parameters.vertexUv3s = _activeChannels.has( 3 );
 
 		_activeChannels.clear();
+
+		// PKM live: shader tự viết không dùng đèn, bóng đổ hay sương thì số đèn, sương mù của sân và pháp tuyến của lưới không được tính vào
+		// chữ ký chương trình. Trước đây cùng một shader bị dịch lại 3-4 lần mỗi khi đổi sân, làm khựng hình giữa trận.
+		// Vật liệu phẳng có sẵn (basic, sprite, points, dashed) cũng không dùng đèn.
+		const UNLIT = shaderID === 'basic' || shaderID === 'sprite' || shaderID === 'points' || shaderID === 'dashed';
+		if ( UNLIT || ( shaderID === undefined && material.isShaderMaterial === true && material.isRawShaderMaterial !== true && material.lights !== true && ! SCENE_AWARE.test( vertexShader ) && ! SCENE_AWARE.test( fragmentShader ) ) ) {
+
+			parameters.numSunLights = parameters.numDirLights = parameters.numPointLights = parameters.numSpotLights = parameters.numSpotLightMaps = parameters.numRectAreaLights = parameters.numHemiLights = 0;
+			parameters.numSunLightShadows = parameters.numDirLightShadows = parameters.numPointLightShadows = parameters.numSpotLightShadows = parameters.numSpotLightShadowsWithMaps = parameters.numLightProbes = parameters.numLightProbeGrids = 0;
+			parameters.shadowMapEnabled = false; parameters.shadowMapType = 0; parameters.vertexNormals = false;
+			if ( material.fog !== true ) { parameters.fog = false; parameters.fogExp2 = false; }
+
+		}
 
 		return parameters;
 

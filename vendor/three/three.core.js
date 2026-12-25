@@ -7175,7 +7175,29 @@ class TextureSource {
 
 }
 
+// [PKM live] userData may hold textures. Cloning a material or model used to encode every one of them to a PNG
+// data URL that nobody reads (50-200 ms per Pokémon). Same JSON copy, minus the pixels.
+let _skipImagePixels = false;
+
+function cloneUserData( userData ) {
+
+	_skipImagePixels = true;
+
+	try {
+
+		return JSON.parse( JSON.stringify( userData ) );
+
+	} finally {
+
+		_skipImagePixels = false;
+
+	}
+
+}
+
 function serializeImage( image ) {
+
+	if ( _skipImagePixels ) return {};
 
 	if ( ( typeof HTMLImageElement !== 'undefined' && image instanceof HTMLImageElement ) ||
 		( typeof HTMLCanvasElement !== 'undefined' && image instanceof HTMLCanvasElement ) ||
@@ -7758,7 +7780,7 @@ class Texture extends EventDispatcher {
 		this.isPMREMTexture = source.isPMREMTexture;
 		this.isArrayTexture = source.isArrayTexture;
 
-		this.userData = JSON.parse( JSON.stringify( source.userData ) );
+		this.userData = cloneUserData( source.userData );
 
 		this.needsUpdate = true;
 
@@ -13531,7 +13553,7 @@ class Object3D extends EventDispatcher {
 
 		this.animations = source.animations.slice();
 
-		this.userData = JSON.parse( JSON.stringify( source.userData ) );
+		this.userData = cloneUserData( source.userData );
 
 		if ( recursive === true ) {
 
@@ -22346,7 +22368,7 @@ class Material extends EventDispatcher {
 
 		this.toneMapped = source.toneMapped;
 
-		this.userData = JSON.parse( JSON.stringify( source.userData ) );
+		this.userData = cloneUserData( source.userData );
 
 		return this;
 
