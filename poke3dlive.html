@@ -18,7 +18,7 @@
   <script>
     // Phiên bản cổng web & tự động tải lại khi có bản mới (tránh người chơi giữ tab/cache cũ).
     (function () {
-      const CUR = '20261225r8';
+      const CUR = '20261225r9';
       window.PKM_PORTAL_VERSION = CUR;
       if (location.protocol !== 'http:' && location.protocol !== 'https:') return;
       const RELOAD_KEY = 'pkm_portal_reloaded_v';
@@ -168,12 +168,12 @@
     // Trung tâm nghiên cứu: Thám hiểm, Tinh thể & Thức tỉnh Mega / Biến hình đặc biệt.
     window.PKM_RESEARCH_ON = true;
   </script>
-  <link rel="stylesheet" href="style.css?v=20261225r8">
-  <link rel="stylesheet" href="lobby-v2.css?v=20261225r8">
-  <link rel="stylesheet" href="christmas-event.css?v=20261225r8">
-  <link rel="stylesheet" href="rocket-event.css?v=20261225r8">
-  <link rel="stylesheet" href="cup-bracket.css?v=20261225r8">
-  <link rel="stylesheet" href="research.css?v=20261225r8">
+  <link rel="stylesheet" href="style.css?v=20261225r9">
+  <link rel="stylesheet" href="lobby-v2.css?v=20261225r9">
+  <link rel="stylesheet" href="christmas-event.css?v=20261225r9">
+  <link rel="stylesheet" href="rocket-event.css?v=20261225r9">
+  <link rel="stylesheet" href="cup-bracket.css?v=20261225r9">
+  <link rel="stylesheet" href="research.css?v=20261225r9">
 </head>
 <body>
   <div class="bg-grid" aria-hidden="true"></div>
@@ -367,6 +367,14 @@
         <!-- Phần 1: Banner Hình Ảnh Sự Kiện -->
         <div class="hub-event-banner" id="hubEventBanner">
           <div class="hub-ev-slides" id="hubEvSlides">
+            <button type="button" class="hub-ev-slide is-champions" data-open-champions data-champions-only>
+              <span class="ch-art" aria-hidden="true"></span>
+              <span class="ch-title"><small>Pokémon</small><b>Champions</b></span>
+              <span class="ch-foot">
+                <span class="ch-date"><span class="ch-wd">Thứ Bảy </span>26/12/2026, 20:00</span>
+                <span class="ch-cta" id="championCta">Đăng ký thi đấu</span>
+              </span>
+            </button>
             <button type="button" class="hub-ev-slide is-christmas-raid" data-open-christmas aria-haspopup="dialog" aria-controls="christmasDialog" aria-label="Sự kiện Giáng Sinh — Đêm Noel 2026: Những món quà đêm đông, 10 Pokémon độc quyền">
               <picture class="noel-banner-art" aria-hidden="true">
                 <source media="(max-width: 640px), (orientation: portrait)" srcset="assets/christmas/banner-noel-mobile.webp?v=20261220notext1">
@@ -419,15 +427,6 @@
             <button type="button" class="hub-ev-slide is-honor" id="hubHonor">
               <span class="hn-head"><b>Vinh danh tuần trước</b><small id="hubHonorWeek" class="tnum"></small></span>
               <span class="hn-body" id="hubHonorBody"></span>
-            </button>
-
-            <button type="button" class="hub-ev-slide is-champions" data-open-champions data-champions-only>
-              <span class="ch-art" aria-hidden="true"></span>
-              <span class="ch-title"><small>Pokémon</small><b>Champions</b></span>
-              <span class="ch-foot">
-                <span class="ch-date"><span class="ch-wd">Thứ Bảy </span>26/12/2026, 20:00</span>
-                <span class="ch-cta" id="championCta">Đăng ký thi đấu</span>
-              </span>
             </button>
           </div>
 
@@ -1107,19 +1106,19 @@
   </main>
   </div>
 
-  <script src="config.js?v=20261225r8"></script>
-  <script src="thumbs-3d/index.js?v=20261225r8"></script>
-  <script src="rank-medals.js?v=20261225r8"></script>
-  <script src="pvp-abilities.js?v=20261225r8"></script>
-  <script src="move-effects-catalog.js?v=20261225r8"></script>
-  <script src="bikip-catalog.js?v=20261225r8"></script>
-  <script src="mega-forms-catalog.js?v=20261225r8"></script>
-  <script src="type-chart.js?v=20261225r8"></script>
-  <script src="exp-rules.js?v=20261225r8"></script>
-  <script src="cup-bracket.js?v=20261225r8"></script>
-  <script src="rocket-shadow-catalog.js?v=20261225r8"></script>
-  <script src="christmas-catalog.js?v=20261225r8"></script>
-  <script src="game-guide.js?v=20261225r8"></script>
-  <script type="module" src="app.js?v=20261225r8"></script>
+  <script src="config.js?v=20261225r9"></script>
+  <script src="thumbs-3d/index.js?v=20261225r9"></script>
+  <script src="rank-medals.js?v=20261225r9"></script>
+  <script src="pvp-abilities.js?v=20261225r9"></script>
+  <script src="move-effects-catalog.js?v=20261225r9"></script>
+  <script src="bikip-catalog.js?v=20261225r9"></script>
+  <script src="mega-forms-catalog.js?v=20261225r9"></script>
+  <script src="type-chart.js?v=20261225r9"></script>
+  <script src="exp-rules.js?v=20261225r9"></script>
+  <script src="cup-bracket.js?v=20261225r9"></script>
+  <script src="rocket-shadow-catalog.js?v=20261225r9"></script>
+  <script src="christmas-catalog.js?v=20261225r9"></script>
+  <script src="game-guide.js?v=20261225r9"></script>
+  <script type="module" src="app.js?v=20261225r9"></script>
 </body>
 </html>
