@@ -2755,11 +2755,32 @@ button.champ-reward:hover { border-color: var(--accent-line); color: var(--text)
 .dex-card:hover { border-color: var(--accent-line); background: var(--surface-2); transform: translateY(-1px); }
 .dex-card.is-caught { border-color: rgba(234, 182, 77, 0.24); }
 .dex-card.is-unknown { background: rgba(15, 18, 28, 0.65); }
+.dex-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  width: 100%;
+}
 .dex-num {
-  align-self: flex-start;
   font: 600 9.5px/1 var(--font-mono);
   color: var(--muted);
 }
+.dex-region {
+  font-size: 8.5px;
+  font-weight: 700;
+  line-height: 1;
+  padding: 2px 5px;
+  border-radius: 999px;
+  letter-spacing: 0.02em;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  color: var(--text-2);
+}
+.dex-region.is-alola { color: #fde68a; border-color: rgba(251, 191, 36, 0.42); background: rgba(251, 191, 36, 0.14); }
+.dex-region.is-galar { color: #f0abfc; border-color: rgba(217, 70, 239, 0.42); background: rgba(217, 70, 239, 0.14); }
+.dex-region.is-hisui { color: #fca5a5; border-color: rgba(239, 68, 68, 0.42); background: rgba(239, 68, 68, 0.14); }
+.dex-region.is-paldea { color: #fdba74; border-color: rgba(249, 115, 22, 0.42); background: rgba(249, 115, 22, 0.14); }
 .dex-art {
   width: 56px;
   height: 56px;
@@ -2900,6 +2921,34 @@ button.champ-reward:hover { border-color: var(--accent-line); color: var(--text)
   background: rgba(234, 182, 77, 0.12);
 }
 .dex-status-pill.is-locked { color: var(--muted); }
+.dex-form-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.dex-form-chip {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  color: var(--text-2);
+  cursor: pointer;
+  transition: border-color .15s, background-color .15s, color .15s;
+}
+.dex-form-chip:hover { border-color: var(--accent-line); color: var(--text); }
+.dex-form-chip.is-active {
+  background: rgba(234, 182, 77, 0.18);
+  border-color: rgba(234, 182, 77, 0.55);
+  color: var(--accent-bright);
+}
+.dex-form-chip.is-alola.is-active { background: rgba(251, 191, 36, 0.18); border-color: rgba(251, 191, 36, 0.55); color: #fde68a; }
+.dex-form-chip.is-galar.is-active { background: rgba(217, 70, 239, 0.18); border-color: rgba(217, 70, 239, 0.55); color: #f0abfc; }
+.dex-form-chip.is-hisui.is-active { background: rgba(239, 68, 68, 0.18); border-color: rgba(239, 68, 68, 0.55); color: #fca5a5; }
+.dex-form-chip.is-paldea.is-active { background: rgba(249, 115, 22, 0.18); border-color: rgba(249, 115, 22, 0.55); color: #fdba74; }
+.dex-form-chip.is-locked:not(.is-active) { opacity: 0.65; }
 .cx-ab-click {
   width: 100%;
   text-align: left;

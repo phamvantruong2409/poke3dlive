@@ -1,6 +1,6 @@
 // Cổng người chơi Poke3D Live — đăng ký bằng ID TikTok + mật khẩu, xác minh bằng mã bình luận, xem hồ sơ realtime.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261225r7';
+import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261225r8';
 
 const CFG = window.PKM_PORTAL_CONFIG || {};
 const $ = (id) => document.getElementById(id);
@@ -3540,9 +3540,14 @@ async function submitReleaseMon(monUid, { fromDetail = false } = {}) {
   const reqId = myId;
   const monName = m.name || 'Pokémon';
   const dexId = Number(m.dexId) || 0;
+  const monFormKey = String(m.formKey || '').trim().toLowerCase();
   if (dexId > 0) {
     if (!Array.isArray(lastProfile.caughtDexIds)) lastProfile.caughtDexIds = [];
     if (!lastProfile.caughtDexIds.includes(dexId)) lastProfile.caughtDexIds.push(dexId);
+  }
+  if (monFormKey) {
+    if (!Array.isArray(lastProfile.caughtFormKeys)) lastProfile.caughtFormKeys = [];
+    if (!lastProfile.caughtFormKeys.includes(monFormKey)) lastProfile.caughtFormKeys.push(monFormKey);
   }
   const arr = inBag ? team : box;
   const idx = arr.findIndex((x) => x?.uid === monUid);
@@ -4525,6 +4530,13 @@ function renderMegaDetail(mg) {
 }
 
 // ---- Từ điển Tra cứu (Đặc tính · Chiêu thức · Khắc hệ · Pokédex · Hướng dẫn)
+const DEX_REGION_LABEL = { alola: 'Alola', galar: 'Galar', hisui: 'Hisui', paldea: 'Paldea' };
+const DEX_REGION_SEARCH = {
+  alola: 'alola alolan vùng miền vung mien',
+  galar: 'galar galarian vùng miền vung mien',
+  hisui: 'hisui hisuian vùng miền vung mien',
+  paldea: 'paldea paldean vùng miền vung mien',
+};
 let cxTab = 'abilities';
 let cxLimit = 60;
 let cxInited = false;
@@ -4536,40 +4548,92 @@ let cxGuideCatMap = new Map();
 let cxDexEntries = null;
 let cxDexLoading = null;
 let cxDexById = new Map();
+let cxDexByKey = new Map();
+let cxDexFormsById = new Map();
 let openCxAbilityId = null;
+
+function dexFormChipLabel(sp) {
+  if (!sp?.formKey) return 'Dạng gốc';
+  const suf = String(sp.formKey.split(':')[1] || '');
+  if (suf === 'paldea_aqua') return 'Paldea (Aqua)';
+  if (suf === 'paldea_blaze') return 'Paldea (Blaze)';
+  return DEX_REGION_LABEL[sp.region] || suf;
+}
 
 function getCaughtDexSet() {
   return new Set([
     ...(lastProfile?.caughtDexIds || []),
     ...(lastProfile?.team || []).map((m) => m.dexId),
     ...(lastProfile?.box || []).map((m) => m.dexId),
+    ...(lastProfile?.cup?.mons || []).map((m) => m.dexId),
+    ...(lastProfile?.research?.mons || []).map((m) => m.dexId),
   ].map(Number).filter((id) => id > 0));
+}
+
+function getCaughtFormSet() {
+  return new Set([
+    ...(lastProfile?.caughtFormKeys || []),
+    ...(lastProfile?.team || []).map((m) => m?.formKey),
+    ...(lastProfile?.box || []).map((m) => m?.formKey),
+    ...(lastProfile?.cup?.mons || []).map((m) => m?.formKey),
+    ...(lastProfile?.research?.mons || []).map((m) => m?.formKey),
+  ].map((k) => String(k || '').trim().toLowerCase()).filter(Boolean));
+}
+
+function isDexEntryCaught(sp, caughtDex, caughtForms) {
+  if (!sp) return false;
+  if (sp.formKey) return Boolean(caughtForms?.has(sp.formKey));
+  return Boolean(caughtDex?.has(sp.id));
 }
 
 function getOwnedDexCounts() {
   const counts = new Map();
   for (const m of [...(lastProfile?.team || []), ...(lastProfile?.box || [])]) {
     const id = Number(m?.dexId);
+    const fk = String(m?.formKey || '').trim().toLowerCase();
+    if (fk && cxDexByKey.has(fk)) continue;
     if (id > 0) counts.set(id, (counts.get(id) || 0) + 1);
+  }
+  return counts;
+}
+
+function getOwnedFormCounts() {
+  const counts = new Map();
+  for (const m of [...(lastProfile?.team || []), ...(lastProfile?.box || [])]) {
+    const fk = String(m?.formKey || '').trim().toLowerCase();
+    if (fk) counts.set(fk, (counts.get(fk) || 0) + 1);
   }
   return counts;
 }
 
 function loadPokedex() {
   if (cxDexEntries || cxDexLoading) return cxDexLoading;
-  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261225r7').trim());
+  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261225r8').trim());
   cxDexLoading = fetch(`assets/pokedex.json?v=${dexVer}`)
     .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
     .then((rows) => {
       cxDexById = new Map();
+      cxDexByKey = new Map();
+      cxDexFormsById = new Map();
       cxDexEntries = rows.map((sp) => {
+        const id = Number(sp.id);
+        const formKey = sp.formKey ? String(sp.formKey).trim().toLowerCase() : null;
+        const region = sp.region ? String(sp.region).trim().toLowerCase() : null;
+        const key = formKey || String(id);
+        const regionSearch = region ? (DEX_REGION_SEARCH[region] || region) : '';
         const entry = {
           ...sp,
-          id: Number(sp.id),
-          searchBlob: normSearch(`${sp.id} ${sp.name} ${(sp.types || []).map((t) => TYPE_VI[t] || t).join(' ')}`),
+          id,
+          formKey,
+          region,
+          key,
+          searchBlob: normSearch(`${id} #${String(id).padStart(4, '0')} ${sp.name} ${(sp.types || []).map((t) => TYPE_VI[t] || t).join(' ')} ${regionSearch} ${formKey || ''}`),
         };
-        cxDexById.set(entry.id, entry);
-        if (cxSpeciesNames && !cxSpeciesNames.has(entry.id)) cxSpeciesNames.set(entry.id, entry.name);
+        if (!formKey) cxDexById.set(id, entry);
+        cxDexByKey.set(key, entry);
+        if (!cxDexFormsById.has(id)) cxDexFormsById.set(id, []);
+        cxDexFormsById.get(id).push(entry);
+        if (!formKey && cxSpeciesNames && !cxSpeciesNames.has(id)) cxSpeciesNames.set(id, entry.name);
         return entry;
       });
       if (cxTab === 'pokedex') renderCodex();
@@ -4743,6 +4807,7 @@ function renderCodex() {
   if ($('cxMvType')) $('cxMvType').hidden = cxTab !== 'moves';
   if ($('cxMvRole')) $('cxMvRole').hidden = cxTab !== 'moves';
   $('cxDexFilter').hidden = cxTab !== 'pokedex' || !hasProfile;
+  if ($('cxDexRegion')) $('cxDexRegion').hidden = cxTab !== 'pokedex';
   $('cxAtkType').hidden = cxTab !== 'types';
   $('cxDefType').hidden = cxTab !== 'types';
   if ($('cxGuideCat')) $('cxGuideCat').hidden = cxTab !== 'guide';
@@ -4759,6 +4824,7 @@ function renderCodex() {
 
   let items = [];
   const caught = hasProfile ? getCaughtDexSet() : null;
+  const caughtForms = hasProfile ? getCaughtFormSet() : null;
   if (cxTab === 'abilities') {
     const cat = $('cxAbCat')?.value || 'all';
     items = cxAbEntries.filter((x) => (cat === 'all' || x.cat === cat) && (!q || x.searchBlob.includes(q)));
@@ -4781,17 +4847,29 @@ function renderCodex() {
     });
     if (pillEl) pillEl.textContent = `${cxMvEntries.length} chiêu thức`;
   } else if (cxTab === 'pokedex') {
+    const regFilter = $('cxDexRegion')?.value || 'all';
+    const matchRegion = (sp) => {
+      if (regFilter === 'all') return true;
+      if (regFilter === 'regional') return Boolean(sp.formKey);
+      if (regFilter === 'base') return !sp.formKey;
+      return sp.region === regFilter;
+    };
     if (!hasProfile) {
-      items = cxDexEntries.filter((sp) => !q || sp.searchBlob.includes(q));
-      if (pillEl) pillEl.textContent = `${cxDexEntries.length} loài`;
+      items = cxDexEntries.filter((sp) => matchRegion(sp) && (!q || sp.searchBlob.includes(q)));
+      const regCount = cxDexEntries.filter((sp) => sp.formKey).length;
+      const baseCount = cxDexEntries.length - regCount;
+      if (pillEl) pillEl.textContent = regCount ? `${baseCount} loài · ${regCount} vùng miền` : `${cxDexEntries.length} loài`;
     } else {
       const filter = $('cxDexFilter').value || 'all';
+      let caughtCount = 0;
       items = cxDexEntries.filter((sp) => {
-        const isCaught = caught.has(sp.id);
-        return (filter === 'all' || (filter === 'caught' && isCaught) || (filter === 'unknown' && !isCaught))
+        const isCaught = isDexEntryCaught(sp, caught, caughtForms);
+        if (isCaught) caughtCount += 1;
+        return matchRegion(sp)
+          && (filter === 'all' || (filter === 'caught' && isCaught) || (filter === 'unknown' && !isCaught))
           && (!q || sp.searchBlob.includes(q));
       });
-      if (pillEl) pillEl.textContent = `${caught.size}/${cxDexEntries.length} đã bắt`;
+      if (pillEl) pillEl.textContent = `${caughtCount}/${cxDexEntries.length} đã bắt`;
     }
   } else if (cxTab === 'guide') {
     const cat = $('cxGuideCat')?.value || 'all';
@@ -4839,10 +4917,15 @@ function renderCodex() {
     }).join('');
   } else if (cxTab === 'pokedex') {
     listEl.innerHTML = shown.map((sp) => {
-      const isUnlocked = !hasProfile || caught.has(sp.id);
-      return `<button type="button" class="dex-card${isUnlocked ? ' is-caught' : ' is-unknown'}" data-cx-dex="${sp.id}" aria-label="Pokédex #${sp.id}${isUnlocked ? ` ${esc(sp.name)}` : ', chưa bắt'}">
-        <span class="dex-num">#${String(sp.id).padStart(4, '0')}</span>
-        <img class="dex-art" alt="" loading="lazy" decoding="async" ${monArt({ dexId: sp.id })}>
+      const isUnlocked = !hasProfile || isDexEntryCaught(sp, caught, caughtForms);
+      const regionLbl = sp.region ? (DEX_REGION_LABEL[sp.region] || sp.region) : '';
+      const ariaName = isUnlocked ? ` ${esc(sp.name)}` : (regionLbl ? ` dạng ${esc(regionLbl)}, chưa bắt` : ', chưa bắt');
+      return `<button type="button" class="dex-card${isUnlocked ? ' is-caught' : ' is-unknown'}${sp.region ? ' is-regional' : ''}" data-cx-dex="${esc(sp.key)}" aria-label="Pokédex #${sp.id}${ariaName}">
+        <div class="dex-card-top">
+          <span class="dex-num">#${String(sp.id).padStart(4, '0')}</span>
+          ${regionLbl ? `<span class="dex-region is-${esc(sp.region)}">${esc(regionLbl)}</span>` : ''}
+        </div>
+        <img class="dex-art" alt="" loading="lazy" decoding="async" ${monArt({ dexId: sp.id, formKey: sp.formKey || null })}>
         <b>${isUnlocked ? esc(sp.name) : '???'}</b>
         <span class="dex-types">${isUnlocked ? (sp.types || []).map(typeIcon).join('') : 'Chưa bắt'}</span>
       </button>`;
@@ -4968,12 +5051,20 @@ function openCodexAbility(abId) {
   if (!cxDexEntries) void loadPokedex();
 
   const ownedCounts = getOwnedDexCounts();
+  const ownedFormCounts = getOwnedFormCounts();
   const speciesLimit = 60;
   const shownDex = ab.dexList.slice(0, speciesLimit);
   const restDex = Math.max(0, ab.dexList.length - shownDex.length);
-  const formLinks = ab.formList
-    .map((fk) => MEGA_FORMS[String(fk).toLowerCase()])
-    .filter(Boolean);
+  const formLinks = [];
+  const regionalLinks = [];
+  for (const fk of ab.formList) {
+    const normFk = String(fk || '').toLowerCase();
+    const mg = MEGA_FORMS[normFk];
+    if (mg) { formLinks.push(mg); continue; }
+    const rf = cxDexByKey.get(normFk);
+    if (rf) regionalLinks.push(rf);
+  }
+  regionalLinks.sort((a, b) => a.id - b.id || a.key.localeCompare(b.key));
 
   $('codexDetail').innerHTML = `
     <div class="d-toolbar">
@@ -4994,6 +5085,15 @@ function openCodexAbility(abId) {
         <div class="mdesc-main">${esc(ab.desc)}</div>
       </div>
       <p class="muted hint">Mỗi con chỉ có 1 trong các Đặc tính của loài (Ô 1 / Ô 2 / Ẩn). Loài đánh dấu <b>Ẩn</b> chỉ có Đặc tính này ở dạng ẩn (khoảng 10% số con).</p>
+      ${regionalLinks.length ? `
+        <h3>Dạng vùng miền sở hữu · ${regionalLinks.length}</h3>
+        <div class="learners">
+          ${regionalLinks.map((rf) => {
+            const ownCnt = ownedFormCounts.get(rf.formKey) || 0;
+            const regName = DEX_REGION_LABEL[rf.region] || rf.region || '';
+            return `<button type="button" class="ln${ownCnt ? ' own' : ''}" data-cx-open-dex="${esc(rf.key)}" title="${ownCnt ? `Bạn đang có ${ownCnt}` : `#${rf.id}${regName ? ` · ${regName}` : ''}`}">${esc(rf.name)}</button>`;
+          }).join('')}
+        </div>` : ''}
       ${formLinks.length ? `
         <h3>Dạng Mega / Đặc biệt sở hữu · ${formLinks.length}</h3>
         <div class="learners">
@@ -5008,7 +5108,7 @@ function openCodexAbility(abId) {
           return `<button type="button" class="ln${ownCnt ? ' own' : ''}" data-cx-open-dex="${dex}" title="${ownCnt ? `Bạn đang có ${ownCnt}` : `#${dex}`}${isHid ? ' · Đặc tính ẩn' : ''}">${esc(spName)}${isHid ? ' <span class="ab-cat ab-hidden">Ẩn</span>' : ''}</button>`;
         }).join('')}
         ${restDex ? `<span class="ln">+${restDex} loài khác</span>` : ''}
-      </div>` : '<p class="muted">Chỉ xuất hiện trên dạng đặc biệt.</p>'}
+      </div>` : '<p class="muted">Chỉ xuất hiện trên dạng đặc biệt / vùng miền.</p>'}
     </div>`;
   if (!$('codexDialog').open) $('codexDialog').showModal();
 }
@@ -5059,66 +5159,84 @@ function openCodexMove(moveId) {
   if (!$('codexDialog').open) $('codexDialog').showModal();
 }
 
-function openCodexDex(dexId) {
+function openCodexDex(dexKey) {
   initCodexData();
-  const id = Number(dexId);
-  if (!id) return;
+  const rawKey = String(dexKey ?? '').trim().toLowerCase();
+  if (!rawKey) return;
   openCxAbilityId = null;
   if (!cxDexEntries) {
-    void loadPokedex().then(() => { if (cxDexEntries) openCodexDex(id); });
+    void loadPokedex().then(() => { if (cxDexEntries) openCodexDex(rawKey); });
     return;
   }
-  const sp = cxDexById.get(id);
+  const sp = cxDexByKey.get(rawKey) || cxDexById.get(Number(rawKey));
   if (!sp) return;
 
   const hasProfile = Boolean(lastProfile);
   const caught = hasProfile ? getCaughtDexSet() : null;
-  const isCaught = hasProfile && caught.has(sp.id);
+  const caughtForms = hasProfile ? getCaughtFormSet() : null;
+  const isCaught = hasProfile && isDexEntryCaught(sp, caught, caughtForms);
   const isLocked = hasProfile && !isCaught;
+  const regionLbl = sp.region ? (DEX_REGION_LABEL[sp.region] || sp.region) : '';
+
+  const relatedForms = cxDexFormsById.get(sp.id) || [];
+  const formSwitchHtml = relatedForms.length > 1
+    ? `<div class="dex-form-switch" role="tablist" aria-label="Chọn dạng của Pokémon">
+        ${relatedForms.map((rf) => {
+          const active = rf.key === sp.key;
+          const unlocked = !hasProfile || isDexEntryCaught(rf, caught, caughtForms);
+          return `<button type="button" class="dex-form-chip${active ? ' is-active' : ''}${unlocked ? '' : ' is-locked'}${rf.region ? ` is-${esc(rf.region)}` : ''}" data-cx-open-dex="${esc(rf.key)}" aria-selected="${active ? 'true' : 'false'}">${esc(dexFormChipLabel(rf))}</button>`;
+        }).join('')}
+      </div>`
+    : '';
 
   if (isLocked) {
     $('codexDetail').innerHTML = `
       <div class="d-toolbar">
-        <span class="dex-status-pill is-locked">#${String(sp.id).padStart(4, '0')} · Chưa bắt</span>
+        <span class="dex-status-pill is-locked">#${String(sp.id).padStart(4, '0')}${regionLbl ? ` · ${esc(regionLbl)}` : ''} · Chưa bắt</span>
         <button type="button" class="close-inline" aria-label="Đóng" data-close>×</button>
       </div>
       <div class="d-body">
+        ${formSwitchHtml}
         <div class="d-head">
-          <div class="d-art-wrap"><img class="d-img dex-hero-art is-unknown" alt="" ${monArt({ dexId: sp.id })}></div>
+          <div class="d-art-wrap"><img class="d-img dex-hero-art is-unknown" alt="" ${monArt({ dexId: sp.id, formKey: sp.formKey || null })}></div>
           <div class="d-head-main">
             <h2>???</h2>
-            <div class="mon-sub">Pokémon #${String(sp.id).padStart(4, '0')} chưa được mở khóa trong Pokédex của bạn.</div>
+            <div class="mon-sub">Pokémon #${String(sp.id).padStart(4, '0')}${regionLbl ? ` (dạng ${esc(regionLbl)})` : ''} chưa được mở khóa trong Pokédex của bạn.</div>
           </div>
         </div>
         <div class="bk-effect-box">
           <div class="bk-effect-title">Cách mở khóa</div>
-          <div class="mdesc-main">Thu phục, ấp trứng hoặc săn Boss loài này trên live TikTok để mở khóa thông tin đầy đủ trong Pokédex.</div>
+          <div class="mdesc-main">${regionLbl
+            ? `Thu phục, tiến hóa hoặc săn Boss dạng ${esc(regionLbl)} trên live TikTok để mở khóa thông tin đầy đủ trong Pokédex.`
+            : 'Thu phục, ấp trứng hoặc săn Boss loài này trên live TikTok để mở khóa thông tin đầy đủ trong Pokédex.'}</div>
         </div>
       </div>`;
     if (!$('codexDialog').open) $('codexDialog').showModal();
     return;
   }
 
-  const ownedCount = hasProfile ? (getOwnedDexCounts().get(sp.id) || 0) : 0;
+  const ownedCount = hasProfile
+    ? (sp.formKey ? (getOwnedFormCounts().get(sp.formKey) || 0) : (getOwnedDexCounts().get(sp.id) || 0))
+    : 0;
   const statusLabel = hasProfile
     ? (ownedCount ? `Đã bắt · Đang giữ ×${ownedCount}` : 'Đã bắt')
     : 'Pokédex';
   const monTint = hexTint(TYPE_COLOR[(sp.types || [])[0]] || '#eab64d', 0.16);
-  // Mỗi cá thể cùng loài có thể mang đặc tính khác nhau: liệt kê đủ Ô 1 / Ô 2 / Ẩn.
-  const abPool = ABILITIES_API?.getAbilityPool ? ABILITIES_API.getAbilityPool(sp.id, null, null) : null;
+  // Mỗi cá thể cùng loài/dạng có thể mang đặc tính khác nhau: liệt kê đủ Ô 1 / Ô 2 / Ẩn.
+  const abPool = ABILITIES_API?.getAbilityPool ? ABILITIES_API.getAbilityPool(sp.id, sp.formKey || null, null) : null;
   const abList = [];
   if (abPool) {
     const slotDefs = [[0, 'Ô 1'], [1, 'Ô 2'], ['h', 'Ẩn · ~10%']];
     for (const [slot, label] of slotDefs) {
       const rawId = abPool[slot === 'h' ? 2 : slot];
       if (!rawId) continue;
-      const one = resolveMonAbility(sp.id, null, null, slot);
+      const one = resolveMonAbility(sp.id, sp.formKey || null, null, slot);
       if (!one || one.id !== rawId || abList.some((x) => x.ab.id === one.id)) continue;
       abList.push({ ab: one, label, hidden: slot === 'h' });
     }
   }
   if (!abList.length) {
-    const one = resolveMonAbility(sp.id, null);
+    const one = resolveMonAbility(sp.id, sp.formKey || null);
     if (one) abList.push({ ab: one, label: '', hidden: false });
   }
 
@@ -5138,12 +5256,13 @@ function openCodexDex(dexId) {
 
   $('codexDetail').innerHTML = `
     <div class="d-toolbar">
-      <span class="dex-status-pill${isCaught ? ' is-caught' : ''}">#${String(sp.id).padStart(4, '0')} · ${esc(statusLabel)}</span>
+      <span class="dex-status-pill${isCaught ? ' is-caught' : ''}">#${String(sp.id).padStart(4, '0')}${regionLbl ? ` · ${esc(regionLbl)}` : ''} · ${esc(statusLabel)}</span>
       <button type="button" class="close-inline" aria-label="Đóng" data-close>×</button>
     </div>
     <div class="d-body">
+      ${formSwitchHtml}
       <div class="d-head" style="--mon-tint:${monTint}">
-        <div class="d-art-wrap"><img class="d-img" alt="" ${monArt({ dexId: sp.id })}></div>
+        <div class="d-art-wrap"><img class="d-img" alt="" ${monArt({ dexId: sp.id, formKey: sp.formKey || null })}></div>
         <div class="d-head-main">
           <h2>${esc(sp.name)}</h2>
           <div class="types">${(sp.types || []).map((t) => `<span>${typeIcon(t)}${esc(TYPE_VI[t] || t)}</span>`).join('')}</div>
@@ -5189,7 +5308,7 @@ $('cxSearch')?.addEventListener('input', () => {
   clearTimeout(cxTimer);
   cxTimer = setTimeout(() => { cxLimit = 60; renderCodex(); }, 120);
 });
-for (const selId of ['cxAbCat', 'cxMvType', 'cxMvRole', 'cxDexFilter', 'cxAtkType', 'cxDefType', 'cxGuideCat']) {
+for (const selId of ['cxAbCat', 'cxMvType', 'cxMvRole', 'cxDexFilter', 'cxDexRegion', 'cxAtkType', 'cxDefType', 'cxGuideCat']) {
   $(selId)?.addEventListener('change', () => { cxLimit = 60; renderCodex(); });
 }
 $('btnCodexMore')?.addEventListener('click', () => { cxLimit += 80; renderCodex(); });

@@ -18,7 +18,7 @@
   <script>
     // Phiên bản cổng web & tự động tải lại khi có bản mới (tránh người chơi giữ tab/cache cũ).
     (function () {
-      const CUR = '20261225r7';
+      const CUR = '20261225r8';
       window.PKM_PORTAL_VERSION = CUR;
       if (location.protocol !== 'http:' && location.protocol !== 'https:') return;
       const RELOAD_KEY = 'pkm_portal_reloaded_v';
@@ -168,12 +168,12 @@
     // Trung tâm nghiên cứu: Thám hiểm, Tinh thể & Thức tỉnh Mega / Biến hình đặc biệt.
     window.PKM_RESEARCH_ON = true;
   </script>
-  <link rel="stylesheet" href="style.css?v=20261225r7">
-  <link rel="stylesheet" href="lobby-v2.css?v=20261225r7">
-  <link rel="stylesheet" href="christmas-event.css?v=20261225r7">
-  <link rel="stylesheet" href="rocket-event.css?v=20261225r7">
-  <link rel="stylesheet" href="cup-bracket.css?v=20261225r7">
-  <link rel="stylesheet" href="research.css?v=20261225r7">
+  <link rel="stylesheet" href="style.css?v=20261225r8">
+  <link rel="stylesheet" href="lobby-v2.css?v=20261225r8">
+  <link rel="stylesheet" href="christmas-event.css?v=20261225r8">
+  <link rel="stylesheet" href="rocket-event.css?v=20261225r8">
+  <link rel="stylesheet" href="cup-bracket.css?v=20261225r8">
+  <link rel="stylesheet" href="research.css?v=20261225r8">
 </head>
 <body>
   <div class="bg-grid" aria-hidden="true"></div>
@@ -1002,6 +1002,15 @@
               <option value="caught">Đã bắt</option>
               <option value="unknown">Chưa bắt</option>
             </select>
+            <select id="cxDexRegion" class="tool-select" aria-label="Lọc dạng vùng miền Pokédex" hidden>
+              <option value="all">Mọi dạng</option>
+              <option value="regional">Dạng vùng miền</option>
+              <option value="alola">Vùng Alola</option>
+              <option value="galar">Vùng Galar</option>
+              <option value="hisui">Vùng Hisui</option>
+              <option value="paldea">Vùng Paldea</option>
+              <option value="base">Dạng gốc</option>
+            </select>
             <select id="cxAtkType" class="tool-select" aria-label="Hệ tấn công" hidden></select>
             <select id="cxDefType" class="tool-select" aria-label="Hệ phòng thủ" hidden></select>
             <select id="cxGuideCat" class="tool-select" aria-label="Chủ đề hướng dẫn" hidden>
@@ -1098,19 +1107,19 @@
   </main>
   </div>
 
-  <script src="config.js?v=20261225r7"></script>
-  <script src="thumbs-3d/index.js?v=20261225r7"></script>
-  <script src="rank-medals.js?v=20261225r7"></script>
-  <script src="pvp-abilities.js?v=20261225r7"></script>
-  <script src="move-effects-catalog.js?v=20261225r7"></script>
-  <script src="bikip-catalog.js?v=20261225r7"></script>
-  <script src="mega-forms-catalog.js?v=20261225r7"></script>
-  <script src="type-chart.js?v=20261225r7"></script>
-  <script src="exp-rules.js?v=20261225r7"></script>
-  <script src="cup-bracket.js?v=20261225r7"></script>
-  <script src="rocket-shadow-catalog.js?v=20261225r7"></script>
-  <script src="christmas-catalog.js?v=20261225r7"></script>
-  <script src="game-guide.js?v=20261225r7"></script>
-  <script type="module" src="app.js?v=20261225r7"></script>
+  <script src="config.js?v=20261225r8"></script>
+  <script src="thumbs-3d/index.js?v=20261225r8"></script>
+  <script src="rank-medals.js?v=20261225r8"></script>
+  <script src="pvp-abilities.js?v=20261225r8"></script>
+  <script src="move-effects-catalog.js?v=20261225r8"></script>
+  <script src="bikip-catalog.js?v=20261225r8"></script>
+  <script src="mega-forms-catalog.js?v=20261225r8"></script>
+  <script src="type-chart.js?v=20261225r8"></script>
+  <script src="exp-rules.js?v=20261225r8"></script>
+  <script src="cup-bracket.js?v=20261225r8"></script>
+  <script src="rocket-shadow-catalog.js?v=20261225r8"></script>
+  <script src="christmas-catalog.js?v=20261225r8"></script>
+  <script src="game-guide.js?v=20261225r8"></script>
+  <script type="module" src="app.js?v=20261225r8"></script>
 </body>
 </html>
