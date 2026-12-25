@@ -1,6 +1,6 @@
 // Cổng người chơi Poke3D Live — đăng ký bằng ID TikTok + mật khẩu, xác minh bằng mã bình luận, xem hồ sơ realtime.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261225r2';
+import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261225r3';
 
 const CFG = window.PKM_PORTAL_CONFIG || {};
 const $ = (id) => document.getElementById(id);
@@ -788,6 +788,7 @@ const ERR_VI = {
   checkin_not_ready: 'Máy chủ chưa sẵn sàng — thử lại sau ít phút.',
   item_locked: 'Vật phẩm này đang tạm khóa.',
   id_taken: 'ID này đã có người đăng ký.',
+  market_need_live: 'Tài khoản này chưa vào live chơi lần nào nên chưa mua bán trên chợ được. Vào live chat "vao" để chơi 1 lần là chợ tự mở.',
   market_new_account: 'Tài khoản mới tạo chưa đủ 24 giờ nên chưa được mua bán trên chợ.',
   not_on_live: 'ID TikTok này chưa vào live chơi lần nào. Hãy vào live, chat "vao" để tham gia chơi 1 lần, rồi quay lại tạo tài khoản. Nhớ nhập đúng ID (phần sau dấu @ trong trang cá nhân TikTok, không phải tên hiển thị).',
   invalid_tiktok_id: 'ID TikTok không hợp lệ.',
@@ -1900,6 +1901,7 @@ function flushDirtyTab(target) {
 }
 
 function renderProfile(tiktokId, row) {
+  const neededLive = marketNeedLive();
   lastProfileId = tiktokId;
   lastProfileStamp = row?.updated_at || '';
   lastProfileRow = row || null;
@@ -1973,6 +1975,11 @@ function renderProfile(tiktokId, row) {
   else profileDirty.bikip = true;
 
   refreshBag();
+  // Vừa vào live chơi lần đầu (hồ sơ có ảnh TikTok) → mở khoá chợ ngay, không cần tải lại trang.
+  if (marketNeedLive() !== neededLive) {
+    if (!$('tabShop')?.hidden) renderShop();
+    if ($('marketDialog')?.open) renderMarketDialog();
+  }
   if ($('championDialog')?.open && !champion.busy) refreshChampion();
   if ($('challengeDialog')?.open && !challenge.busy) renderChallenge();
   if (activeProfileTab === 'research' && window.PKM_RESEARCH_ON && !rsState.busy) renderResearch();
@@ -4550,7 +4557,7 @@ function getOwnedDexCounts() {
 
 function loadPokedex() {
   if (cxDexEntries || cxDexLoading) return cxDexLoading;
-  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261225r2').trim());
+  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261225r3').trim());
   cxDexLoading = fetch(`assets/pokedex.json?v=${dexVer}`)
     .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
     .then((rows) => {
@@ -6598,13 +6605,24 @@ function marketBikipDetailHtml(move) {
 // Tài khoản mới: chưa đủ 24 giờ kể từ lúc ID gắn vào tài khoản thì chợ khoá (máy chủ cũng chặn: market_unlock_at
 // trong supabase/portal-market.sql). Mọi thứ khác vẫn dùng bình thường.
 const MARKET_NEW_ACCOUNT_MS = 24 * 3600 * 1000;
+// Tài khoản chưa từng vào live chơi (hồ sơ chưa có ảnh TikTok do máy live đẩy lên) thì chợ cũng khoá, vào live 1 lần là mở.
+// Máy chủ chặn bằng tiktok_been_live (portal-schema.sql). Hồ sơ chưa tải xong → chưa kết luận, để máy chủ quyết.
+function marketNeedLive() {
+  return Boolean(myId && lastProfileId === myId && lastProfileRow && !lastProfileRow.avatar_url);
+}
+// 0 = chợ mở · số ms = giờ mở · Infinity = khoá tới khi vào live chơi lần đầu (không có giờ mở).
 function marketLockUntil() {
+  if (marketNeedLive()) return Infinity;
   const t = Date.parse(myAccCreatedAt || '');
   if (!myId || !Number.isFinite(t)) return 0;
   const until = t + MARKET_NEW_ACCOUNT_MS;
   return until > Date.now() ? until : 0;
 }
 function marketLockHtml(until) {
+  if (until === Infinity) {
+    return `<b class="mkt-lock-title">🔒 Chợ đang khoá</b>
+    <span>Tài khoản này chưa vào live chơi lần nào. Vào live, chat <b>vao</b> để chơi 1 lần là chợ tự mở. Mọi thứ khác vẫn dùng bình thường.</span>`;
+  }
   const mins = Math.max(1, Math.ceil((until - Date.now()) / 60000));
   const h = Math.floor(mins / 60);
   const m = mins % 60;
