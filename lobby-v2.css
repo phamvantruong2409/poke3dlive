@@ -3465,6 +3465,68 @@ button:focus-visible {
 .sid-use{margin-top:8px;width:100%;padding:10px;border-radius:12px;border:1px solid rgba(234,182,77,.6);background:transparent;color:#f5cf7a;font:inherit;font-weight:800;cursor:pointer}
 .sid-note{margin:8px 0 0;font-size:12px;opacity:.75}
 
+/* ---- Lịch sử trao đổi công khai (mục Chợ) ---- */
+.mk-history .mk-doors-head span { display: inline; }
+.mk-history .mkt-toolbar .tool-search { width: auto; }
+.mkh-person {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(56, 189, 248, 0.42);
+  background: rgba(56, 189, 248, 0.12);
+  color: #e0f2fe;
+  font-size: 12px;
+}
+.mkh-person[hidden] { display: none; }
+.mkh-person span { min-width: 0; overflow-wrap: anywhere; }
+.mkh-person button { flex: none; }
+.mkh-list { list-style: none; margin: 0; padding: 0; }
+.mkh-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 4px;
+  border-top: 1px solid rgba(148, 163, 184, 0.16);
+}
+.mkh-row:first-child { border-top: 0; }
+.mkh-row.is-mine { background: rgba(52, 211, 153, 0.09); }
+.mkh-art { flex: none; width: 42px; height: 42px; object-fit: contain; }
+.mkh-main { flex: 1 1 auto; min-width: 0; line-height: 1.4; }
+.mkh-name { font-size: 12.5px; color: #f8fafc; overflow-wrap: anywhere; }
+.mkh-name em { font-style: normal; font-size: 10.5px; font-weight: 700; color: #fbbf24; white-space: nowrap; }
+.mkh-sub { font-size: 11px; color: #a5b4cf; }
+.mkh-who { font-size: 11.5px; color: #a5b4cf; }
+.mkh-id {
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: #93c5fd;
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.mkh-id:hover { text-decoration: underline; }
+.mkh-id:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; border-radius: 3px; }
+.mkh-side {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+  font-size: 10.5px;
+  line-height: 1.35;
+  color: #a5b4cf;
+  white-space: nowrap;
+}
+.mkh-side b { font-size: 13px; color: #fbbf24; }
+#mkHistList .btn-block { width: 100%; margin-top: 8px; }
+
 /* ---- Chợ trực tuyến: trạng thái gian hàng của tôi ---- */
 .mkt-cell-tag.is-status { font-size: 8.5px; font-weight: 800; padding: 1px 4px; border-radius: 6px; background: rgba(15, 23, 42, .85); color: #cbd5e1; letter-spacing: 0; }
 .mkt-cell-tag.is-pending { color: #fcd34d; }

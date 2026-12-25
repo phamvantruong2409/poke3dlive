@@ -18,7 +18,7 @@
   <script>
     // Phiên bản cổng web & tự động tải lại khi có bản mới (tránh người chơi giữ tab/cache cũ).
     (function () {
-      const CUR = '20261225r3';
+      const CUR = '20261225r4';
       window.PKM_PORTAL_VERSION = CUR;
       if (location.protocol !== 'http:' && location.protocol !== 'https:') return;
       const RELOAD_KEY = 'pkm_portal_reloaded_v';
@@ -168,12 +168,12 @@
     // Trung tâm nghiên cứu: Thám hiểm, Tinh thể & Thức tỉnh Mega / Biến hình đặc biệt.
     window.PKM_RESEARCH_ON = true;
   </script>
-  <link rel="stylesheet" href="style.css?v=20261225r3">
-  <link rel="stylesheet" href="lobby-v2.css?v=20261225r3">
-  <link rel="stylesheet" href="christmas-event.css?v=20261225r3">
-  <link rel="stylesheet" href="rocket-event.css?v=20261225r3">
-  <link rel="stylesheet" href="cup-bracket.css?v=20261225r3">
-  <link rel="stylesheet" href="research.css?v=20261225r3">
+  <link rel="stylesheet" href="style.css?v=20261225r4">
+  <link rel="stylesheet" href="lobby-v2.css?v=20261225r4">
+  <link rel="stylesheet" href="christmas-event.css?v=20261225r4">
+  <link rel="stylesheet" href="rocket-event.css?v=20261225r4">
+  <link rel="stylesheet" href="cup-bracket.css?v=20261225r4">
+  <link rel="stylesheet" href="research.css?v=20261225r4">
 </head>
 <body>
   <div class="bg-grid" aria-hidden="true"></div>
@@ -804,6 +804,23 @@
           <div id="mkLockNote" class="mkt-lock" role="note" hidden></div>
           <div id="shopMarkets" class="mk-doors-grid"></div>
         </section>
+        <section id="mkHistorySec" class="mk-doors mk-history" data-shop-sec="markets" data-shop-only aria-labelledby="mkHistTitle" hidden>
+          <div class="mk-doors-head">
+            <h3 id="mkHistTitle">Lịch sử trao đổi</h3>
+            <span>Công khai mọi giao dịch · bấm @ID để xem mọi giao dịch của người đó</span>
+          </div>
+          <div class="mkt-toolbar">
+            <input id="mkHistSearch" class="tool-search" type="search" maxlength="60" placeholder="Tìm món đồ / @ID" aria-label="Tìm trong lịch sử trao đổi">
+            <select id="mkHistKind" class="tool-select" aria-label="Loại món đồ">
+              <option value="">Tất cả</option>
+              <option value="pokemon">Pokémon</option>
+              <option value="bikip">Mảnh bí kíp</option>
+              <option value="rocket_serum">Huyết thanh</option>
+            </select>
+          </div>
+          <div id="mkHistPerson" class="mkh-person" hidden></div>
+          <div id="mkHistList"></div>
+        </section>
         <p id="shopMsg" class="msg shop-msg" role="status"></p>
       </div>
 
@@ -1081,19 +1098,19 @@
   </main>
   </div>
 
-  <script src="config.js?v=20261225r3"></script>
-  <script src="thumbs-3d/index.js?v=20261225r3"></script>
-  <script src="rank-medals.js?v=20261225r3"></script>
-  <script src="pvp-abilities.js?v=20261225r3"></script>
-  <script src="move-effects-catalog.js?v=20261225r3"></script>
-  <script src="bikip-catalog.js?v=20261225r3"></script>
-  <script src="mega-forms-catalog.js?v=20261225r3"></script>
-  <script src="type-chart.js?v=20261225r3"></script>
-  <script src="exp-rules.js?v=20261225r3"></script>
-  <script src="cup-bracket.js?v=20261225r3"></script>
-  <script src="rocket-shadow-catalog.js?v=20261225r3"></script>
-  <script src="christmas-catalog.js?v=20261225r3"></script>
-  <script src="game-guide.js?v=20261225r3"></script>
-  <script type="module" src="app.js?v=20261225r3"></script>
+  <script src="config.js?v=20261225r4"></script>
+  <script src="thumbs-3d/index.js?v=20261225r4"></script>
+  <script src="rank-medals.js?v=20261225r4"></script>
+  <script src="pvp-abilities.js?v=20261225r4"></script>
+  <script src="move-effects-catalog.js?v=20261225r4"></script>
+  <script src="bikip-catalog.js?v=20261225r4"></script>
+  <script src="mega-forms-catalog.js?v=20261225r4"></script>
+  <script src="type-chart.js?v=20261225r4"></script>
+  <script src="exp-rules.js?v=20261225r4"></script>
+  <script src="cup-bracket.js?v=20261225r4"></script>
+  <script src="rocket-shadow-catalog.js?v=20261225r4"></script>
+  <script src="christmas-catalog.js?v=20261225r4"></script>
+  <script src="game-guide.js?v=20261225r4"></script>
+  <script type="module" src="app.js?v=20261225r4"></script>
 </body>
 </html>

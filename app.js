@@ -1,6 +1,6 @@
 // Cổng người chơi Poke3D Live — đăng ký bằng ID TikTok + mật khẩu, xác minh bằng mã bình luận, xem hồ sơ realtime.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261225r3';
+import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261225r4';
 
 const CFG = window.PKM_PORTAL_CONFIG || {};
 const $ = (id) => document.getElementById(id);
@@ -4557,7 +4557,7 @@ function getOwnedDexCounts() {
 
 function loadPokedex() {
   if (cxDexEntries || cxDexLoading) return cxDexLoading;
-  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261225r3').trim());
+  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261225r4').trim());
   cxDexLoading = fetch(`assets/pokedex.json?v=${dexVer}`)
     .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
     .then((rows) => {
@@ -5484,8 +5484,10 @@ function applyShopCat() {
     const key = sec.dataset.shopSec;
     const empty = (key === 'balls' && !$('shopBalls')?.childElementCount)
       || (key === 'bundles' && !$('shopBundles')?.childElementCount);
-    sec.hidden = empty || (shopCat !== 'all' && shopCat !== key);
+    // data-shop-only: chỉ hiện khi mở đúng mục đó, không hiện ở "Tất cả".
+    sec.hidden = empty || (shopCat === 'all' ? sec.hasAttribute('data-shop-only') : shopCat !== key);
   });
+  refreshMarketHistory();
 }
 
 function renderShop() {
@@ -6302,6 +6304,9 @@ function marketRowView(r) {
     seller: r.seller_tid,
     sellerName: r.seller_name || r.seller_tid,
     buyer: r.buyer_tid || '',
+    buyerName: r.buyer_name || r.buyer_tid || '',
+    soldAt: Date.parse(r.sold_at || r.closed_at || '') || 0,
+    soldCursor: r.sold_at || '', // chuỗi giờ gốc của máy chủ (đủ micro giây) để xin trang cũ hơn
     expiresAt: Date.parse(r.expires_at || '') || 0,
     createdAt: Date.parse(r.created_at || '') || 0,
     // Tính theo tài khoản đang đăng nhập ngay lúc vẽ, không chốt lúc tải (đổi tài khoản vẫn đúng).
@@ -6316,6 +6321,7 @@ function resetMarket() {
   marketLoadSeq += 1;
   Object.assign(marketRemote, { active: [], mine: [], loaded: false, loading: false, error: '' });
   if ($('marketDialog')?.open) $('marketDialog').close();
+  resetMarketHistory({ kind: '', query: '', tid: '' });
 }
 
 async function loadMarketRemote() {
@@ -6498,6 +6504,7 @@ async function marketBuy(listing) {
   } finally {
     marketBusy = false;
     renderMarketDialog();
+    if (ok) refreshMarketHistory({ force: true });
     void Promise.all([
       loadMarketRemote(),
       myId ? loadProfile(myId, { force: true }) : null,
@@ -6936,6 +6943,158 @@ $('marketDialog')?.addEventListener('click', (e) => {
     if (listing) void marketCancel(listing);
   }
 });
+
+// ---- Lịch sử trao đổi công khai (mục Chợ): mọi giao dịch đã bán, ai đăng nhập cũng xem được, kể cả khi chợ đang khoá với mình.
+// Máy chủ: market_history trong supabase/portal-market.sql (chỉ đọc). Đang mở mục Chợ thì tự làm mới 30 giây / lần.
+const MARKET_HIST_PAGE = 30;
+const MARKET_HIST_REFRESH_MS = 30000;
+const marketHist = { rows: [], more: false, loaded: false, loading: '', error: '', kind: '', query: '', tid: '', at: 0, seq: 0 };
+let marketHistTimer = 0;
+
+const marketHistVisible = () => shopCat === 'markets' && !document.hidden
+  && !$('viewProfile')?.hidden && !$('tabShop')?.hidden;
+
+// Đổi bộ lọc / đổi tài khoản → bỏ danh sách cũ và lượt tải đang dở.
+function resetMarketHistory(patch = {}) {
+  clearTimeout(marketHistTimer);
+  Object.assign(marketHist, { rows: [], more: false, loaded: false, loading: '', error: '', at: 0, seq: marketHist.seq + 1 }, patch);
+  if ($('mkHistSearch') && 'query' in patch) $('mkHistSearch').value = marketHist.query;
+  if ($('mkHistKind') && 'kind' in patch) $('mkHistKind').value = marketHist.kind;
+  renderMarketHistory();
+}
+
+function refreshMarketHistory({ force = false } = {}) {
+  if (!marketHistVisible() || marketHist.loading) return;
+  if (force || Date.now() - marketHist.at >= MARKET_HIST_REFRESH_MS) void loadMarketHistory();
+}
+
+// Trang đầu vừa tải lại + các dòng cũ đã "Xem thêm" trước đó. Không nối được (quá nhiều giao dịch mới) → chỉ giữ trang đầu.
+function mergeMarketHistory(old, page, more) {
+  const last = page[page.length - 1];
+  const at = more && last ? old.findIndex((x) => x.id === last.id) : -1;
+  return at >= 0 && at < old.length - 1 ? { rows: [...page, ...old.slice(at + 1)], keepMore: true } : { rows: page, keepMore: false };
+}
+
+async function loadMarketHistory({ older = false } = {}) {
+  if (!sb || !myId || (older && (marketHist.loading === 'older' || !marketHist.more))) return;
+  const seq = marketHist.seq + 1;
+  const last = older ? marketHist.rows[marketHist.rows.length - 1] : null;
+  Object.assign(marketHist, { seq, loading: older ? 'older' : 'first', error: '' });
+  if (!older) marketHist.at = Date.now();
+  if (older || !marketHist.loaded) renderMarketHistory();
+  try {
+    const { data, error } = await sb.rpc('market_history', {
+      p_kind: marketHist.kind,
+      p_query: marketHist.query.replace(/^mảnh\s+/i, ''),
+      p_tid: marketHist.tid,
+      p_before: last?.soldCursor || null,
+      p_before_id: last?.id || null,
+      p_limit: MARKET_HIST_PAGE,
+    });
+    if (seq !== marketHist.seq) return;
+    if (error) throw error;
+    const page = (data?.rows || []).map(marketRowView);
+    const more = Boolean(data?.more);
+    if (older) {
+      const seen = new Set(marketHist.rows.map((x) => x.id));
+      marketHist.rows = [...marketHist.rows, ...page.filter((x) => !seen.has(x.id))];
+      marketHist.more = more;
+    } else {
+      const merged = mergeMarketHistory(marketHist.rows, page, more);
+      marketHist.rows = merged.rows;
+      if (!merged.keepMore) marketHist.more = more;
+    }
+    marketHist.loaded = true;
+  } catch (err) {
+    if (seq !== marketHist.seq) return;
+    marketHist.error = /market_history|PGRST202/.test(`${err?.message || ''} ${err?.code || ''}`)
+      ? 'Lịch sử trao đổi đang được cập nhật trên máy chủ, bạn quay lại sau ít phút nhé.'
+      : `Chưa tải được lịch sử: ${errText(err)}`;
+  }
+  marketHist.loading = '';
+  renderMarketHistory();
+}
+
+function marketHistTime(ms) {
+  if (!ms) return '';
+  const d = new Date(ms);
+  return d.toLocaleString('vi-VN', {
+    hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit',
+    ...(d.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }),
+  });
+}
+
+// Treo bao lâu thì có người mua (bán ngay trong vài giây là dấu hiệu 2 bên hẹn trước).
+function marketHistWait(l) {
+  if (!l.soldAt || !l.createdAt) return '';
+  const sec = Math.max(1, Math.round((l.soldAt - l.createdAt) / 1000));
+  if (sec < 60) return `Bán sau ${sec} giây`;
+  if (sec < 3600) return `Bán sau ${Math.floor(sec / 60)} phút`;
+  if (sec < 86400) return `Bán sau ${Math.floor(sec / 3600)} giờ`;
+  return `Bán sau ${Math.floor(sec / 86400)} ngày`;
+}
+
+function marketHistRowHtml(l) {
+  const who = (tid, name) => `<button type="button" class="mkh-id" data-mkh-tid="${esc(tid)}" title="${esc(name)} · xem mọi giao dịch của @${esc(tid)}">@${esc(tid)}</button>`;
+  const mine = l.isMine || l.isBought;
+  return `
+    <li class="mkh-row${l.isShiny || l.legendary ? ' is-rare' : ''}${mine ? ' is-mine' : ''}">
+      <img class="mkh-art" ${stallImgAttr(l)} alt="" loading="lazy">
+      <div class="mkh-main">
+        <div class="mkh-name"><b>${esc(l.name)}</b>${l.isShiny ? ' <em>✦ Shiny</em>' : (l.legendary ? ' <em>★ Huyền thoại</em>' : '')}</div>
+        ${l.sub ? `<div class="mkh-sub">${esc(l.sub)}</div>` : ''}
+        <div class="mkh-who">${who(l.seller, l.sellerName)} <span>bán cho</span> ${who(l.buyer, l.buyerName)}</div>
+      </div>
+      <div class="mkh-side">
+        <b class="tnum">${fmtNum(l.price)} xu</b>
+        <span class="tnum">${esc(marketHistTime(l.soldAt))}</span>
+        <span class="tnum">${esc(marketHistWait(l))}</span>
+      </div>
+    </li>`;
+}
+
+function renderMarketHistory() {
+  const host = $('mkHistList');
+  if (!host) return;
+  const { rows, tid, error, loading, loaded, more } = marketHist;
+  const person = $('mkHistPerson');
+  if (person) {
+    person.hidden = !tid;
+    person.innerHTML = tid
+      ? `<span>Giao dịch của <b>@${esc(tid)}</b></span><button type="button" class="ghost btn-sm" data-mkh-clear>Xem tất cả</button>`
+      : '';
+  }
+  const empty = tid || marketHist.kind || marketHist.query ? 'Không có giao dịch nào khớp.' : 'Chưa có giao dịch nào.';
+  const html = `
+    ${rows.length ? `<ul class="mkh-list">${rows.map(marketHistRowHtml).join('')}</ul>` : ''}
+    ${!rows.length && !error ? `<p class="muted mkt-empty">${loaded ? empty : 'Đang tải lịch sử…'}</p>` : ''}
+    ${error ? `<p class="msg" role="alert">${esc(error)}</p>` : ''}
+    ${rows.length && more ? `<button type="button" class="ghost btn-block" data-mkh-more${loading === 'older' ? ' disabled' : ''}>${loading === 'older' ? 'Đang tải…' : 'Xem giao dịch cũ hơn'}</button>` : ''}`;
+  if (host.dataset.sig === html) return; // tự làm mới mà không có gì mới → không vẽ lại
+  host.dataset.sig = html;
+  host.innerHTML = html;
+}
+
+$('mkHistorySec')?.addEventListener('input', (e) => {
+  if (e.target?.id !== 'mkHistSearch') return;
+  resetMarketHistory();
+  marketHist.query = e.target.value.trim();
+  marketHistTimer = setTimeout(() => refreshMarketHistory({ force: true }), 350);
+});
+$('mkHistorySec')?.addEventListener('change', (e) => {
+  if (e.target?.id !== 'mkHistKind') return;
+  resetMarketHistory({ kind: e.target.value });
+  refreshMarketHistory({ force: true });
+});
+$('mkHistorySec')?.addEventListener('click', (e) => {
+  if (e.target.closest('[data-mkh-more]')) { void loadMarketHistory({ older: true }); return; }
+  const id = e.target.closest('[data-mkh-tid]');
+  if (!id && !e.target.closest('[data-mkh-clear]')) return;
+  resetMarketHistory({ tid: id?.dataset.mkhTid || '', query: '' });
+  refreshMarketHistory({ force: true });
+  $('mkHistorySec').scrollIntoView({ block: 'nearest' });
+});
+setInterval(() => refreshMarketHistory(), MARKET_HIST_REFRESH_MS);
 
 // ---- Rương Mảnh Bí Kíp Ngẫu Nhiên (30 xu -> mở ra 3 mảnh có animation mở hòm)
 let chestBusy = false;
@@ -9219,6 +9378,9 @@ function renderResearchMega(st) {
         const reqTxt = tk.fmt === 'k' ? fmtDmgShort(tk.req) : String(n0(tk.req));
         let pct = Math.min(100, (n0(tk.cur) / Math.max(1, n0(tk.req))) * 100);
         if (!tk.ok && pct >= 100) pct = 85;
+        // Nhiệm vụ PvP có 2 vế (chuỗi thắng + KO / >50% HP): thanh chạy theo cả hai để không trông như đã xong.
+        const streakLeft = tk.id === 'pvp' && !tk.ok && n0(tk.streakReq) > 0;
+        if (streakLeft) pct = 50 * (Math.min(1, n0(tk.cur) / Math.max(1, n0(tk.req))) + Math.min(1, n0(tk.streakCur) / n0(tk.streakReq)));
         let rightHtml = `<b class="tnum">${curTxt}/${reqTxt}</b>`;
         if (tk.id === 'quiz') {
           if (tk.ok) rightHtml = `<b class="rs-aw-ok">✓ ${tk.req}/${tk.req}</b>`;
@@ -9226,6 +9388,8 @@ function renderResearchMega(st) {
           else rightHtml = `<button type="button" class="rs-btn-gold rs-btn-xs" data-rs-quiz-open>Hỏi ${tk.cur}/${tk.req}</button>`;
         } else if (tk.ok) {
           rightHtml = `<b class="rs-aw-ok">✓</b>`;
+        } else if (streakLeft && n0(tk.cur) >= n0(tk.req)) {
+          rightHtml = `<b class="rs-aw-warn tnum">Chuỗi ${n0(tk.streakCur)}/${n0(tk.streakReq)}</b>`;
         } else if (tk.id === 'train' && n0(tk.cur) >= n0(tk.req) && n0(tk.starsReq) > 0) {
           rightHtml = `<b class="tnum">${n0(tk.starsCur)}/${n0(tk.starsReq)}★</b>`;
         } else if (tk.id === 'lore' && n0(tk.cur) >= n0(tk.req) && !tk.bkOk) {

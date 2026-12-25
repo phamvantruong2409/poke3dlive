@@ -628,7 +628,7 @@
       icon: '🏪',
       title: 'Sàn trao đổi, Điểm danh & Xu',
       short: 'Phí đăng bán 5 xu, giá tối thiểu 10 xu, hạn 7 ngày, 3 gian hàng Chợ, điểm danh hằng ngày và quy đổi xu.',
-      tags: ['chợ', 'sàn trao đổi', 'market', 'phí', '5 xu', '7 ngày', 'điểm danh', 'xu', 'ủng hộ', 'nạp'],
+      tags: ['chợ', 'sàn trao đổi', 'lịch sử trao đổi', 'market', 'phí', '5 xu', '7 ngày', 'điểm danh', 'xu', 'ủng hộ', 'nạp'],
       intro: 'Sàn trao đổi giúp người chơi mua bán trực tiếp Pokémon, Mảnh Bí Kíp và Ống Huyết Thanh R bằng xu.',
       sections: [
         {
@@ -640,6 +640,7 @@
             'Giá bán tối thiểu: 10 xu (tối đa 1.000.000 xu).',
             'Chợ chỉ mở cho tài khoản đã vào live chơi ít nhất 1 lần. Tài khoản mới tạo cần chờ thêm đủ 24 giờ.',
             'Mỗi gian hàng treo tối đa 7 ngày; hết hạn mà chưa ai mua sẽ tự động trả đồ về kho người bán.',
+            'Mọi giao dịch đã bán đều công khai ở Cửa hàng → Chợ → Lịch sử trao đổi: món đồ, giá, ID người bán, ID người mua, giờ bán. Bấm vào một ID để xem mọi giao dịch của người đó.',
           ],
         },
         {
