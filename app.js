@@ -1,6 +1,6 @@
 // Cổng người chơi Poke3D Live — đăng ký bằng ID TikTok + mật khẩu, xác minh bằng mã bình luận, xem hồ sơ realtime.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261225r9';
+import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261225r10';
 
 const CFG = window.PKM_PORTAL_CONFIG || {};
 const $ = (id) => document.getElementById(id);
@@ -4608,7 +4608,7 @@ function getOwnedFormCounts() {
 
 function loadPokedex() {
   if (cxDexEntries || cxDexLoading) return cxDexLoading;
-  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261225r9').trim());
+  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261225r10').trim());
   cxDexLoading = fetch(`assets/pokedex.json?v=${dexVer}`)
     .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
     .then((rows) => {
@@ -8265,9 +8265,10 @@ function championRulesTab() {
   const prize = (label, items) => `<li><b>${label}</b><span>${items}</span></li>`;
   return `
     <ul class="cp-prizes">
-      ${prize('Top 1', '1 Master Ball, 5 Đá Đổi Tính Cách, 2 Kẹo EXP Lớn')}
-      ${prize('Top 2', '1 Premier Ball, 3 Đá Đổi Tính Cách, 1 Kẹo EXP Lớn')}
-      ${prize('Top 3, 4', '1 Ultra Ball, 2 Đá Đổi Tính Cách, 1 Kẹo EXP Vừa')}
+      ${prize('Top 1', '1 Master Ball, 1 Premier Ball, 5 Đá Đổi Tính Cách, 2 Kẹo EXP Lớn')}
+      ${prize('Top 2', '2 Premier Ball, 3 Đá Đổi Tính Cách, 1 Kẹo EXP Lớn')}
+      ${prize('Top 3, 4', '1 Premier Ball, 1 Ultra Ball, 2 Đá Đổi Tính Cách, 1 Kẹo EXP Vừa')}
+      ${prize('Tham gia', '1 Premier Ball (các tuyển thủ còn lại sau khi giải kết thúc)')}
     </ul>
     <ul class="cp-rules">
       <li>Giới hạn <b>${champion.max} người</b> đăng ký, ai đăng ký trước có suất trước. Đã có tên thì vẫn đổi được đội hình khi giải đã đủ người, nhưng <b>đổi đội hình hoặc hủy rồi đăng ký lại sẽ bị xếp xuống cuối danh sách</b>.</li>

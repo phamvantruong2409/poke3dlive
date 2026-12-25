@@ -21,9 +21,9 @@
     return (Array.from(s || '?')[0] || '?').toUpperCase();
   };
   const PRIZES = {
-    1: '1 Master Ball · 5 Đá Đổi Tính Cách · 2 Kẹo EXP Lớn',
-    2: '1 Premier Ball · 3 Đá Đổi Tính Cách · 1 Kẹo EXP Lớn',
-    3: '1 Ultra Ball · 2 Đá Đổi Tính Cách · 1 Kẹo EXP Vừa',
+    1: '1 Master Ball · 1 Premier Ball · 5 Đá Đổi Tính Cách · 2 Kẹo EXP Lớn',
+    2: '2 Premier Ball · 3 Đá Đổi Tính Cách · 1 Kẹo EXP Lớn',
+    3: '1 Premier Ball · 1 Ultra Ball · 2 Đá Đổi Tính Cách · 1 Kẹo EXP Vừa',
   };
 
   // Bảng màu nền avatar cho người chơi chưa có ảnh (tông ngọc rực cho người thật, tông thép xanh dịu cho máy).
@@ -671,7 +671,7 @@
         <em class="cbk-pod-rank">${medals[p.place] || '🏅'} ${p.place === 3 ? 'Top 3–4' : `Top ${p.place}`}</em>
         ${avaHtml(p, 'is-pod')}
         <span><b><span class="cbk-nm">${esc(cleanName(p.name) || p.name)}</span>${isBotPlayer(p) ? '<i class="cbk-bot-tag">MÁY</i>' : ''}</b><small>${esc(prize(p.place))}</small></span></div>`).join('')}</div>
-        <p class="cbk-pod-note">🎁 <b>Các phần thưởng sẽ được cộng vào túi đồ của bạn sau 5 phút.</b></p>`;
+        <p class="cbk-pod-note">🎁 <b>Quà Top 1–4 và 1 Premier Ball cho các tuyển thủ tham gia còn lại đã được tự động cộng!</b></p>`;
     }
 
     function coronationHtml(wp, runnerUp) {
@@ -748,7 +748,7 @@
           </div>
           <div class="cbk-cd-roster${compactCls}">${roster}</div>
           ${view.dropped ? `<p class="cbk-cd-drop">Số người lẻ: <b>${esc(view.dropped.name)}</b> (đăng ký cuối) không có cặp.</p>` : ''}
-          <div class="cbk-cd-prizes"><span>🥇 1 Master Ball · 5 Đá · 2 Kẹo Lớn</span><span>🥈 1 Premier Ball · 3 Đá</span><span>🥉 1 Ultra Ball · 2 Đá</span></div>
+          <div class="cbk-cd-prizes"><span>🥇 1 Master + 1 Premier · 5 Đá · 2 Kẹo Lớn</span><span>🥈 2 Premier · 3 Đá · 1 Kẹo Lớn</span><span>🥉 1 Premier + 1 Ultra · 2 Đá · 1 Kẹo Vừa</span><span>🎁 Tham gia: 1 Premier Ball</span></div>
         </div>`;
     }
 

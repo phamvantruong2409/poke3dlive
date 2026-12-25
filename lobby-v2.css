@@ -4092,7 +4092,7 @@ details[open] .cp-mini { display: none; }
 .cp-demo-note { margin: 6px 0 0; font-size: 12px; text-align: center; color: #94a3b8; }
 @media (prefers-reduced-motion: reduce) { .cp-demo-live rect { animation: none; } }
 .cp-prizes, .cp-rules { margin: 0; padding: 0; list-style: none; }
-.cp-prizes li { display: grid; grid-template-columns: 62px minmax(0, 1fr); align-items: baseline; gap: 8px; padding: 9px 11px; border-radius: 10px; background: #16224a; font-size: 13.5px; line-height: 1.45; }
+.cp-prizes li { display: grid; grid-template-columns: 72px minmax(0, 1fr); align-items: baseline; gap: 8px; padding: 9px 11px; border-radius: 10px; background: #16224a; font-size: 13.5px; line-height: 1.45; }
 .cp-prizes li + li { margin-top: 5px; }
 .cp-prizes b { color: #fde68a; }
 .cp-prizes li:first-child { background: #4a3406; }
