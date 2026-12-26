@@ -1,6 +1,6 @@
 // Cổng người chơi Poke3D Live — đăng ký bằng ID TikTok + mật khẩu, xác minh bằng mã bình luận, xem hồ sơ realtime.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261226r5';
+import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261226r6';
 
 const CFG = window.PKM_PORTAL_CONFIG || {};
 const $ = (id) => document.getElementById(id);
@@ -847,7 +847,9 @@ const ERR_VI = {
   research_not_ready: 'Trung tâm nghiên cứu đang đồng bộ dữ liệu từ máy chủ live, thử lại sau vài giây.',
   awaken_not_ready: 'Chưa hoàn thành đủ các nhiệm vụ thức tỉnh.',
   already_awakened: 'Đã thức tỉnh dạng này rồi.',
-  quiz_invalid: 'Câu hỏi hoặc đáp án không hợp lệ.',
+  quiz_invalid: 'Câu hỏi vừa được đổi mới, mời bạn trả lời câu mới.',
+  quiz_done: 'Bạn đã trả lời xong câu hỏi của dạng này.',
+  quiz_not_started: 'Lượt trả lời này đã kết thúc.',
   quiz_cooldown: 'Vừa trả lời sai — chờ hồi chiêu 1 giờ mới thử lại.',
 };
 const errText = (err) => {
@@ -4608,7 +4610,7 @@ function getOwnedFormCounts() {
 
 function loadPokedex() {
   if (cxDexEntries || cxDexLoading) return cxDexLoading;
-  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261226r5').trim());
+  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261226r6').trim());
   cxDexLoading = fetch(`assets/pokedex.json?v=${dexVer}`)
     .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
     .then((rows) => {
@@ -8965,8 +8967,9 @@ const rsState = {
   topicGroup: 'all', // 'all' | 'mega' | 'special'
   topicOwnedOnly: true,
   topicAwakenedOnly: false,
-  quizOpen: false,
-  quizFeedback: null,
+  quizFeedback: null, // kết quả câu vừa trả lời (lượt đang mở hay không là do máy chủ: activeQuest.nextQuiz)
+  quizQuitAsk: false,
+  quizShown: false,
   activeTaskHint: '',
   trialMonUid: '',
   cancelConfirmId: '',
@@ -8989,8 +8992,8 @@ function resetResearchSession() {
   rsState.tone = '';
   rsState.uids = [];
   rsState.builderOpen = false;
-  rsState.quizOpen = false;
   rsState.quizFeedback = null;
+  rsState.quizQuitAsk = false;
   rsState.rewardModal = null;
   rsState.awakenModal = null;
   rsState.inc = null;
@@ -9069,6 +9072,19 @@ function stopResearchTimer() {
   }
 }
 
+// Bấm ✕ / Esc trong bảng câu hỏi: lượt còn mở thì hỏi lại trước khi thoát (thoát = tính sai), xong lượt rồi thì đóng luôn.
+function closeQuizResult() {
+  rsState.quizFeedback = null;
+  rsState.quizQuitAsk = false;
+  renderResearch();
+}
+function askQuitQuiz() {
+  if (rsState.busy) return;
+  if (!rsState.data?.activeQuest?.nextQuiz) { closeQuizResult(); return; }
+  rsState.quizQuitAsk = true;
+  renderResearch();
+}
+
 function ensureResearchTimer() {
   if (rsState.timer) return;
   rsState.timer = setInterval(() => {
@@ -9084,7 +9100,13 @@ function ensureResearchTimer() {
       const rem = end - now;
       if (rem <= 0) {
         if (el.dataset.rsDone !== '1') { el.dataset.rsDone = '1'; changedReady = true; }
-        el.textContent = 'Xong!';
+        const quizOver = Boolean(el.closest('.rs-quiz-clock'));
+        el.textContent = quizOver ? 'Hết giờ' : 'Xong!';
+        if (quizOver) {
+          rsState.quizFeedback = null;
+          rsState.quizQuitAsk = false;
+          setRsMsg('Hết 5 phút chưa trả lời: lượt này tính là sai, chờ 1 giờ rồi làm lại.', 'warn');
+        }
       } else {
         el.textContent = fmtCountdown(rem);
       }
@@ -9180,7 +9202,7 @@ async function rsCall(rpcName, args, okTextBuilder) {
     }
     setRsMsg(typeof okTextBuilder === 'function' ? okTextBuilder(data) : (okTextBuilder || 'Xong!'), 'ok');
     renderResearch(); // Show the authoritative result before refreshing related data.
-    const statusOnly = ['research_pick_topic', 'research_analysis_start', 'research_trial_arm', 'research_weekly_claim', 'research_incident_choose'];
+    const statusOnly = ['research_pick_topic', 'research_analysis_start', 'research_trial_arm', 'research_weekly_claim', 'research_incident_choose', 'research_quiz_start', 'research_quiz_quit'];
     if (!statusOnly.includes(rpcName)) {
       const refreshes = [];
       if (!['research_craft', 'research_buy_pass', 'research_awaken_claim', 'research_analysis_claim'].includes(rpcName)) refreshes.push(loadProfile(account, { force: true }));
@@ -9438,6 +9460,91 @@ function renderResearchSurvey(st) {
     ${renderRsDrawers(st)}`;
 }
 
+// ---- Hình của câu hỏi Thức tỉnh. Mã hình do live-bridge/research-quiz.mjs sinh ra (giải thích ở đầu file đó).
+const RS_STAT_PIC = [['❤️', 'Máu'], ['⚔️', 'Tấn công'], ['🛡️', 'Phòng thủ'], ['🔮', 'Công ĐB'], ['🌀', 'Thủ ĐB'], ['💨', 'Tốc độ']];
+const RS_STAT_COLOR = ['#4ade80', '#fb923c', '#facc15', '#60a5fa', '#a78bfa', '#f472b6'];
+const rsPicIsArt = (code) => /^[msg]:/.test(String(code || ''));
+function rsQuizPic(code, reveal = false) {
+  const c = String(code || '');
+  const body = c.slice(2);
+  if (c.startsWith('m:') || c.startsWith('s:')) {
+    const [, dex, form, shiny, hue] = body.match(/^(\d+)(?::([a-z0-9_-]+))?(\*)?(?:~(\d+))?$/i) || [];
+    if (!dex) return '';
+    const art = form ? megaFormArtAttr(Number(dex), `${dex}:${form}`, Boolean(shiny)) : monArt({ dexId: Number(dex), formKey: null, isShiny: Boolean(shiny) });
+    const shadow = c.startsWith('s:') && !reveal;
+    return `<img class="rs-qp-mon ${shadow ? 'is-shadow' : ''}" ${art} alt="" draggable="false"${hue ? ` style="filter:hue-rotate(${n0(hue)}deg)"` : ''}>`;
+  }
+  if (c.startsWith('t:')) return `<span class="rs-qp-types">${body.split('+').map((t) => typeIcon(t)).join('')}</span>`;
+  if (c.startsWith('c:')) {
+    const [type, kind] = body.split(':');
+    return `<span class="rs-qp-types">${typeIcon(type)}<em>${kind === 'physical' ? '⚔️' : '🔮'}</em></span>`;
+  }
+  if (c.startsWith('x:')) return `<span class="rs-qp-stats">${body.split('>').map((i) => RS_STAT_PIC[n0(i)]?.[0] || '').join('')}</span>`;
+  if (c.startsWith('b:')) return `<img class="rs-qp-bikip" src="${bikipIcon(body)}" alt="" draggable="false">`;
+  if (c.startsWith('g:')) {
+    const vals = body.split(',').map(n0);
+    return `<span class="rs-qp-chart">${vals.map((v, i) => `<span><small>${['Máu', 'Công', 'Thủ', 'C.ĐB', 'T.ĐB', 'Tốc'][i]}</small><i style="width:${Math.min(100, Math.round(v / 1.8))}%;background:${RS_STAT_COLOR[i]}"></i></span>`).join('')}</span>`;
+  }
+  return '';
+}
+// Khung hình riêng đầu câu: chỉ khi có 2 con (đối đầu / biến đổi) hoặc bóng đen cần đoán; câu khác thì ảnh nằm cạnh chữ.
+const rsQuizHasScene = (q) => Array.isArray(q?.hero) && (q.hero.length > 1 || String(q.hero[0] || '').startsWith('s:'));
+function rsQuizScene(q, reveal = false) {
+  if (!rsQuizHasScene(q)) return '';
+  const sameMon = q.hero.length > 1 && new Set(q.hero.map((h) => h.split(':')[1])).size === 1;
+  return `<div class="rs-quiz-scene">${q.hero.map((h) => rsQuizPic(h, reveal)).join(`<b class="rs-qp-vs">${sameMon ? '➜' : 'VS'}</b>`)}</div>`;
+}
+const rsQuizGridCls = (q) => (rsPicIsArt(q?.pics?.[0]) ? 'is-art' : ((q?.choices || []).some((c) => String(c).length > 40) ? 'is-long' : ''));
+const rsQuizOptInner = (q, i, prefix = '', reveal = false) => {
+  const pic = q?.pics?.[i] ? rsQuizPic(q.pics[i], reveal) : '';
+  return `${pic}<span class="rs-quiz-txt">${prefix}${esc(q?.choices?.[i])}</span>`;
+};
+
+// Bảng câu hỏi đè lên màn hình: đã mở lượt thì phải trả lời cho xong. Thoát hoặc nghỉ quá hạn = tính là sai (máy chủ chấm, tải lại trang cũng hiện lại bảng).
+function renderRsQuizModal(st) {
+  const qp = st?.activeQuest || null;
+  const fb = rsState.quizFeedback;
+  const q = fb || qp?.nextQuiz;
+  if (!q) { rsState.quizShown = false; return ''; }
+  const meta = (st.megaCatalog || []).find((x) => x.formKey === st.activeTopic) || null;
+  const enter = rsState.quizShown ? '' : 'is-enter';
+  rsState.quizShown = true;
+  const req = n0(fb ? fb.quizReq : qp.quizReq);
+  const done = n0(fb ? fb.quizDone : qp.quizDone);
+  const running = Boolean(qp?.nextQuiz); // lượt còn mở → thoát là tính sai
+  const reveal = Boolean(fb?.correct);
+  const heroHtml = rsQuizHasScene(q) ? '' : (q.hero?.[0] ? rsQuizPic(q.hero[0], reveal) : (meta ? `<img class="rs-qp-mon" ${megaFormArtAttr(meta.dexId, meta.formKey, false)} alt="">` : ''));
+  const dots = Array.from({ length: req }, (_, i) => `<i class="${fb && !fb.correct ? 'is-lost' : (i < done ? 'is-done' : (!fb && i === done ? 'is-now' : ''))}"></i>`).join('');
+  const options = (q.choices || []).map((_, i) => {
+    if (!fb) return `<button type="button" class="rs-quiz-opt" data-rs-quiz-idx="${n0(q.idx)}" data-rs-quiz-choice="${i}" ${rsState.busy ? 'disabled' : ''}>${rsQuizOptInner(q, i)}</button>`;
+    const picked = i === fb.pickedIdx;
+    return `<button type="button" class="rs-quiz-opt ${picked ? (fb.correct ? 'is-correct' : 'is-wrong') : 'is-dim'}" disabled>${rsQuizOptInner(q, i, picked ? (fb.correct ? '✓ ' : '✕ ') : '', reveal)}</button>`;
+  }).join('');
+  const foot = rsState.quizQuitAsk && running
+    ? `<div class="rs-quiz-ask" role="alert"><span>Thoát bây giờ <b>tính là sai</b>, phải chờ 1 giờ và làm lại từ đầu.</span>
+        <div><button type="button" class="rs-btn-ghost" data-rs-quiz-quit ${rsState.busy ? 'disabled' : ''}>Thoát</button><button type="button" class="rs-btn-gold" data-rs-quiz-stay>Làm tiếp</button></div></div>`
+    : (fb
+      ? `<div class="rs-quiz-end"><div class="rs-quiz-result ${fb.correct ? 'ok' : 'err'}" role="status">${fb.doneAll
+        ? `💞 Hoàn thành ${req}/${req} câu!`
+        : (fb.correct ? `✓ Chính xác! ${done}/${req}` : '✕ Sai rồi! Chờ 1 giờ, lượt sau sẽ ra bộ câu khác.')}</div>
+        ${running && !fb.doneAll ? '<button type="button" class="rs-btn-gold" data-rs-quiz-next>Câu tiếp →</button>' : '<button type="button" class="rs-btn-gold" data-rs-quiz-close>Đóng</button>'}</div>`
+      : `<div class="rs-quiz-note">${rsState.msg && rsState.tone === 'err' ? `<b>${esc(rsState.msg)}</b>` : 'Sai, thoát hoặc hết giờ: chờ 1 giờ, làm lại từ đầu'}</div>`);
+  return `<div class="rs-reward-backdrop rs-quiz-backdrop" role="dialog" aria-modal="true" aria-label="Câu hỏi Thức tỉnh">
+    <section class="rs-quiz-box ${enter} ${fb ? (fb.correct ? 'is-correct' : 'is-wrong') : ''}">
+      <div class="rs-quiz-top">
+        <span class="rs-pill is-gold">Câu ${Math.min(req, fb ? fb.no : done + 1)}/${req}${q.branchLabel ? ` · ${esc(q.branchLabel)}` : ''}</span>
+        <span class="rs-quiz-dots" aria-hidden="true">${dots}</span>
+        ${running && n0(qp.quizEndsAt) ? `<span class="rs-quiz-clock tnum">⏱ <span data-rs-end="${n0(qp.quizEndsAt)}">${fmtCountdown(Math.max(0, n0(qp.quizEndsAt) - rsNow()))}</span></span>` : ''}
+        <button type="button" class="rs-btn-ghost rs-quiz-x" data-rs-quiz-x aria-label="Thoát">✕</button>
+      </div>
+      <div class="rs-quiz-ask-row">${heroHtml}<b>${esc(q.prompt)}</b></div>
+      ${rsQuizScene(q, reveal)}
+      <div class="rs-quiz-grid ${rsQuizGridCls(q)}">${options}</div>
+      ${foot}
+    </section>
+  </div>`;
+}
+
 function renderResearchMega(st) {
   const cfg = st.cfg || {};
   const catalog = Array.isArray(st.megaCatalog) ? st.megaCatalog : [];
@@ -9551,61 +9658,6 @@ function renderResearchMega(st) {
     })()}
   </section>` : '<div class="rs-empty">Chọn một Pokémon Mega bên dưới để thức tỉnh</div>';
 
-  const quizHtml = (() => {
-    if (!activeMeta || !qp || !rsState.quizOpen) return '';
-    const fb = rsState.quizFeedback;
-    if (fb) {
-      const cls = fb.correct ? 'is-correct' : 'is-wrong';
-      const pillHtml = fb.correct
-        ? `<span class="rs-pill is-teal">✓ Chính xác (${fb.quizDone}/${fb.quizReq})</span>`
-        : `<span class="rs-pill is-err">✕ Sai rồi</span>`;
-      const bannerTxt = fb.doneAll
-        ? `💞 Chính xác! Đã hoàn thành ${fb.quizReq}/${fb.quizReq} sợi dây liên kết.`
-        : (fb.correct
-          ? `✓ Chính xác! Chuỗi hiện tại ${fb.quizDone}/${fb.quizReq}.`
-          : `✕ Sai rồi! Chuỗi bị đặt lại về 0/${fb.quizReq} và khóa hồi chiêu 1 giờ.`);
-      const canNext = fb.correct && !fb.doneAll && Boolean(qp.nextQuiz);
-      return `<section class="rs-quiz-box ${cls}">
-        <div class="rs-quiz-head">
-          <img ${megaFormArtAttr(activeMeta.dexId, activeMeta.formKey, false)} alt="">
-          <div>
-            ${pillHtml}
-            <b>${esc(fb.prompt)}</b>
-          </div>
-          <button type="button" class="rs-btn-ghost" data-rs-quiz-close>✕</button>
-        </div>
-        <div class="rs-quiz-result ${fb.correct ? 'ok' : 'err'}" role="status">${bannerTxt}</div>
-        <div class="rs-quiz-grid">
-          ${(fb.choices || []).map((ch, i) => {
-            const isPicked = i === fb.pickedIdx;
-            const optCls = isPicked ? (fb.correct ? 'is-correct' : 'is-wrong') : 'is-dim';
-            const prefix = isPicked ? (fb.correct ? '✓ ' : '✕ ') : '';
-            return `<button type="button" class="rs-quiz-opt ${optCls}" disabled>${prefix}${esc(ch)}</button>`;
-          }).join('')}
-        </div>
-        <div class="rs-quiz-foot">
-          ${canNext
-            ? '<button type="button" class="rs-btn-gold" data-rs-quiz-next>Câu tiếp theo →</button>'
-            : '<button type="button" class="rs-btn-ghost" data-rs-quiz-close>Đóng</button>'}
-        </div>
-      </section>`;
-    }
-    if (!qp.nextQuiz) return '';
-    return `<section class="rs-quiz-box">
-      <div class="rs-quiz-head">
-        <img ${megaFormArtAttr(activeMeta.dexId, activeMeta.formKey, false)} alt="">
-        <div>
-          <span class="rs-pill is-gold">Câu ${qp.quizDone + 1}/${qp.quizReq} · Sai khóa 1g</span>
-          <b>${esc(qp.nextQuiz.prompt)}</b>
-        </div>
-        <button type="button" class="rs-btn-ghost" data-rs-quiz-close>✕</button>
-      </div>
-      <div class="rs-quiz-grid">
-        ${qp.nextQuiz.choices.map((ch, i) => `<button type="button" class="rs-quiz-opt" data-rs-quiz-idx="${qp.nextQuiz.idx}" data-rs-quiz-choice="${i}" ${rsState.busy ? 'disabled' : ''}>${esc(ch)}</button>`).join('')}
-      </div>
-    </section>`;
-  })();
-
   const hasMultiMega = activeMeta
     ? (activeMeta.group || 'mega') === 'mega' && catalog.filter((x) => x.dexId === activeMeta.dexId && (x.group || 'mega') === 'mega' && x.enabled).length > 1
     : false;
@@ -9616,7 +9668,6 @@ function renderResearchMega(st) {
 
   return `
     ${heroHtml}
-    ${quizHtml}
 
     ${activeMeta && qp && qp.awakened ? `<div class="rs-mega-guide">
       <img class="rs-mega-guide-ico" src="${RS_MEGA_STONE_IMG}" alt="">
@@ -9638,7 +9689,7 @@ function renderResearchMega(st) {
 
     ${filteredCatalog.length
       ? `<div class="rs-topic-grid">
-        ${filteredCatalog.slice(0, 80).map((t) => {
+        ${filteredCatalog.map((t) => {
           const active = t.formKey === activeKey;
           const canPick = t.enabled && t.owned && !rsState.busy;
           const tot = Math.max(1, n0(t.totalTasks || 4));
@@ -9858,6 +9909,7 @@ function renderResearch() {
     ${chipsHtml}
     ${rsState.msg ? `<div class="rs-toast ${esc(rsState.tone)}" role="status">${esc(rsState.msg)}</div>` : ''}
     ${bodyHtml}
+    ${renderRsQuizModal(st)}
     ${renderRsRewardModal(st)}
     ${renderRsIncidentModal(st)}
     ${renderRsAwakenModal()}`;
@@ -9894,11 +9946,11 @@ function bindResearchEvents() {
     e.preventDefault();
     const tid = taskHintEl.dataset.rsTaskHint || '';
     rsState.activeTaskHint = rsState.activeTaskHint === tid ? '' : tid;
-    if (rsState.activeTaskHint) rsState.quizOpen = false;
     renderResearch();
   });
 
   document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && document.querySelector('#tabResearch:not([hidden]) .rs-quiz-backdrop')) { askQuitQuiz(); return; }
     if (e.key === 'Escape' && (rsState.rewardModal || rsState.awakenModal || rsState.inc)) {
       rsState.rewardModal = null;
       rsState.awakenModal = null;
@@ -9959,8 +10011,22 @@ function bindResearchEvents() {
     }
     if (e.target.closest('[data-rs-toggle-owned]')) { rsState.topicOwnedOnly = !rsState.topicOwnedOnly; renderResearch(); return; }
     if (e.target.closest('[data-rs-toggle-awakened]')) { rsState.topicAwakenedOnly = !rsState.topicAwakenedOnly; renderResearch(); return; }
-    if (e.target.closest('[data-rs-quiz-open]')) { rsState.quizOpen = true; rsState.quizFeedback = null; rsState.activeTaskHint = ''; setRsMsg(''); renderResearch(); return; }
-    if (e.target.closest('[data-rs-quiz-close]')) { rsState.quizOpen = false; rsState.quizFeedback = null; renderResearch(); return; }
+    if (e.target.closest('[data-rs-quiz-open]')) {
+      rsState.quizFeedback = null;
+      rsState.quizQuitAsk = false;
+      rsState.activeTaskHint = '';
+      void rsCall('research_quiz_start', { p_form_key: rsState.data?.activeTopic || '' }, (d) => (d?.status?.activeQuest?.nextQuiz ? '' : 'Đang khóa 1 giờ vì lượt trước tính là sai.'));
+      return;
+    }
+    if (e.target.closest('[data-rs-quiz-x]')) { askQuitQuiz(); return; }
+    if (e.target.closest('[data-rs-quiz-stay]')) { rsState.quizQuitAsk = false; renderResearch(); return; }
+    if (e.target.closest('[data-rs-quiz-quit]')) {
+      if (rsState.busy) return;
+      rsState.quizFeedback = null;
+      void rsCall('research_quiz_quit', { p_form_key: rsState.data?.activeTopic || '' }, () => { rsState.quizQuitAsk = false; return 'Đã thoát: tính là sai, chờ 1 giờ rồi làm lại.'; });
+      return;
+    }
+    if (e.target.closest('[data-rs-quiz-close]')) { closeQuizResult(); return; }
     if (e.target.closest('[data-rs-quiz-next]')) { rsState.quizFeedback = null; setRsMsg(''); renderResearch(); return; }
     if (e.target.closest('[data-rs-task-note-close]')) { rsState.activeTaskHint = ''; renderResearch(); return; }
     const goSurvey = e.target.closest('[data-rs-go-home-survey]');
@@ -9983,7 +10049,6 @@ function bindResearchEvents() {
     if (taskHintBtn) {
       const tid = taskHintBtn.dataset.rsTaskHint || '';
       rsState.activeTaskHint = rsState.activeTaskHint === tid ? '' : tid;
-      if (rsState.activeTaskHint) { rsState.quizOpen = false; rsState.quizFeedback = null; }
       renderResearch();
       return;
     }
@@ -9992,10 +10057,12 @@ function bindResearchEvents() {
       const qIdx = Number(quizOpt.dataset.rsQuizIdx);
       const choice = Number(quizOpt.dataset.rsQuizChoice);
       const prevQ = rsState.data?.activeQuest?.nextQuiz;
+      const prevDone = rsState.data?.activeQuest?.quizDone;
       void (async () => {
         if (rsState.busy) return;
         const account = myId;
         const session = rsState.session;
+        let staleQuiz = false; // câu đang mở đã đổi trên máy chủ → tải lại để hiện câu mới
         rsState.revision++;
         rsState.busy = true;
         renderResearch();
@@ -10006,21 +10073,28 @@ function bindResearchEvents() {
             p_choice: choice,
           });
           if (myId !== account || rsState.session !== session) return;
-          if (error) { setRsMsg(errText(error), 'err'); return; }
+          if (error) {
+            staleQuiz = /quiz_(invalid|done|cooldown|not_started)/.test(String(error.message || ''));
+            setRsMsg(errText(error), 'err');
+            return;
+          }
           if (data?.status) { rsState.data = data.status; rsState.loadedAt = Date.now(); }
           const ok = Boolean(data?.correct);
           const qDone = n0(data?.quizDone);
           const qReq = n0(data?.quizReq);
           rsState.quizFeedback = {
             prompt: prevQ?.prompt || '',
+            branchLabel: prevQ?.branchLabel || '',
             choices: Array.isArray(prevQ?.choices) ? [...prevQ.choices] : [],
+            hero: prevQ?.hero || null,
+            pics: prevQ?.pics || null,
             pickedIdx: choice,
+            no: n0(prevDone) + 1,
             correct: ok,
             quizDone: qDone,
             quizReq: qReq,
             doneAll: ok && qDone >= qReq,
           };
-          rsState.quizOpen = true;
           if (ok) {
             if (qDone >= qReq) setRsMsg(`💞 Đủ ${qReq}/${qReq} liên kết!`, 'ok');
             else setRsMsg(`Đúng! (${qDone}/${qReq})`, 'ok');
@@ -10033,6 +10107,7 @@ function bindResearchEvents() {
           if (myId === account && rsState.session === session) {
             rsState.busy = false;
             renderResearch();
+            if (staleQuiz) void loadResearchStatus({ silent: true, force: true });
           }
         }
       })();
@@ -10218,8 +10293,8 @@ function bindResearchEvents() {
     }
     const pickTopic = e.target.closest('[data-rs-pick-topic]');
     if (pickTopic) {
-      rsState.quizOpen = false;
       rsState.quizFeedback = null;
+      rsState.quizQuitAsk = false;
       rsState.activeTaskHint = '';
       void rsCall('research_pick_topic', { p_form_key: pickTopic.dataset.rsPickTopic }, 'Đã chọn Pokémon');
       return;
