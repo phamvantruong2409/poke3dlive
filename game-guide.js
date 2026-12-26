@@ -269,7 +269,7 @@
             'Top 1: 1 Master Ball, 1 Premier Ball, 5 Đá Đổi Tính Cách, 2 Kẹo EXP Lớn.',
             'Top 2: 2 Premier Ball, 3 Đá Đổi Tính Cách, 1 Kẹo EXP Lớn.',
             'Top 3, 4: 1 Premier Ball, 1 Ultra Ball, 2 Đá Đổi Tính Cách, 1 Kẹo EXP Vừa.',
-            'Lọt Top 8: +1 Đá Đổi Tính Cách cho mỗi tuyển thủ lọt tứ kết, cộng thêm vào thưởng Top 1–4 nếu có.',
+            'Top 8: 1 Premier Ball, 1 Đá Đổi Tính Cách.',
             'Tham gia (các tuyển thủ còn lại): 1 Premier Ball sau khi giải kết thúc.',
           ],
         },
