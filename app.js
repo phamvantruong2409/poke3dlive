@@ -1,6 +1,6 @@
 // Cổng người chơi Poke3D Live — đăng ký bằng ID TikTok + mật khẩu, xác minh bằng mã bình luận, xem hồ sơ realtime.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261226r3';
+import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261226r4';
 
 const CFG = window.PKM_PORTAL_CONFIG || {};
 const $ = (id) => document.getElementById(id);
@@ -4608,7 +4608,7 @@ function getOwnedFormCounts() {
 
 function loadPokedex() {
   if (cxDexEntries || cxDexLoading) return cxDexLoading;
-  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261226r3').trim());
+  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261226r4').trim());
   cxDexLoading = fetch(`assets/pokedex.json?v=${dexVer}`)
     .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
     .then((rows) => {
@@ -8268,17 +8268,18 @@ function championRulesTab() {
       ${prize('Top 1', '1 Master Ball, 1 Premier Ball, 5 Đá Đổi Tính Cách, 2 Kẹo EXP Lớn')}
       ${prize('Top 2', '2 Premier Ball, 3 Đá Đổi Tính Cách, 1 Kẹo EXP Lớn')}
       ${prize('Top 3, 4', '1 Premier Ball, 1 Ultra Ball, 2 Đá Đổi Tính Cách, 1 Kẹo EXP Vừa')}
+      ${prize('Lọt Top 8', '+1 Đá Đổi Tính Cách cho mỗi tuyển thủ lọt tứ kết, cộng thêm vào thưởng Top 1–4 nếu có')}
       ${prize('Tham gia', '1 Premier Ball (các tuyển thủ còn lại sau khi giải kết thúc)')}
     </ul>
     <ul class="cp-rules">
       <li>Giới hạn <b>${champion.max} người</b> đăng ký, ai đăng ký trước có suất trước. Đã có tên thì vẫn đổi được đội hình khi giải đã đủ người, nhưng <b>đổi đội hình hoặc hủy rồi đăng ký lại sẽ bị xếp xuống cuối danh sách</b>.</li>
       <li>Cần đủ ít nhất <b>10 Pokémon</b> (Túi + Box) để đăng ký. Chọn tự do 6 con khác loài từ Túi &amp; Box, tối đa 1 huyền thoại hoặc huyền ảo.</li>
-      <li>Loại trực tiếp, mỗi cặp đánh 1 trận. Trước mỗi trận có vòng chọn đội ra sân: Vòng sơ loại &amp; Vòng 16 đội đánh <b>3v3</b> — chat <b>chon 2 3 1</b> (chọn 3 trong 6 con, ô đầu ra trước) hoặc <b>dau 2</b>; từ Tứ kết đánh cả <b>6v6</b> — chat <b>dau 3</b> hoặc <b>chon 3 1 2...</b> chọn con ra đầu.</li>
+      <li>Loại trực tiếp, mỗi cặp đánh 1 trận. Trước mỗi trận có vòng chọn đội ra sân: Vòng 32 đội đánh <b>3v3</b> — chat <b>chon 2 3 1</b> (chọn 3 trong 6 con, ô đầu ra trước) hoặc <b>dau 2</b>; từ Vòng 16 đội đánh cả <b>6v6</b> — chat <b>dau 3</b> hoặc <b>chon 3 1 2...</b> chọn con ra đầu. Trận 3v3 kéo dài tối đa 2 phút; trận 6v6 tối đa 4 phút 30 giây.</li>
       <li>Mọi Pokémon về Lv.50, không tiến hóa trong giải. Sao trùng sinh và bí kíp vẫn tính.</li>
       <li>Chat <b>mega</b> để tiến hóa Mega: mỗi trận 1 con, giữ tới khi ngất hoặc bị đổi ra. Chat <b>doi 2</b> để đổi Pokémon.</li>
       <li>Quà tặng không có tác dụng trong trận. Vắng mặt thì Pokémon vẫn tự đánh theo thứ tự mặc định.</li>
       <li>Hòa trận thì hệ thống xét số Pokémon còn sống và tổng % máu còn lại để phân định người đi tiếp.</li>
-      <li>Giải luôn chốt nhánh chính <b>16 đội</b>: nếu dưới 16 người, hệ thống tự bù máy (lực chiến không vượt quá người chơi). Từ <b>17 đến 32 người</b>, hệ thống mở <b>vòng sơ loại Play-in</b> để chọn đúng 16 đội, không ai bị loại lẻ.</li>
+      <li>Giải luôn chốt nhánh <b>32 đội</b>: thiếu người thì tự bù máy cho đủ 32 suất (lực chiến máy không vượt quá người chơi). Không có vòng sơ loại hay suất miễn đấu. Tổng cộng <b>31 trận</b>.</li>
       <li>Pokémon đã gửi tạm rời Túi / Box (nếu Túi còn dưới 3 con, hệ thống tự kéo từ Box lên đủ 3). Đăng ký và đội hình đã khóa từ <b>00:00 ngày 26/12</b>; khi bị loại hoặc giải kết thúc Pokémon tự về lại kho.</li>
     </ul>`;
 }
