@@ -748,7 +748,7 @@
           </div>
           <div class="cbk-cd-roster${compactCls}">${roster}</div>
           ${view.dropped ? `<p class="cbk-cd-drop">Số người lẻ: <b>${esc(view.dropped.name)}</b> (đăng ký cuối) không có cặp.</p>` : ''}
-          <div class="cbk-cd-prizes"><span>🥇 1 Master + 1 Premier · 5 Đá · 2 Kẹo Lớn</span><span>🥈 2 Premier · 3 Đá · 1 Kẹo Lớn</span><span>🥉 1 Premier + 1 Ultra · 2 Đá · 1 Kẹo Vừa</span><span>🎁 Tham gia: 1 Premier Ball</span></div>
+          <div class="cbk-cd-prizes"><span>🥇 1 Master + 1 Premier · 5 Đá · 2 Kẹo Lớn</span><span>🥈 2 Premier · 3 Đá · 1 Kẹo Lớn</span><span>🥉 1 Premier + 1 Ultra · 2 Đá · 1 Kẹo Vừa</span><span>🎁 Lọt vòng 8 đội: +1 Đá Đổi Tính Cách (cộng thêm)</span><span>🎁 Tham gia: 1 Premier Ball</span></div>
         </div>`;
     }
 
