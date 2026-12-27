@@ -1,6 +1,6 @@
 // Cổng người chơi Poke3D Live — đăng ký bằng ID TikTok + mật khẩu, xác minh bằng mã bình luận, xem hồ sơ realtime.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261226r6';
+import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261227r1';
 
 const CFG = window.PKM_PORTAL_CONFIG || {};
 const $ = (id) => document.getElementById(id);
@@ -4610,7 +4610,7 @@ function getOwnedFormCounts() {
 
 function loadPokedex() {
   if (cxDexEntries || cxDexLoading) return cxDexLoading;
-  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261226r6').trim());
+  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261227r1').trim());
   cxDexLoading = fetch(`assets/pokedex.json?v=${dexVer}`)
     .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
     .then((rows) => {
@@ -9616,8 +9616,10 @@ function renderResearchMega(st) {
           else rightHtml = `<button type="button" class="rs-btn-gold rs-btn-xs" data-rs-quiz-open>Hỏi ${tk.cur}/${tk.req}</button>`;
         } else if (tk.ok) {
           rightHtml = `<b class="rs-aw-ok">✓</b>`;
-        } else if (streakLeft && n0(tk.cur) >= n0(tk.req)) {
-          rightHtml = `<b class="rs-aw-warn tnum">Chuỗi ${n0(tk.streakCur)}/${n0(tk.streakReq)}</b>`;
+        } else if (streakLeft) {
+          // Hiện đủ 2 vế theo đúng thứ tự trên nhãn (chuỗi thắng · KO), vế chưa đủ tô vàng: trước đây chỉ hiện 1 vế nên "Chuỗi 3" đứng cạnh "Chuỗi 1/3" trông như 2 chuỗi khác nhau.
+          const part = (cur, req) => `<span class="${cur >= req ? '' : 'rs-aw-warn'}">${Math.min(cur, req)}/${req}</span>`;
+          rightHtml = `<b class="tnum">${part(n0(tk.streakCur), n0(tk.streakReq))} · ${part(n0(tk.cur), n0(tk.req))}</b>`;
         } else if (tk.id === 'train' && n0(tk.cur) >= n0(tk.req) && n0(tk.starsReq) > 0) {
           rightHtml = `<b class="tnum">${n0(tk.starsCur)}/${n0(tk.starsReq)}★</b>`;
         } else if (tk.id === 'lore' && n0(tk.cur) >= n0(tk.req) && !tk.bkOk) {
@@ -9628,7 +9630,7 @@ function renderResearchMega(st) {
         const isSel = rsState.activeTaskHint === tk.id;
         return `<div class="rs-aw-task ${tk.ok ? 'done' : ''} ${isSel ? 'is-selected' : ''}" role="button" tabindex="0" data-rs-task-hint="${esc(tk.id)}" aria-expanded="${isSel ? 'true' : 'false'}">
           <div class="rs-aw-top">
-            <span>${tk.icon} ${esc(tk.label)}</span>
+            <span>${tk.icon} ${esc(streakLeft ? String(tk.label).replace(/^Chuỗi \d+/, 'Chuỗi').replace('>50% HP', '>50%') : tk.label)}</span>
             ${rightHtml}
           </div>
           <div class="rs-bar ${tk.id === 'quiz' ? 'is-gold' : ''}"><i style="width:${pct}%"></i></div>
