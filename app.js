@@ -1,6 +1,6 @@
 // Cổng người chơi Poke3D Live — đăng ký bằng ID TikTok + mật khẩu, xác minh bằng mã bình luận, xem hồ sơ realtime.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261228r8';
+import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261228r9';
 
 const CFG = window.PKM_PORTAL_CONFIG || {};
 const $ = (id) => document.getElementById(id);
@@ -4610,7 +4610,7 @@ function getOwnedFormCounts() {
 
 function loadPokedex() {
   if (cxDexEntries || cxDexLoading) return cxDexLoading;
-  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261228r8').trim());
+  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261228r9').trim());
   cxDexLoading = fetch(`assets/pokedex.json?v=${dexVer}`)
     .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
     .then((rows) => {
@@ -5398,8 +5398,7 @@ function hasUsedFirstTopup(d = lastProfile) {
 }
 
 function visibleTopupPackages() {
-  const used = hasUsedFirstTopup();
-  return TOPUP_PACKAGES.filter((p) => !(p.firstOnly && used));
+  return TOPUP_PACKAGES.filter((p) => p.id !== 'pack_first');
 }
 const MARKET_FEE_COINS = 5;
 const MARKET_MIN_PRICE = 10;
@@ -6153,7 +6152,7 @@ let topupBusy = false;
 
 async function createTopupInvoice(packageId) {
   let pkg = TOPUP_PACKAGES.find((p) => p.id === packageId);
-  if (pkg?.firstOnly && hasUsedFirstTopup()) pkg = TOPUP_PACKAGES.find((p) => p.id === 'pack_50');
+  if (pkg?.id === 'pack_first') return;
   if (!pkg) return;
   if (walletReady) {
     // Máy chủ cấp mã số đơn (gắn tài khoản + số tiền) → webhook / chủ game cộng xu đúng người, đúng giá.
@@ -6248,8 +6247,8 @@ function renderTopup() {
   const pkgHost = $('topupPackages');
   if (pkgHost) {
     const pkgs = visibleTopupPackages();
-    const promo = pkgs.find((p) => p.firstOnly);
-    const tiers = pkgs.filter((p) => !p.firstOnly);
+    const promo = null;
+    const tiers = pkgs;
     const promoHtml = promo ? `
       <div class="tp-promo">
         <span class="tp-promo-shine" aria-hidden="true"></span>
