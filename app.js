@@ -1,6 +1,6 @@
 // Cổng người chơi Poke3D Live — đăng ký bằng ID TikTok + mật khẩu, xác minh bằng mã bình luận, xem hồ sơ realtime.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261229r2';
+import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261229r3';
 
 const CFG = window.PKM_PORTAL_CONFIG || {};
 const $ = (id) => document.getElementById(id);
@@ -4617,7 +4617,7 @@ function getOwnedFormCounts() {
 
 function loadPokedex() {
   if (cxDexEntries || cxDexLoading) return cxDexLoading;
-  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261229r2').trim());
+  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261229r3').trim());
   cxDexLoading = fetch(`assets/pokedex.json?v=${dexVer}`)
     .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
     .then((rows) => {
@@ -8113,7 +8113,7 @@ function playNoticeChime(done) {
     const src = ctx.createBufferSource();
     const vol = ctx.createGain();
     src.buffer = buffer;
-    vol.gain.value = 0.6;
+    vol.gain.value = 0.3;
     src.connect(vol).connect(ctx.destination);
     src.start();
   };
