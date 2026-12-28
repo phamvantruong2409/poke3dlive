@@ -1,6 +1,6 @@
 // Cổng người chơi Poke3D Live — đăng ký bằng ID TikTok + mật khẩu, xác minh bằng mã bình luận, xem hồ sơ realtime.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261228r4';
+import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261228r5';
 
 const CFG = window.PKM_PORTAL_CONFIG || {};
 const $ = (id) => document.getElementById(id);
@@ -4610,7 +4610,7 @@ function getOwnedFormCounts() {
 
 function loadPokedex() {
   if (cxDexEntries || cxDexLoading) return cxDexLoading;
-  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261228r4').trim());
+  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261228r5').trim());
   cxDexLoading = fetch(`assets/pokedex.json?v=${dexVer}`)
     .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
     .then((rows) => {
@@ -9573,10 +9573,6 @@ function renderResearchMega(st) {
     if (q && !normSearch(`${t.name} ${t.baseName} ${t.dexId} ${t.groupLabel || ''} ${t.chatCmd || ''}`).includes(q)) return false;
     return true;
   });
-  const pendingTopic = catalog.find((t) => t.formKey === rsState.topicConfirmKey) || null;
-  const topicConfirm = pendingTopic && pendingTopic.formKey !== activeKey
-    ? `<div class="rs-topic-confirm" role="alert"><div><b>Đổi mục tiêu nhiệm vụ?</b><span>Đang làm cho <strong>${esc(activeMeta?.name || 'Pokémon hiện tại')}</strong>. Đổi sang <strong>${esc(pendingTopic.name)}</strong> thì các nhiệm vụ tiếp theo sẽ tính cho con mới.</span></div><div class="rs-topic-confirm-actions"><button type="button" class="rs-btn-ghost" data-rs-topic-cancel>Giữ mục tiêu hiện tại</button><button type="button" class="rs-btn-gold" data-rs-topic-confirm="${esc(pendingTopic.formKey)}">Xác nhận đổi</button></div></div>`
-    : '';
 
   const heroHtml = activeMeta && qp ? `<section class="rs-mega-stage rs-tier-${qp.tier} ${qp.awakened ? 'is-awakened' : ''}">
     <div class="rs-mega-hero">
@@ -9694,8 +9690,6 @@ function renderResearchMega(st) {
       <button type="button" class="rs-btn-ghost" data-rs-toggle-owned style="${rsState.topicOwnedOnly ? 'border-color:var(--rs-teal-line);color:#5eead4' : ''}">${rsState.topicOwnedOnly ? '✓ Đang có' : 'Tất cả'}</button>
       <button type="button" class="rs-btn-ghost" data-rs-toggle-awakened style="${rsState.topicAwakenedOnly ? 'border-color:var(--rs-gold-line);color:#fde68a;background:var(--rs-gold-dim)' : ''}">✦ Đã có</button>
     </div>
-
-    ${topicConfirm}
 
     ${filteredCatalog.length
       ? `<div class="rs-topic-grid">
@@ -9885,6 +9879,23 @@ function renderRsAwakenModal() {
   </div>`;
 }
 
+function renderRsTopicConfirm(st) {
+  const key = rsState.topicConfirmKey;
+  if (!key) return '';
+  const next = (st?.megaCatalog || []).find((x) => x.formKey === key);
+  const current = (st?.megaCatalog || []).find((x) => x.formKey === st?.activeTopic);
+  if (!next || !st?.activeTopic || next.formKey === st.activeTopic) return '';
+  return `<div class="rs-topic-confirm-backdrop" role="dialog" aria-modal="true" aria-label="Xác nhận đổi mục tiêu">
+    <section class="rs-topic-confirm-modal">
+      <div class="rs-topic-confirm-icon">↔</div>
+      <h3>Đổi mục tiêu nhiệm vụ?</h3>
+      <p>Nhiệm vụ hiện đang tính cho <strong>${esc(current?.name || 'Pokémon hiện tại')}</strong>.</p>
+      <p>Đổi sang <strong>${esc(next.name)}</strong> thì các nhiệm vụ tiếp theo sẽ tính cho con mới.</p>
+      <div class="rs-topic-confirm-actions"><button type="button" class="rs-btn-ghost" data-rs-topic-cancel>Giữ mục tiêu hiện tại</button><button type="button" class="rs-btn-gold" data-rs-topic-confirm="${esc(next.formKey)}">Xác nhận đổi</button></div>
+    </section>
+  </div>`;
+}
+
 function renderResearch() {
   const host = $('tabResearch');
   if (!host || host.hidden) return;
@@ -9919,6 +9930,7 @@ function renderResearch() {
     ${chipsHtml}
     ${rsState.msg ? `<div class="rs-toast ${esc(rsState.tone)}" role="status">${esc(rsState.msg)}</div>` : ''}
     ${bodyHtml}
+    ${renderRsTopicConfirm(st)}
     ${renderRsQuizModal(st)}
     ${renderRsRewardModal(st)}
     ${renderRsIncidentModal(st)}

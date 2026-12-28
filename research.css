@@ -989,21 +989,30 @@
   gap: 5px;
   flex-wrap: wrap;
 }
-.rs-topic-confirm {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 9px;
-  margin: 6px 0;
-  padding: 8px 10px;
-  border: 1px solid var(--rs-gold-line);
-  border-radius: 9px;
-  background: rgba(120, 53, 15, 0.24);
-  color: #fef3c7;
-  font-size: 11px;
+.rs-topic-confirm-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(2, 6, 23, 0.72);
+  backdrop-filter: blur(4px);
 }
-.rs-topic-confirm > div:first-child { display: grid; gap: 2px; }
-.rs-topic-confirm span { color: #fde68a; }
+.rs-topic-confirm-modal {
+  width: min(420px, calc(100vw - 32px));
+  padding: 20px;
+  border: 1px solid var(--rs-gold-line);
+  border-radius: 14px;
+  background: #101827;
+  color: #fef3c7;
+  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.55);
+  text-align: center;
+}
+.rs-topic-confirm-icon { font-size: 26px; color: #fbbf24; }
+.rs-topic-confirm-modal h3 { margin: 5px 0 10px; font-size: 17px; }
+.rs-topic-confirm-modal p { margin: 5px 0; color: #cbd5e1; font-size: 12px; line-height: 1.45; }
+.rs-topic-confirm-modal strong { color: #fde68a; }
 .rs-topic-confirm-actions { display: flex; gap: 5px; flex-shrink: 0; }
 .rs-topic-confirm-actions button { white-space: nowrap; }
 .rs-topic-search {
