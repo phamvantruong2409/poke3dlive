@@ -1013,8 +1013,18 @@
 .rs-topic-confirm-modal h3 { margin: 5px 0 10px; font-size: 17px; }
 .rs-topic-confirm-modal p { margin: 5px 0; color: #cbd5e1; font-size: 12px; line-height: 1.45; }
 .rs-topic-confirm-modal strong { color: #fde68a; }
-.rs-topic-confirm-actions { display: flex; gap: 5px; flex-shrink: 0; }
-.rs-topic-confirm-actions button { white-space: nowrap; }
+.rs-topic-confirm-actions {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 14px;
+}
+.rs-topic-confirm-actions button {
+  flex: 1 1 0;
+  min-width: 0;
+  white-space: nowrap;
+  padding-inline: 8px;
+}
 .rs-topic-search {
   flex: 1 1 130px;
   border-radius: 8px;
