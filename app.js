@@ -1,6 +1,6 @@
 // Cổng người chơi Poke3D Live — đăng ký bằng ID TikTok + mật khẩu, xác minh bằng mã bình luận, xem hồ sơ realtime.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261228r10';
+import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261228r11';
 
 const CFG = window.PKM_PORTAL_CONFIG || {};
 const $ = (id) => document.getElementById(id);
@@ -448,6 +448,7 @@ function show(view) {
     if (el) el.hidden = v !== view;
   }
   if ($('coinBadge')) $('coinBadge').hidden = view !== 'viewProfile';
+  if ($('noticeWrap')) $('noticeWrap').hidden = view !== 'viewProfile' || !$('noticeWrap').dataset.ready;
 }
 function setMsg(el, text, ok = false) {
   el.textContent = text || '';
@@ -523,6 +524,7 @@ onlineChannel
     // Luôn xác minh lại với version.json (có giới hạn tần suất) để tránh bị ép tải lại giả.
     window.PKM_CHECK_UPDATE?.(false);
   })
+  .on('broadcast', { event: 'notice' }, () => pingNotices()) // chủ dự án vừa gửi thông báo
   .subscribe(async (status) => {
     if (status === 'SUBSCRIBED') {
       onlineSubscribed = true;
@@ -733,6 +735,7 @@ const ERR_VI = {
   own_listing: 'Đây là món bạn đang rao bán — không tự mua được, chỉ thu hồi về kho.',
   box_full: 'Túi và các Box đang mở đã đầy — dọn chỗ hoặc mở thêm Box rồi mua.',
   bikip_owned: 'Bạn đã mở khóa bí kíp này rồi.',
+  bikip_all_owned: 'Bạn đã mở khóa toàn bộ bí kíp rồi — giữ lại rương nhé!',
   box_full_return: 'Túi và các Box đang mở đã đầy — dọn 1 chỗ trống rồi thu hồi Pokémon.',
   box_locked: 'Box này đang khóa — mua "Mở rộng +1 Box" trong Cửa hàng để mở.',
   box_empty: 'Cả hai ô đều trống.',
@@ -831,6 +834,9 @@ const ERR_VI = {
   sample_cap: 'Kho mẫu đã đầy (500 mẫu). Hãy chế kẹo trước rồi mới nhận chuyến này.',
   invalid_recipe: 'Công thức chế tạo không hợp lệ.',
   not_enough_samples: 'Chưa đủ Tinh thể để thực hiện.',
+  notice_gone: 'Thông báo này đã hết hạn hoặc đã được gỡ.',
+  notice_claimed: 'Bạn đã nhận quà này rồi.',
+  notice_no_gift: 'Thông báo này không kèm quà.',
   pass_cap: 'Thời hạn gói hỗ trợ đã đạt mức tích tối đa (30 ngày).',
   topic_unknown: 'Không tìm thấy đề tài Mega.',
   topic_disabled: 'Dạng Mega này chưa được mở nghiên cứu.',
@@ -954,7 +960,7 @@ async function route() {
       peerProfileSeq += 1;
       peerProfileCache.clear();
       boardReturnScrollY = 0;
-      for (const id of ['bagDialog', 'checkinDialog', 'monItemDialog']) if ($(id)?.open) $(id).close();
+      for (const id of ['bagDialog', 'checkinDialog', 'monItemDialog', 'noticeDialog']) if ($(id)?.open) $(id).close();
     }
     myId = acc.tiktok_id;
     myUserId = uid;
@@ -976,6 +982,7 @@ async function route() {
     void loadCheckin();
     void loadChampion();
     void loadChallenge();
+    void loadNotices();
     await Promise.allSettled([loadProfile(acc.tiktok_id), loadWallet()]);
     return;
   }
@@ -4610,7 +4617,7 @@ function getOwnedFormCounts() {
 
 function loadPokedex() {
   if (cxDexEntries || cxDexLoading) return cxDexLoading;
-  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261228r10').trim());
+  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261228r11').trim());
   cxDexLoading = fetch(`assets/pokedex.json?v=${dexVer}`)
     .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
     .then((rows) => {
@@ -7220,7 +7227,7 @@ setInterval(() => refreshMarketHistory(), MARKET_HIST_REFRESH_MS);
 let chestBusy = false;
 
 function rollThreeBikipShards() {
-  const keys = Object.keys(BIKIP || {});
+  const keys = Object.keys(BIKIP || {}).filter((k) => !bikipAlreadyUnlocked(k));
   if (!keys.length) return [];
   const drops = [];
   for (let i = 0; i < 3; i++) {
@@ -8001,6 +8008,247 @@ $('checkinDialog')?.addEventListener('click', (e) => {
   else if (e.target.closest('[data-ck-claim]')) void claimCheckin();
   else if (e.target.closest('[data-ck-bag]')) { $('checkinDialog').close(); switchProfileTab('bag'); }
 });
+
+// ---- Thông báo & quà tặng: chủ dự án gửi từ trang quản trị (supabase/portal-notices.sql). Chuông ở thanh trên cùng
+// rung + kêu khi có tin chưa xem; quà do máy chủ trao, mỗi người 1 lần.
+const notice = { id: '', rows: [], busy: 0, msg: {}, seen: new Set(), fresh: new Set(), rung: 0, at: 0 };
+let noticePingTimer = 0;
+let noticePopTimer = 0;
+let noticeAudio = null;
+const NOTICE_MUTE_KEY = 'pkm_notice_mute';
+// Nút dẫn đường trong thông báo → bấm hộ đúng nút có sẵn trên web. Mục đang tắt (hết sự kiện) thì không hiện nút.
+const NOTICE_LINKS = {
+  checkin: ['Điểm danh', '[data-open-checkin]'],
+  shop: ['Cửa hàng', '[data-go-tab="shop"][data-go-shop-cat="all"]'],
+  market: ['Chợ', '[data-go-tab="shop"][data-go-shop-cat="markets"]'],
+  bag: ['Túi đồ', '[data-go-tab="bag"]'],
+  team: ['Đội hình', '[data-go-tab="team"]'],
+  bikip: ['Bí kíp', '[data-go-tab="bikip"]'],
+  board: ['Xếp hạng', '[data-go-tab="board"]'],
+  challenge: ['Thách đấu', '[data-open-challenge]'],
+  research: ['Nghiên cứu', '#hubLab'],
+  topup: ['Quyên góp', '[data-go-tab="topup"]'],
+  guide: ['Hướng dẫn', '[data-go-cx="guide"]'],
+};
+const storeGet = (k) => { try { return localStorage.getItem(k) || ''; } catch { return ''; } };
+const storeSet = (k, v) => { try { localStorage.setItem(k, v); } catch { /* ignore */ } };
+const noticeUnread = () => notice.rows.filter((r) => !r.read);
+const noticeGifts = () => notice.rows.filter((r) => r.gift && !r.claimed);
+
+async function loadNotices() {
+  const id = myId;
+  if (!id) return;
+  if (notice.id !== id) {
+    Object.assign(notice, { id, rows: [], busy: 0, msg: {}, seen: new Set(), fresh: new Set(), rung: 0 });
+    refreshNotices(); // vừa đổi tài khoản: bỏ số đỏ của tài khoản trước
+  }
+  notice.at = Date.now();
+  const { data, error } = await sb.rpc('notice_list');
+  if (id !== myId || error) return; // máy chủ chưa cài portal-notices.sql → chuông không hiện
+  notice.rows = (Array.isArray(data) ? data : []).map((r) => ({ ...r, read: r.read || notice.seen.has(r.id) }));
+  $('noticeWrap').dataset.ready = '1';
+  $('noticeWrap').hidden = $('viewProfile').hidden;
+  refreshNotices();
+}
+
+// Có tin mới lúc web đang mở: tải lại, giãn ngẫu nhiên để mọi người không gọi máy chủ cùng 1 giây.
+function pingNotices() {
+  if (noticePingTimer) return;
+  noticePingTimer = setTimeout(() => { noticePingTimer = 0; void loadNotices(); },
+    Math.max(Math.random() * 3000, 10000 - (Date.now() - notice.at)));
+}
+
+function refreshNotices() {
+  if ($('noticeDialog').open) {
+    markNoticesRead();
+    renderNotices();
+  }
+  const unread = noticeUnread();
+  const todo = notice.rows.filter((r) => !r.read || (r.gift && !r.claimed)).length;
+  $('noticeCount').hidden = !todo;
+  $('noticeCount').textContent = todo > 9 ? '9+' : String(todo);
+  $('noticeBell').classList.toggle('is-ring', unread.length > 0);
+  $('noticeBell').classList.toggle('is-gift', !unread.length && noticeGifts().length > 0);
+  const label = unread.length ? `Thông báo: ${unread.length} tin mới` : noticeGifts().length ? 'Thông báo: có quà chưa nhận' : 'Thông báo';
+  $('noticeBell').title = label;
+  $('noticeBell').setAttribute('aria-label', label);
+  if (unread.length) ringNotices(unread);
+  else hideNoticePop();
+}
+
+// Mỗi tin mới chỉ kêu + bật bong bóng 1 lần; chuông thì rung tới khi người chơi bấm vào xem.
+function ringNotices(unread) {
+  const key = `pkm_notice_rung_${notice.id}`;
+  const newest = Math.max(...unread.map((r) => Number(r.id) || 0));
+  if (newest <= notice.rung) return;
+  notice.rung = newest;
+  $('noticePop').textContent = unread.some((r) => r.gift && !r.claimed) ? '🎁 Bạn có quà, bấm để nhận!'
+    : unread.length > 1 ? `Bạn có ${unread.length} thông báo mới` : 'Bạn có thông báo mới';
+  $('noticePop').hidden = false;
+  clearTimeout(noticePopTimer);
+  noticePopTimer = setTimeout(hideNoticePop, 9000);
+  if (newest > n0(storeGet(key))) playNoticeChime(() => storeSet(key, String(newest)));
+}
+
+function hideNoticePop() {
+  clearTimeout(noticePopTimer);
+  $('noticePop').hidden = true;
+}
+
+// Trình duyệt chặn tiếng tới khi người chơi chạm vào trang → lúc đó mới kêu.
+function playNoticeChime(done) {
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx || storeGet(NOTICE_MUTE_KEY) === '1') return;
+  noticeAudio ||= new Ctx();
+  const ctx = noticeAudio;
+  const play = () => {
+    if (storeGet(NOTICE_MUTE_KEY) === '1') return;
+    done?.();
+    [[0, 1319], [0.13, 1760], [0.5, 1319], [0.63, 1760]].forEach(([at, hz]) => {
+      const t = ctx.currentTime + 0.02 + at;
+      const osc = ctx.createOscillator();
+      const vol = ctx.createGain();
+      osc.frequency.value = hz;
+      vol.gain.setValueAtTime(0.0001, t);
+      vol.gain.exponentialRampToValueAtTime(0.14, t + 0.012);
+      vol.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
+      osc.connect(vol).connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.5);
+    });
+  };
+  if (ctx.state === 'running') { play(); return; }
+  document.addEventListener('click', () => { void ctx.resume().then(play).catch(() => {}); }, { capture: true, once: true });
+}
+
+function markNoticesRead() {
+  const ids = noticeUnread().map((r) => r.id);
+  if (!ids.length) return;
+  for (const r of notice.rows) {
+    if (r.read) continue;
+    r.read = true;
+    notice.seen.add(r.id);
+    notice.fresh.add(r.id);
+  }
+  void sb.rpc('notice_read', { p_ids: ids }).then(({ error }) => { if (error) console.warn('Chưa lưu được đã xem thông báo:', error.message); });
+}
+
+function noticeAgo(iso) {
+  const min = Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 60000));
+  if (min < 1) return 'Vừa xong';
+  if (min < 60) return `${min} phút trước`;
+  if (min < 1440) return `${Math.floor(min / 60)} giờ trước`;
+  if (min < 7 * 1440) return `${Math.floor(min / 1440)} ngày trước`;
+  return ddmm(new Date(Date.parse(iso) + 7 * 3600e3).toISOString().slice(0, 10));
+}
+
+function noticeLeft(iso) {
+  const h = (Date.parse(iso) - Date.now()) / 3600e3;
+  if (!(h > 0)) return 'Đã hết hạn';
+  return h >= 48 ? `Còn ${Math.floor(h / 24)} ngày` : h >= 1 ? `Còn ${Math.floor(h)} giờ` : `Còn ${Math.max(1, Math.floor(h * 60))} phút`;
+}
+
+function noticeGiftHtml(gift) {
+  const chips = [];
+  if (n0(gift.coins)) chips.push([SHOP_COIN_SVG, n0(gift.coins).toLocaleString('vi-VN'), 'xu']);
+  for (const [list, got] of [[BAG_ITEMS, gift.items], [BALLS, gift.balls]]) {
+    for (const it of list) if (n0(got?.[it.id])) chips.push([`<img src="${it.img}" alt="">`, `×${n0(got[it.id])}`, it.name]);
+  }
+  return `<ul class="nt-gift">${chips.map(([art, qty, name]) => `<li>${art}<b class="tnum">${qty}</b><span>${esc(name)}</span></li>`).join('')}</ul>`;
+}
+
+function noticeLinkHtml(link) {
+  if (/^https:\/\//.test(link || '')) return `<a class="ghost btn-sm" href="${esc(link)}" target="_blank" rel="noopener noreferrer">Mở liên kết ↗</a>`;
+  const to = NOTICE_LINKS[link];
+  return to && document.querySelector(to[1]) ? `<button type="button" class="ghost btn-sm" data-nt-go="${esc(link)}">Tới ${esc(to[0])} ›</button>` : '';
+}
+
+function renderNotices() {
+  const muted = storeGet(NOTICE_MUTE_KEY) === '1';
+  const top = $('noticeDialog').scrollTop;
+  $('noticeDetail').innerHTML = `
+    <div class="nt-head">
+      <h2>Thông báo</h2>
+      <button type="button" class="ghost btn-sm" data-nt-mute aria-pressed="${muted}">${muted ? '🔕 Đang tắt tiếng' : '🔔 Có tiếng'}</button>
+      <button type="button" class="ghost btn-sm" data-nt-close aria-label="Đóng">✕</button>
+    </div>
+    <div class="nt-list">
+      ${notice.rows.map((r) => {
+        const m = notice.msg[r.id];
+        const busy = notice.busy === r.id;
+        const act = [
+          !r.gift ? '' : r.claimed ? '<span class="nt-done">✓ Đã nhận quà</span>'
+            : `<button type="button" class="nt-claim" data-nt-claim="${n0(r.id)}"${notice.busy ? ' disabled' : ''}>${busy ? 'Đang nhận…' : 'Nhận quà'}</button>`,
+          noticeLinkHtml(r.link),
+        ].join('');
+        return `
+        <article class="nt-item${r.gift && !r.claimed ? ' has-gift' : ''}">
+          <h3>${notice.fresh.has(r.id) ? '<i class="nt-new">Mới</i>' : ''}${esc(r.title)}</h3>
+          <p class="nt-time tnum">${noticeAgo(r.createdAt)}${r.expiresAt && !(r.gift && r.claimed) ? ` · ${noticeLeft(r.expiresAt)}` : ''}</p>
+          ${r.body ? `<p class="nt-body">${esc(r.body)}</p>` : ''}
+          ${r.gift ? noticeGiftHtml(r.gift) : ''}
+          ${act ? `<div class="nt-actions">${act}</div>` : ''}
+          ${m ? `<p class="ck-msg${m.ok ? ' is-ok' : ''}" role="status">${esc(m.text)}</p>` : ''}
+        </article>`;
+      }).join('') || '<p class="nt-empty">Chưa có thông báo nào.</p>'}
+    </div>`;
+  $('noticeDialog').scrollTop = top;
+}
+
+function openNotices() {
+  if ($('noticeDialog').open) return;
+  hideNoticePop();
+  notice.msg = {};
+  $('noticeDialog').showModal();
+  refreshNotices();
+  if (Date.now() - notice.at > 15000) void loadNotices();
+}
+
+async function claimNotice(id) {
+  const row = notice.rows.find((r) => r.id === id);
+  if (!row?.gift || row.claimed || notice.busy) return;
+  const who = myId;
+  notice.busy = id;
+  delete notice.msg[id];
+  renderNotices();
+  let text = '';
+  let ok = false;
+  try {
+    const { data, error } = await sb.rpc('notice_claim', { p_id: id });
+    if (error) throw error;
+    row.claimed = ok = true;
+    text = data?.message || 'Đã nhận quà!';
+  } catch (err) {
+    text = errText(err);
+    if (/notice_claimed/.test(err?.message || '')) row.claimed = true;
+  }
+  if (who !== myId) return; // vừa đổi tài khoản
+  notice.busy = 0;
+  notice.msg[id] = { ok, text };
+  refreshNotices();
+  if (ok) void Promise.all([loadWallet(), row.gift.balls ? loadProfile(myId, { force: true }) : null]);
+  else void loadNotices();
+}
+
+$('noticeBell').addEventListener('click', openNotices);
+$('noticePop').addEventListener('click', openNotices);
+$('noticeDialog').addEventListener('close', () => notice.fresh.clear());
+$('noticeDialog').addEventListener('click', (e) => {
+  const claim = e.target.closest('[data-nt-claim]');
+  const go = e.target.closest('[data-nt-go]');
+  if (e.target === $('noticeDialog') || e.target.closest('[data-nt-close]')) $('noticeDialog').close();
+  else if (claim) void claimNotice(Number(claim.dataset.ntClaim));
+  else if (go) {
+    $('noticeDialog').close();
+    document.querySelector(NOTICE_LINKS[go.dataset.ntGo][1])?.click();
+  } else if (e.target.closest('[data-nt-mute]')) {
+    storeSet(NOTICE_MUTE_KEY, storeGet(NOTICE_MUTE_KEY) === '1' ? '0' : '1');
+    renderNotices();
+  }
+});
+// Tin gửi lúc mất kênh tức thì vẫn tới: quay lại tab hoặc cứ 5 phút thì xem lại 1 lần.
+document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - notice.at > 120000) void loadNotices(); });
+setInterval(() => { if (!document.hidden && Date.now() - notice.at > 300000) void loadNotices(); }, 30000);
 
 // ---- Giải đấu Pokémon Champions 26/12: đội hình + danh sách + nhánh đấu nằm ở máy chủ (supabase/portal-champions.sql).
 // Pokémon trong đội giải rời Túi / Box sang lastProfile.cup; sửa đội được tới lúc khóa sổ.
@@ -8922,7 +9170,7 @@ window.addEventListener('pageshow', (event) => {
 // Hoãn tự động tải lại khi người chơi đang gửi thao tác, mở mã QR nạp hoặc đang gõ liệu.
 window.PKM_DEFER_RELOAD = () => {
   if (optimisticInFlight > 0 || walletOptimisticPending > 0 || expQueuePending > 0) return true;
-  if (itemUse.busy || moveSwap.busy || checkin.busy || champion.busy) return true;
+  if (itemUse.busy || moveSwap.busy || checkin.busy || champion.busy || notice.busy) return true;
   if (rsState.busy || rsState.loading) return true;
   if (activeProfileTab === 'invoice') return true;
   const el = document.activeElement;

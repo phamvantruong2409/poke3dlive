@@ -1,0 +1,118 @@
+/* ============================================================================
+ * Thông báo & quà tặng: chuông ở thanh trên cùng + bảng danh sách
+ * ========================================================================== */
+.topbar { z-index: 30; } /* bong bóng nhắc phải nằm trên banner */
+.nt-wrap { position: relative; flex: none; }
+.nt-wrap[hidden] { display: none; }
+.nt-bell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(148, 163, 184, 0.34);
+  background: rgba(15, 23, 42, 0.75);
+  color: #e2e8f0;
+  cursor: pointer;
+}
+.nt-bell:hover { border-color: #fde68a; color: #fff; }
+.nt-bell:focus-visible, .nt-pop:focus-visible { outline: 2px solid #7dd3fc; outline-offset: 2px; }
+.nt-bell svg { transform-origin: 50% 12%; }
+.nt-count {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 17px;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: #ef4444;
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 800;
+  line-height: 17px;
+  text-align: center;
+  box-shadow: 0 0 0 2px #0a0f1d;
+}
+.nt-count[hidden], .nt-pop[hidden] { display: none; }
+.nt-bell.is-gift .nt-count { background: #fbbf24; color: #1f1300; }
+.nt-bell.is-ring { border-color: #fbbf24; background: linear-gradient(180deg, #f59e0b, #b45309); color: #fff; animation: nt-glow 1.6s ease-out infinite; }
+.nt-bell.is-ring svg { animation: nt-ring 1.6s ease-in-out infinite; }
+@keyframes nt-ring {
+  0%, 52%, 100% { transform: rotate(0); }
+  6%, 22%, 38% { transform: rotate(17deg); }
+  14%, 30%, 46% { transform: rotate(-17deg); }
+}
+@keyframes nt-glow {
+  0% { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.65); }
+  70%, 100% { box-shadow: 0 0 0 10px rgba(251, 191, 36, 0); }
+}
+/* Bong bóng nhắc bấm vào chuông */
+.nt-pop {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 12px);
+  right: -62px;
+  padding: 9px 13px;
+  border: 1px solid #fde68a;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #fcd34d, #f59e0b);
+  color: #1f1300;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
+  animation: nt-pop 0.35s var(--ease-ui, ease-out);
+}
+.nt-pop::before {
+  content: "";
+  position: absolute;
+  top: -6px;
+  right: 72px;
+  width: 11px;
+  height: 11px;
+  background: #fcd34d;
+  border: solid #fde68a;
+  border-width: 1px 0 0 1px;
+  transform: rotate(45deg);
+}
+@keyframes nt-pop { from { opacity: 0; transform: translateY(-8px); } }
+
+/* Thanh đầu trang có thêm chuông: máy hẹp thì nút Đăng xuất chỉ còn biểu tượng */
+#btnLogout svg { display: none; }
+@media (max-width: 400px) {
+  #btnLogout { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border-radius: 50%; }
+  #btnLogout svg { display: block; }
+  #btnLogout span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .nt-pop { right: -34px; }
+  .nt-pop::before { right: 44px; }
+}
+
+dialog.notice-dialog { width: min(460px, calc(100vw - 16px)); max-height: 88dvh; padding: 0; border-radius: 18px; border-color: rgba(251, 191, 36, 0.45); overflow-y: auto; }
+.nt-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 8px; padding: 13px 14px 10px; background: #0a0f1e; border-bottom: 1px solid rgba(148, 163, 184, 0.18); }
+.nt-head h2 { flex: 1; margin: 0; font-family: var(--font-display); font-size: 19px; line-height: 1.2; color: #fff; }
+.nt-list { display: grid; gap: 9px; padding: 11px 12px 14px; }
+.nt-item { min-width: 0; padding: 11px 13px 12px; border-radius: 13px; border: 1px solid rgba(148, 163, 184, 0.22); background: rgba(30, 41, 66, 0.55); }
+.nt-item.has-gift { border-color: rgba(251, 191, 36, 0.7); background: linear-gradient(180deg, rgba(120, 72, 10, 0.36), rgba(30, 41, 66, 0.55)); }
+.nt-item h3 { margin: 0; font-family: var(--font-display); font-size: 15.5px; font-weight: 700; line-height: 1.3; letter-spacing: 0; text-transform: none; color: #fff; overflow-wrap: anywhere; }
+.nt-new { margin-right: 6px; padding: 2px 6px; border-radius: 5px; background: #ef4444; color: #fff; font: 800 10.5px/1.3 "Be Vietnam Pro", system-ui, sans-serif; vertical-align: 2px; }
+.nt-time { margin: 2px 0 0; font-size: 11.5px; line-height: 1.4; color: #a8b5c9; }
+.nt-body { margin: 7px 0 0; font-size: 13.5px; line-height: 1.5; color: #e2e8f0; white-space: pre-line; overflow-wrap: anywhere; }
+.nt-gift { display: flex; flex-wrap: wrap; gap: 6px; margin: 9px 0 0; padding: 0; list-style: none; }
+.nt-gift li { display: flex; align-items: center; gap: 5px; padding: 4px 9px 4px 5px; border-radius: 9px; background: rgba(2, 6, 23, 0.55); font-size: 12px; line-height: 1.2; color: #e2e8f0; }
+.nt-gift img, .nt-gift svg { width: 24px; height: 24px; object-fit: contain; }
+.nt-gift b { color: #fcd34d; font-size: 13px; }
+.nt-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.nt-actions .ghost { text-decoration: none; }
+.nt-claim { flex: 1; min-height: 40px; padding: 0 16px; border-radius: 11px; border: 1px solid #fde68a; background: linear-gradient(180deg, #fcd34d, #f59e0b); color: #1f1300; font: inherit; font-size: 14px; font-weight: 800; cursor: pointer; }
+.nt-claim:disabled { opacity: 0.6; cursor: default; }
+.nt-done { color: #86efac; font-size: 13px; font-weight: 700; }
+.nt-empty { margin: 0; padding: 30px 10px; text-align: center; font-size: 13.5px; color: #cbd5e1; }
+
+@media (prefers-reduced-motion: reduce) {
+  .nt-bell.is-ring, .nt-bell.is-ring svg, .nt-pop { animation: none; }
+}
