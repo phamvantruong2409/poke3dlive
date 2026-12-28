@@ -8967,6 +8967,7 @@ const rsState = {
   topicGroup: 'all', // 'all' | 'mega' | 'special'
   topicOwnedOnly: true,
   topicAwakenedOnly: false,
+  topicConfirmKey: '',
   quizFeedback: null, // kết quả câu vừa trả lời (lượt đang mở hay không là do máy chủ: activeQuest.nextQuiz)
   quizQuitAsk: false,
   quizShown: false,
@@ -9001,6 +9002,7 @@ function resetResearchSession() {
   rsState.activeTaskHint = '';
   rsState.cancelConfirmId = '';
   rsState.speedupConfirmId = '';
+  rsState.topicConfirmKey = '';
 }
 
 const RS_CANDY_IMG = {
@@ -9571,6 +9573,10 @@ function renderResearchMega(st) {
     if (q && !normSearch(`${t.name} ${t.baseName} ${t.dexId} ${t.groupLabel || ''} ${t.chatCmd || ''}`).includes(q)) return false;
     return true;
   });
+  const pendingTopic = catalog.find((t) => t.formKey === rsState.topicConfirmKey) || null;
+  const topicConfirm = pendingTopic && pendingTopic.formKey !== activeKey
+    ? `<div class="rs-topic-confirm" role="alert"><div><b>Đổi mục tiêu nhiệm vụ?</b><span>Đang làm cho <strong>${esc(activeMeta?.name || 'Pokémon hiện tại')}</strong>. Đổi sang <strong>${esc(pendingTopic.name)}</strong> thì các nhiệm vụ tiếp theo sẽ tính cho con mới.</span></div><div class="rs-topic-confirm-actions"><button type="button" class="rs-btn-ghost" data-rs-topic-cancel>Giữ mục tiêu hiện tại</button><button type="button" class="rs-btn-gold" data-rs-topic-confirm="${esc(pendingTopic.formKey)}">Xác nhận đổi</button></div></div>`
+    : '';
 
   const heroHtml = activeMeta && qp ? `<section class="rs-mega-stage rs-tier-${qp.tier} ${qp.awakened ? 'is-awakened' : ''}">
     <div class="rs-mega-hero">
@@ -9688,6 +9694,8 @@ function renderResearchMega(st) {
       <button type="button" class="rs-btn-ghost" data-rs-toggle-owned style="${rsState.topicOwnedOnly ? 'border-color:var(--rs-teal-line);color:#5eead4' : ''}">${rsState.topicOwnedOnly ? '✓ Đang có' : 'Tất cả'}</button>
       <button type="button" class="rs-btn-ghost" data-rs-toggle-awakened style="${rsState.topicAwakenedOnly ? 'border-color:var(--rs-gold-line);color:#fde68a;background:var(--rs-gold-dim)' : ''}">✦ Đã có</button>
     </div>
+
+    ${topicConfirm}
 
     ${filteredCatalog.length
       ? `<div class="rs-topic-grid">
@@ -10295,10 +10303,33 @@ function bindResearchEvents() {
     }
     const pickTopic = e.target.closest('[data-rs-pick-topic]');
     if (pickTopic) {
+      const nextKey = pickTopic.dataset.rsPickTopic || '';
+      const currentKey = rsState.data?.activeTopic || '';
+      if (currentKey && nextKey && nextKey !== currentKey) {
+        rsState.topicConfirmKey = nextKey;
+        renderResearch();
+        return;
+      }
       rsState.quizFeedback = null;
       rsState.quizQuitAsk = false;
       rsState.activeTaskHint = '';
       void rsCall('research_pick_topic', { p_form_key: pickTopic.dataset.rsPickTopic }, 'Đã chọn Pokémon');
+      return;
+    }
+    const topicCancel = e.target.closest('[data-rs-topic-cancel]');
+    if (topicCancel) {
+      rsState.topicConfirmKey = '';
+      renderResearch();
+      return;
+    }
+    const topicConfirmBtn = e.target.closest('[data-rs-topic-confirm]');
+    if (topicConfirmBtn) {
+      const nextKey = topicConfirmBtn.dataset.rsTopicConfirm || '';
+      rsState.topicConfirmKey = '';
+      rsState.quizFeedback = null;
+      rsState.quizQuitAsk = false;
+      rsState.activeTaskHint = '';
+      void rsCall('research_pick_topic', { p_form_key: nextKey }, 'Đã đổi mục tiêu nhiệm vụ');
       return;
     }
     const trialPick = e.target.closest('[data-rs-trial-pick]');

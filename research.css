@@ -989,6 +989,23 @@
   gap: 5px;
   flex-wrap: wrap;
 }
+.rs-topic-confirm {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+  margin: 6px 0;
+  padding: 8px 10px;
+  border: 1px solid var(--rs-gold-line);
+  border-radius: 9px;
+  background: rgba(120, 53, 15, 0.24);
+  color: #fef3c7;
+  font-size: 11px;
+}
+.rs-topic-confirm > div:first-child { display: grid; gap: 2px; }
+.rs-topic-confirm span { color: #fde68a; }
+.rs-topic-confirm-actions { display: flex; gap: 5px; flex-shrink: 0; }
+.rs-topic-confirm-actions button { white-space: nowrap; }
 .rs-topic-search {
   flex: 1 1 130px;
   border-radius: 8px;
