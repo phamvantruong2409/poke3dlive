@@ -1,6 +1,6 @@
 // Cổng người chơi Poke3D Live — đăng ký bằng ID TikTok + mật khẩu, xác minh bằng mã bình luận, xem hồ sơ realtime.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261229r1';
+import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261229r2';
 
 const CFG = window.PKM_PORTAL_CONFIG || {};
 const $ = (id) => document.getElementById(id);
@@ -4617,7 +4617,7 @@ function getOwnedFormCounts() {
 
 function loadPokedex() {
   if (cxDexEntries || cxDexLoading) return cxDexLoading;
-  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261229r1').trim());
+  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261229r2').trim());
   cxDexLoading = fetch(`assets/pokedex.json?v=${dexVer}`)
     .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
     .then((rows) => {
@@ -8015,6 +8015,7 @@ const notice = { id: '', rows: [], busy: 0, msg: {}, seen: new Set(), fresh: new
 let noticePingTimer = 0;
 let noticePopTimer = 0;
 let noticeAudio = null;
+let noticeSound = null;
 const NOTICE_MUTE_KEY = 'pkm_notice_mute';
 // Nút dẫn đường trong thông báo → bấm hộ đúng nút có sẵn trên web. Mục đang tắt (hết sự kiện) thì không hiện nút.
 const NOTICE_LINKS = {
@@ -8095,29 +8096,28 @@ function hideNoticePop() {
   $('noticePop').hidden = true;
 }
 
-// Trình duyệt chặn tiếng tới khi người chơi chạm vào trang → lúc đó mới kêu.
+// Tiếng Pikachu do chủ dự án chọn. Trình duyệt chặn tiếng tới khi người chơi chạm vào trang → lúc đó mới kêu.
 function playNoticeChime(done) {
   const Ctx = window.AudioContext || window.webkitAudioContext;
   if (!Ctx || storeGet(NOTICE_MUTE_KEY) === '1') return;
   noticeAudio ||= new Ctx();
   const ctx = noticeAudio;
-  const play = () => {
-    if (storeGet(NOTICE_MUTE_KEY) === '1') return;
+  noticeSound ||= fetch('./assets/sound/notice-pikachu.mp3')
+    .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.arrayBuffer(); })
+    .then((buf) => ctx.decodeAudioData(buf));
+  noticeSound.catch((err) => { noticeSound = null; console.warn('Chưa tải được tiếng chuông:', err.message); });
+  const play = async () => {
+    const buffer = await noticeSound;
+    if (!buffer || storeGet(NOTICE_MUTE_KEY) === '1') return;
     done?.();
-    [[0, 1319], [0.13, 1760], [0.5, 1319], [0.63, 1760]].forEach(([at, hz]) => {
-      const t = ctx.currentTime + 0.02 + at;
-      const osc = ctx.createOscillator();
-      const vol = ctx.createGain();
-      osc.frequency.value = hz;
-      vol.gain.setValueAtTime(0.0001, t);
-      vol.gain.exponentialRampToValueAtTime(0.14, t + 0.012);
-      vol.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
-      osc.connect(vol).connect(ctx.destination);
-      osc.start(t);
-      osc.stop(t + 0.5);
-    });
+    const src = ctx.createBufferSource();
+    const vol = ctx.createGain();
+    src.buffer = buffer;
+    vol.gain.value = 0.6;
+    src.connect(vol).connect(ctx.destination);
+    src.start();
   };
-  if (ctx.state === 'running') { play(); return; }
+  if (ctx.state === 'running') { void play().catch(() => {}); return; }
   document.addEventListener('click', () => { void ctx.resume().then(play).catch(() => {}); }, { capture: true, once: true });
 }
 
