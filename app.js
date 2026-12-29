@@ -1,6 +1,6 @@
 // Cổng người chơi Poke3D Live — đăng ký bằng ID TikTok + mật khẩu, xác minh bằng mã bình luận, xem hồ sơ realtime.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261229r3';
+import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261229r4';
 
 const CFG = window.PKM_PORTAL_CONFIG || {};
 const $ = (id) => document.getElementById(id);
@@ -4617,7 +4617,7 @@ function getOwnedFormCounts() {
 
 function loadPokedex() {
   if (cxDexEntries || cxDexLoading) return cxDexLoading;
-  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261229r3').trim());
+  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261229r4').trim());
   cxDexLoading = fetch(`assets/pokedex.json?v=${dexVer}`)
     .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
     .then((rows) => {
@@ -8026,6 +8026,7 @@ const NOTICE_LINKS = {
   team: ['Đội hình', '[data-go-tab="team"]'],
   bikip: ['Bí kíp', '[data-go-tab="bikip"]'],
   board: ['Xếp hạng', '[data-go-tab="board"]'],
+  champions: ['Giải Champions', '[data-open-champions]'],
   challenge: ['Thách đấu', '[data-open-challenge]'],
   research: ['Nghiên cứu', '#hubLab'],
   topup: ['Quyên góp', '[data-go-tab="topup"]'],
@@ -8250,7 +8251,7 @@ $('noticeDialog').addEventListener('click', (e) => {
 document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - notice.at > 120000) void loadNotices(); });
 setInterval(() => { if (!document.hidden && Date.now() - notice.at > 300000) void loadNotices(); }, 30000);
 
-// ---- Giải đấu Pokémon Champions 26/12: đội hình + danh sách + nhánh đấu nằm ở máy chủ (supabase/portal-champions.sql).
+// ---- Giải đấu Pokémon Champions 03/01/2027: đội hình + danh sách + nhánh đấu nằm ở máy chủ (supabase/portal-champions.sql).
 // Pokémon trong đội giải rời Túi / Box sang lastProfile.cup; sửa đội được tới lúc khóa sổ.
 const CHAMPION_OFF = () => ({
   open: false, joined: false, mySquad: null, players: [], max: 32, legends: new Set(), bracket: null, known: null,
@@ -8361,7 +8362,7 @@ function championSquadTab() {
   return `
     <div class="cp-slots"><div><small>Mặc định Vòng 1</small><div>${[0, 1, 2].map(slot).join('')}</div></div><div><small>Thêm từ Tứ kết</small><div>${[3, 4, 5].map(slot).join('')}</div></div></div>
     ${full ? `<p class="cp-empty">Giải đã đủ <b>${champion.max} người</b> đăng ký. Hẹn bạn mùa sau, hoặc vào live xem và dự đoán nhé!</p>` : ''}
-    <p class="cp-note">Chọn 6 con khác loài từ <b>Túi &amp; Box</b> (tối đa 1 huyền thoại/huyền ảo). Nếu Túi còn dưới 3 con, hệ thống tự kéo từ Box lên đủ 3. Vào trận live vẫn đổi được con ra sân bằng lệnh <b>chon</b> / <b>dau</b>. Sửa hoặc hủy được tới 00:00 ngày 26/12.</p>
+    <p class="cp-note">Chọn 6 con khác loài từ <b>Túi &amp; Box</b> (tối đa 1 huyền thoại/huyền ảo). Nếu Túi còn dưới 3 con, hệ thống tự kéo từ Box lên đủ 3. Vào trận live vẫn đổi được con ra sân bằng lệnh <b>chon</b> / <b>dau</b>. Sửa hoặc hủy được tới 00:00 ngày 03/01.</p>
     ${!hasMin ? `<div class="cp-empty cp-need">Bạn cần có đủ ít nhất <b>10 Pokémon</b> trong Túi và Box để đăng ký thi đấu (hiện có <b>${fmtNum(pool.length)}</b> con). Hãy vào live bắt tiếp hoặc vào Shop / Chợ mua thêm Pokémon!<button type="button" class="ghost btn-sm cp-shop-btn" data-cp-shop>Vào Shop / Chợ</button></div>` : ''}
     <div class="cp-grid">${rows}</div>
     ${championMsg()}
@@ -8446,7 +8447,7 @@ function championBracketDemo(animate) {
   return `
     <div class="cp-demo-head">
       <span class="cp-demo-badge">Minh họa</span>
-      <p>Nhánh đấu chính thức mở khi giải bắt đầu, <b>20:00 Thứ Bảy 26/12</b>.</p>
+      <p>Nhánh đấu chính thức mở khi giải bắt đầu, <b>20:00 Chủ Nhật 03/01</b>.</p>
     </div>
     <div class="cp-demo-card">
       <svg class="cbk-svg cp-demo-svg" viewBox="0 0 400 390" role="img" aria-label="Minh họa nhánh đấu Pokémon Champions">
@@ -8529,7 +8530,7 @@ function championRulesTab() {
       <li>Quà tặng không có tác dụng trong trận. Vắng mặt thì Pokémon vẫn tự đánh theo thứ tự mặc định.</li>
       <li>Hòa trận thì hệ thống xét số Pokémon còn sống và tổng % máu còn lại để phân định người đi tiếp.</li>
       <li>Giải luôn chốt nhánh <b>32 đội</b>: thiếu người thì tự bù máy cho đủ 32 suất (lực chiến máy không vượt quá người chơi). Không có vòng sơ loại hay suất miễn đấu. Tổng cộng <b>31 trận</b>.</li>
-      <li>Pokémon đã gửi tạm rời Túi / Box (nếu Túi còn dưới 3 con, hệ thống tự kéo từ Box lên đủ 3). Đăng ký và đội hình đã khóa từ <b>00:00 ngày 26/12</b>; khi bị loại hoặc giải kết thúc Pokémon tự về lại kho.</li>
+      <li>Pokémon đã gửi tạm rời Túi / Box (nếu Túi còn dưới 3 con, hệ thống tự kéo từ Box lên đủ 3). Đăng ký và đội hình khóa lúc <b>00:00 ngày 03/01</b>; khi bị loại hoặc giải kết thúc Pokémon tự về lại kho.</li>
     </ul>`;
 }
 
@@ -8547,7 +8548,7 @@ function renderChampion() {
   host.innerHTML = `
     <div class="cp-hero">
       <h2 class="ch-title"><small>Pokémon</small><b>Champions</b></h2>
-      <p class="cp-info">20:00 Thứ Bảy 26/12 trên live</p>
+      <p class="cp-info">20:00 Chủ Nhật 03/01 trên live</p>
       <button type="button" class="ghost btn-sm" data-cp-close aria-label="Đóng">✕</button>
     </div>
     <div class="cp-tabs" role="tablist">${tabs.map(([id, name]) => `<button type="button" role="tab" data-cp-tab="${id}" aria-selected="${id === tab}">${esc(name)}</button>`).join('')}</div>
@@ -8575,7 +8576,7 @@ async function saveChampion() {
   const first = !champion.joined;
   if (!(await askConfirm(first ? {
     title: 'Gửi 6 Pokémon vào giải?',
-    note: 'Chúng tạm rời Túi và Box (nếu Túi còn dưới 3 con sẽ tự kéo từ Box lên). Bạn vẫn có thể đổi đội hoặc Hủy đăng ký trước 00:00 ngày 26/12, nhưng làm vậy sẽ bị xếp xuống cuối danh sách.',
+    note: 'Chúng tạm rời Túi và Box (nếu Túi còn dưới 3 con sẽ tự kéo từ Box lên). Bạn vẫn có thể đổi đội hoặc Hủy đăng ký trước 00:00 ngày 03/01, nhưng làm vậy sẽ bị xếp xuống cuối danh sách.',
     ok: 'Đăng ký',
   } : {
     title: 'Lưu đội hình mới?',
@@ -8596,7 +8597,7 @@ async function saveChampion() {
       if (id !== myId) return;
       // Chỉ xóa pick tạm sau khi hồ sơ mới đã khớp đội vừa lưu — tránh refresh đọc lastProfile cũ rồi nhảy ngược về đội cũ.
       champion.pick = championSaved().join() === uids.join() ? null : uids;
-      Object.assign(champion, { ok: true, msg: first ? 'Đăng ký thành công. Hẹn gặp bạn 20:00 ngày 26/12!' : 'Đã lưu đội hình mới.' });
+      Object.assign(champion, { ok: true, msg: first ? 'Đăng ký thành công. Hẹn gặp bạn 20:00 ngày 03/01!' : 'Đã lưu đội hình mới.' });
     }
   } catch (err) {
     if (id !== myId) return;
