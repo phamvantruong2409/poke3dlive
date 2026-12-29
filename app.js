@@ -1,6 +1,6 @@
 // Cổng người chơi Poke3D Live — đăng ký bằng ID TikTok + mật khẩu, xác minh bằng mã bình luận, xem hồ sơ realtime.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261229r7';
+import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261229r8';
 
 const CFG = window.PKM_PORTAL_CONFIG || {};
 const $ = (id) => document.getElementById(id);
@@ -4619,7 +4619,7 @@ function getOwnedFormCounts() {
 
 function loadPokedex() {
   if (cxDexEntries || cxDexLoading) return cxDexLoading;
-  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261229r7').trim());
+  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261229r8').trim());
   cxDexLoading = fetch(`assets/pokedex.json?v=${dexVer}`)
     .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
     .then((rows) => {
@@ -8039,9 +8039,9 @@ const storeSet = (k, v) => { try { localStorage.setItem(k, v); } catch { /* igno
 const noticeUnread = () => notice.rows.filter((r) => !r.read);
 const noticeGifts = () => notice.rows.filter((r) => r.gift && !r.claimed);
 
-// "Có thể bạn chưa biết": mẹo chơi trong tips.js, cứ 5 giờ tự đổi sang mẹo kế tiếp, mọi người thấy cùng một mẹo.
+// "Có thể bạn chưa biết": mẹo chơi trong tips.js, cứ 3 giờ tự đổi sang mẹo kế tiếp, mọi người thấy cùng một mẹo.
 // Không gọi máy chủ: mẹo tính theo giờ, "đã xem" nhớ trên máy người chơi. Có mẹo mới thì chuông rung + bong bóng, không kêu.
-const TIP_MS = 5 * 3600e3;
+const TIP_MS = 3 * 3600e3;
 const TIP_START = Date.parse('2026-12-29T00:00:00+07:00');
 const TIP_CX = { moves: 'Tra chiêu thức', abilities: 'Tra Đặc tính', types: 'Xem bảng khắc hệ', pokedex: 'Mở Pokédex' };
 
