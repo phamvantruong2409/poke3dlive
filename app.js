@@ -1,6 +1,6 @@
 // Cổng người chơi Poke3D Live — đăng ký bằng ID TikTok + mật khẩu, xác minh bằng mã bình luận, xem hồ sơ realtime.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261229r11';
+import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261229r12';
 
 const CFG = window.PKM_PORTAL_CONFIG || {};
 const $ = (id) => document.getElementById(id);
@@ -172,6 +172,18 @@ function resolvePortalNature(m) {
   for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
   const pool = ACTIVE_NATURES.length ? ACTIVE_NATURES : POKEMON_NATURES;
   return { ...pool[h % pool.length], fromServer: false };
+}
+
+// 6 chỉ số thật của 1 Pokémon (đã tính tính cách), dùng chung cho trang chi tiết và chợ. w: độ dài thanh (%), HP chia 4 cho cùng cỡ.
+function monStatView(m, nat = resolvePortalNature(m)) {
+  if (!m?.stats) return null;
+  const mul = (k) => (nat.fromServer ? 1 : (nat.up === k ? 1.1 : (nat.down === k ? 0.9 : 1)));
+  const rows = STAT_ROWS.map(([k, label]) => {
+    const val = Math.max(1, Math.round(n0(m.stats[k]) * mul(k)));
+    return { k, label, val, bar: k === 'hp' ? val / 4 : val, up: nat.up === k && nat.down !== k, down: nat.down === k && nat.up !== k };
+  });
+  const max = Math.max(...rows.map((r) => r.bar), 1);
+  return { nat, total: rows.reduce((s, r) => s + r.val, 0), rows: rows.map((r) => ({ ...r, w: Math.min(100, (r.bar / max) * 100) })) };
 }
 
 // Chiêu được đổi lại MIỄN PHÍ (0 thẻ): chiêu đã từng mở bằng thẻ hoặc chiêu gốc đã bị thay trên Pokémon này.
@@ -729,7 +741,6 @@ const ERR_VI = {
   already_listed: 'Pokémon này đang được rao bán.',
   no_shard: 'Không còn mảnh bí kíp để bán (bí kíp đã mở khóa chỉ bán được mảnh thừa).',
   invalid_price: 'Giá phải từ 10 xu trở lên.',
-  invalid_system_mon: 'Pokémon hệ thống không hợp lệ.',
   listing_gone: 'Gian hàng không còn (đã bán, đã thu hồi hoặc hết hạn).',
   own_listing: 'Đây là món bạn đang rao bán — không tự mua được, chỉ thu hồi về kho.',
   box_full: 'Túi và các Box đang mở đã đầy — dọn chỗ hoặc mở thêm Box rồi mua.',
@@ -2357,15 +2368,9 @@ function renderDetail() {
       return `<div class="srow${natCls}" title="${esc(x.label)}: ${x.baseV} → ${x.newV}"><div class="srow-top"><span>${STAT_SHORT[x.k] || x.label}${natTag}</span><span class="srow-vals">${dTag}<b>${x.newV}</b></span></div><div class="sbar"><i style="width:${w.toFixed(1)}%"></i></div></div>`;
     }).join('');
   } else if (st) {
-    const effVal = (k) => Math.max(1, Math.round(n0(st[k]) * natMul(k)));
-    const scaled = STAT_ROWS.map(([k]) => (k === 'hp' ? effVal(k) / 4 : effVal(k)));
-    const maxStat = Math.max(...scaled, 1);
-    const statSum = STAT_ROWS.reduce((acc, [k]) => acc + effVal(k), 0);
-    statMeta = statSum ? `Tổng ${fmtNum(statSum)}` : '';
-    stats = STAT_ROWS.map(([k, label], i) => {
-      const rawV = effVal(k);
-      const val = scaled[i];
-      const w = Math.min(100, (val / maxStat) * 100);
+    const view = monStatView(m, nat);
+    statMeta = `Tổng ${fmtNum(view.total)}`;
+    stats = view.rows.map(({ k, label, val: rawV, w }) => {
       const natCls = nat.up === k ? ' is-nat-up' : (nat.down === k ? ' is-nat-dn' : '');
       const natTag = nat.up === k
         ? '<span class="srow-nat-up" title="Tính cách tăng +10%">▲+10%</span>'
@@ -4618,7 +4623,7 @@ function getOwnedFormCounts() {
 
 function loadPokedex() {
   if (cxDexEntries || cxDexLoading) return cxDexLoading;
-  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261229r11').trim());
+  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261229r12').trim());
   cxDexLoading = fetch(`assets/pokedex.json?v=${dexVer}`)
     .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
     .then((rows) => {
@@ -6409,6 +6414,7 @@ function marketRowView(r) {
     delivery: r.delivery || null,
     sellerPaid: r.seller_paid !== false,
     message: r.message || '',
+    mon: isPkm && s.stats ? s : null, // cả con Pokémon lúc đăng → bảng chỉ số trong thẻ chi tiết
     dexId: n0(s.dexId || rx?.dexId) || null,
     formKey: s.formKey || null,
     isShiny: Boolean(s.isShiny),
@@ -6490,16 +6496,8 @@ function stallImgAttr(item) {
   return `src="assets/mega-thumbs/026-raichu-mega_x.png"`;
 }
 
-// Bộ 3 Pokémon khởi đầu Gen 1 do Hệ thống bán (Lv.1, bậc 1, 5 xu/con, luôn còn hàng).
-const MARKET_SYSTEM_MONS = Object.freeze([
-  { id: 'sys_starter_1', type: 'pokemon', ref: '1', dexId: 1, formKey: null, isShiny: false, legendary: false, name: 'Bulbasaur', sub: 'Lv.1 · Bậc 1 · Hệ Cỏ / Độc · Tính cách ngẫu nhiên', qty: 1, price: 5, fee: 0, seller: 'Hệ thống', sellerName: 'Hệ thống', buyer: '', status: 'active', isSystem: true, isMine: false, isBought: false, expiresAt: Number.MAX_SAFE_INTEGER, createdAt: 0 },
-  { id: 'sys_starter_4', type: 'pokemon', ref: '4', dexId: 4, formKey: null, isShiny: false, legendary: false, name: 'Charmander', sub: 'Lv.1 · Bậc 1 · Hệ Lửa · Tính cách ngẫu nhiên', qty: 1, price: 5, fee: 0, seller: 'Hệ thống', sellerName: 'Hệ thống', buyer: '', status: 'active', isSystem: true, isMine: false, isBought: false, expiresAt: Number.MAX_SAFE_INTEGER, createdAt: 0 },
-  { id: 'sys_starter_7', type: 'pokemon', ref: '7', dexId: 7, formKey: null, isShiny: false, legendary: false, name: 'Squirtle', sub: 'Lv.1 · Bậc 1 · Hệ Nước · Tính cách ngẫu nhiên', qty: 1, price: 5, fee: 0, seller: 'Hệ thống', sellerName: 'Hệ thống', buyer: '', status: 'active', isSystem: true, isMine: false, isBought: false, expiresAt: Number.MAX_SAFE_INTEGER, createdAt: 0 },
-]);
-
 function getAllMarketListings(type) {
-  const remote = marketRemote.active.filter((l) => l.type === type && l.expiresAt > Date.now());
-  return type === 'pokemon' ? [...MARKET_SYSTEM_MONS, ...remote] : remote;
+  return marketRemote.active.filter((l) => l.type === type && l.expiresAt > Date.now());
 }
 
 // Gian hàng của tôi (mọi trạng thái) + món tôi đã mua — cho bộ lọc "Của tôi".
@@ -6508,7 +6506,6 @@ function getMyMarketListings(type) {
 }
 
 function marketStatusLine(l) {
-  if (l.isSystem) return '🏪 Gian hàng Hệ thống · luôn còn hàng';
   if (l.status === 'active') return `⏳ ${marketTimeLeft(l)}`;
   if (l.status === 'sold' && l.isBought) {
     return `Bạn đã mua · ${l.message || 'đã vào kho'}`;
@@ -6535,6 +6532,7 @@ function getMarketInventory(type) {
       const nat = resolvePortalNature(m);
       return {
         key: String(m.uid),
+        mon: m,
         dexId: m.dexId,
         formKey: m.formKey || null,
         isShiny: Boolean(m.isShiny),
@@ -6593,22 +6591,6 @@ async function marketBuy(listing) {
   let ok = false;
   try {
     await walletActionQueue;
-    if (listing.isSystem) {
-      const { data, error } = await sb.rpc('market_buy_system_mon', { p_dex: listing.dexId });
-      if (error) {
-        const missing = error.code === 'PGRST202' || /market_buy_system_mon/.test(error.message || '');
-        throw new Error(missing ? 'Gian hàng Hệ thống chưa được chạy SQL trên máy chủ.' : errText(error));
-      }
-      ok = true;
-      const slot = n0(data?.slot);
-      if (wallet) {
-        wallet.coins = Math.max(0, n0(wallet.coins) - n0(listing.price));
-        applyWallet();
-      }
-      marketState.okMsg = `Đã mua "${listing.name}" Lv.1 (−${fmtNum(listing.price)} xu) của Hệ thống! Pokémon đã vào ${slot ? slotPlaceLabel(slot) : 'kho của bạn'}.`;
-      marketState.pickId = '';
-      return;
-    }
     const { data, error } = await sb.rpc('market_buy', { p_id: listing.id });
     if (error) throw error;
     ok = true;
@@ -6712,6 +6694,24 @@ function marketDetailHtml(sub) {
   return `${chips.length ? `<span class="mkt-bar-chips">${chips.join('')}</span>` : ''}${natRow}`;
 }
 
+// Pokémon: cấp, sao trùng sinh, tính cách, tổng và đủ 6 chỉ số. Món cũ thiếu chỉ số → dùng dòng chữ ngắn.
+function marketMonDetailHtml(it) {
+  const view = monStatView(it.mon);
+  if (!view) return marketDetailHtml(it.sub);
+  const { nat } = view;
+  const stars = n0(it.mon.stars);
+  return `
+    <span class="mkt-bar-chips">
+      <i>Lv.${n0(it.mon.level) || 1}</i>
+      ${stars ? `<i class="is-star" title="Trùng sinh ${stars} lần">★${stars}</i>` : ''}
+      <i class="is-nat" title="${esc(nat.nameVi)} (${esc(nat.nameEn)})">Tính cách ${esc(nat.nameVi)}</i>
+      <i class="is-total">Tổng ${fmtNum(view.total)}</i>
+    </span>
+    <span class="mkt-stats">
+      ${view.rows.map((r) => `<span class="mkt-stat${r.up ? ' is-up' : (r.down ? ' is-down' : '')}" style="--w:${r.w.toFixed(1)}%" title="${esc(r.label)}: ${r.val}${r.up ? ' (tính cách +10%)' : (r.down ? ' (tính cách −10%)' : '')}"><span>${esc(STAT_SHORT[r.k])}${r.up ? ' <em>▲10%</em>' : (r.down ? ' <em>▼10%</em>' : '')}</span><b class="tnum">${fmtNum(r.val)}</b></span>`).join('')}
+    </span>`;
+}
+
 // Mảnh bí kíp: hệ, loại, sức mạnh, hồi chiêu, tác dụng ngắn và loài dùng được.
 function marketBikipDetailHtml(move) {
   const cat = BIKIP[move];
@@ -6798,16 +6798,14 @@ function renderMarketDialog() {
     ${filtered.length ? `
       <div class="mkt-cells">
         ${filtered.map((l) => {
-          const tag = l.isSystem
-            ? '<i class="mkt-cell-tag is-system">Hệ thống</i>'
-            : l.status && l.status !== 'active'
+          const tag = l.status && l.status !== 'active'
             ? `<i class="mkt-cell-tag is-status is-${esc(l.status)}">${esc(l.isBought && l.status !== 'rejected' ? 'Đã mua' : (MARKET_STATUS_VI[l.status] || l.status).replace('Chờ máy live nhận', 'Chờ'))}</i>`
             : l.isMine
             ? '<i class="mkt-cell-tag is-mine">Của tôi</i>'
             : (l.isShiny ? '<i class="mkt-cell-tag is-rare" title="Shiny">✦</i>'
               : (l.legendary ? '<i class="mkt-cell-tag is-rare" title="Huyền thoại">★</i>' : ''));
           return `
-            <button type="button" class="mkt-cell${l.id === marketState.pickId ? ' is-selected' : ''}${l.isSystem ? ' is-system' : ''}${l.isMine ? ' is-mine' : ''}${l.isShiny || l.legendary ? ' is-rare' : ''}" data-mkt-open="${esc(l.id)}" title="${esc(l.name)} · ${l.isSystem ? 'Hệ thống' : `@${esc(l.seller)}`}">
+            <button type="button" class="mkt-cell${l.id === marketState.pickId ? ' is-selected' : ''}${l.isMine ? ' is-mine' : ''}${l.isShiny || l.legendary ? ' is-rare' : ''}" data-mkt-open="${esc(l.id)}" title="${esc(l.name)} · @${esc(l.seller)}">
               ${tag}
               <img ${stallImgAttr(l)} alt="" loading="lazy">
               <b>${esc(cellName(l.name))}</b>
@@ -6827,10 +6825,10 @@ function renderMarketDialog() {
         <button type="button" class="ghost btn-sm mkt-pop-x" data-mkt-pop-close aria-label="Đóng">✕</button>
         <div class="mkt-pop-stage"><img ${stallImgAttr(picked)} alt=""></div>
         <strong class="mkt-pop-name">${esc(picked.name)}${picked.isShiny ? ' <em>✦ Shiny</em>' : (picked.legendary ? ' <em>★ Huyền thoại</em>' : '')}</strong>
-        <div class="mkt-pop-detail">${picked.type === 'bikip' ? marketBikipDetailHtml(picked.move) : marketDetailHtml(picked.sub)}</div>
+        <div class="mkt-pop-detail">${picked.type === 'bikip' ? marketBikipDetailHtml(picked.move) : (picked.type === 'pokemon' ? marketMonDetailHtml(picked) : marketDetailHtml(picked.sub))}</div>
         ${picked.type === 'bikip' ? `<div class="mkt-pop-qty">Số lượng: <b>${Math.max(1, n0(picked.qty))} mảnh</b></div>` : ''}
         ${picked.type === 'rocket_serum' ? '<div class="mkt-pop-qty">Số lượng: <b>1 ống</b></div>' : ''}
-        <div class="mkt-pop-seller">${picked.isSystem ? 'Người bán: <b class="is-system">Hệ thống</b>' : picked.isMine ? `<b class="is-mine">${picked.type === 'pokemon' ? 'Pokémon' : (picked.type === 'rocket_serum' ? 'Ống huyết thanh' : 'Mảnh bí kíp')} của bạn${picked.status === 'active' ? ' · đang rao bán' : ''}</b>` : `Người bán: <b>${esc(picked.sellerName || picked.seller)}</b>`}${!picked.isSystem && !picked.isMine && picked.sellerName && picked.sellerName !== picked.seller ? ` <span class="muted">@${esc(picked.seller)}</span>` : ''}</div>
+        <div class="mkt-pop-seller">${picked.isMine ? `<b class="is-mine">${picked.type === 'pokemon' ? 'Pokémon' : (picked.type === 'rocket_serum' ? 'Ống huyết thanh' : 'Mảnh bí kíp')} của bạn${picked.status === 'active' ? ' · đang rao bán' : ''}</b>` : `Người bán: <b>${esc(picked.sellerName || picked.seller)}</b>`}${!picked.isMine && picked.sellerName && picked.sellerName !== picked.seller ? ` <span class="muted">@${esc(picked.seller)}</span>` : ''}</div>
         <div class="mkt-pop-time${picked.status === 'active' ? '' : ' is-status'}">${esc(marketStatusLine(picked))}</div>
         <div class="mkt-pop-price tnum">${coinSvg} ${fmtNum(picked.price)} xu</div>
         ${popMsg ? `<p class="msg${marketState.okMsg ? ' ok' : ''}" role="alert">${esc(popMsg)}</p>` : ''}
@@ -6862,7 +6860,7 @@ function renderMarketDialog() {
         <span>Bán: <strong>${esc(selected?.name || 'chưa chọn')}</strong>${!isPkm && selected ? ` <span class="muted">× 1 ${isSerum ? 'ống' : 'mảnh'}</span>` : ''}</span>
         <span class="muted">Bán được nhận: <strong id="mktNetRecv"${priceOk ? '' : ' style="color:var(--bad-muted)"'}>${priceOk ? `${fmtNum(price - MARKET_FEE_COINS)} xu` : `Giá tối thiểu ${MARKET_MIN_PRICE} xu`}</strong></span>
       </div>
-      ${selected ? `<div class="mkt-sell-detail">${isPkm || isSerum ? marketDetailHtml(selected.sub) : marketBikipDetailHtml(selected.move)}</div>` : ''}
+      ${selected ? `<div class="mkt-sell-detail">${isPkm ? marketMonDetailHtml(selected) : (isSerum ? marketDetailHtml(selected.sub) : marketBikipDetailHtml(selected.move))}</div>` : ''}
       ${msgHtml}
       <div class="mkt-sell-row">
         <input id="mktPriceInput" class="tool-search tnum" type="number" inputmode="numeric" min="${MARKET_MIN_PRICE}" step="1" value="${esc(marketState.price)}" aria-label="Giá bán (xu)" placeholder="Giá ≥ ${MARKET_MIN_PRICE} xu">

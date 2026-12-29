@@ -638,7 +638,7 @@
           heading: 'Quy định Sàn trao đổi (Chợ)',
           bullets: [
             'Gồm 3 cửa: Pokémon, Mảnh Bí Kíp và Huyết Thanh R (Cỗ máy huyết thanh đã ghép không đăng bán).',
-            'Gian hàng Pokémon có sẵn bộ 3 khởi đầu Gen 1 (Bulbasaur, Charmander, Squirtle — Lv.1, bậc 1, 5 xu/con) do Hệ thống bán.',
+            'Bấm vào một Pokémon đang bán để xem cấp, tính cách, số sao và đủ 6 chỉ số trước khi mua.',
             'Đăng bán miễn phí, ví 0 xu vẫn đăng được. Bán được mới trừ 5 xu phí vào tiền bán (ví dụ bán 10 xu thì nhận 5 xu). Thu hồi hoặc hết hạn không mất phí; người mua không trả phí.',
             'Giá bán tối thiểu: 10 xu (tối đa 1.000.000 xu).',
             'Mỗi gian hàng treo tối đa 7 ngày; hết hạn mà chưa ai mua sẽ tự động trả đồ về kho người bán.',
