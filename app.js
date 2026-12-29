@@ -1,6 +1,6 @@
 // Cổng người chơi Poke3D Live — đăng ký bằng ID TikTok + mật khẩu, xác minh bằng mã bình luận, xem hồ sơ realtime.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261229r10';
+import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261229r11';
 
 const CFG = window.PKM_PORTAL_CONFIG || {};
 const $ = (id) => document.getElementById(id);
@@ -4618,7 +4618,7 @@ function getOwnedFormCounts() {
 
 function loadPokedex() {
   if (cxDexEntries || cxDexLoading) return cxDexLoading;
-  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261229r10').trim());
+  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261229r11').trim());
   cxDexLoading = fetch(`assets/pokedex.json?v=${dexVer}`)
     .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
     .then((rows) => {
@@ -6363,7 +6363,7 @@ document.addEventListener('click', (e) => {
   if (marketDoor) openMarketDialog(marketDoor.dataset.openMarket);
 });
 
-// ---- Sàn trao đổi Pokémon & Sàn trao đổi Mảnh Bí Kíp (Chợ dạng lưới gian hàng · Phí sàn 5 xu, giá ≥ 10 xu)
+// ---- Sàn trao đổi Pokémon & Sàn trao đổi Mảnh Bí Kíp (Chợ dạng lưới gian hàng · đăng miễn phí, bán được trừ 5 xu, giá ≥ 10 xu)
 const MARKET_LISTING_DAYS = 7;
 const MARKET_LISTING_TTL_MS = MARKET_LISTING_DAYS * 24 * 3600 * 1000;
 const marketExpiresAt = (l) => n0(l?.expiresAt) || (n0(l?.createdAt) + MARKET_LISTING_TTL_MS);
@@ -6378,7 +6378,7 @@ function marketTimeLeft(l) {
 const MARKET_PRICE_START = '50'; // giá điền sẵn khi mở ô đăng bán
 let marketState = { type: 'pokemon', tab: 'board', query: '', sort: 'newest', filter: 'all', selectedKey: '', price: MARKET_PRICE_START, pickId: '', error: '', okMsg: '' };
 
-// Chợ thật trên máy chủ (bảng market_listings): đăng bán trừ phí, mua trừ xu người mua & cộng ngay cho người bán.
+// Chợ thật trên máy chủ (bảng market_listings): đăng bán miễn phí, mua trừ xu người mua & cộng ngay cho người bán (trừ phí).
 // Đồ chuyển kho ngay trên máy chủ web, không cần bật live; live chỉ làm theo.
 const marketRemote = { active: [], mine: [], loaded: false, loading: false, error: '' };
 let marketBusy = false;
@@ -6424,6 +6424,7 @@ function marketRowView(r) {
     qty: 1,
     price: n0(r.price),
     fee: n0(r.fee) || MARKET_FEE_COINS,
+    feeOnSale: r.fee_on_sale === true, // false = gian hàng cũ, đã trả phí lúc đăng
     seller: r.seller_tid,
     sellerName: r.seller_name || r.seller_tid,
     buyer: r.buyer_tid || '',
@@ -6513,14 +6514,16 @@ function marketStatusLine(l) {
     return `Bạn đã mua · ${l.message || 'đã vào kho'}`;
   }
   if (l.status === 'sold') {
-    return l.sellerPaid ? `Đã bán cho @${l.buyer} · +${fmtNum(l.price)} xu đã vào ví`
-      : `Đã bán cho @${l.buyer} · +${fmtNum(l.price)} xu vào ví trong vài giây`;
+    const got = `+${fmtNum(l.price - (l.feeOnSale ? l.fee : 0))} xu`;
+    const cut = l.feeOnSale ? ` (đã trừ ${l.fee} xu phí)` : '';
+    return l.sellerPaid ? `Đã bán cho @${l.buyer} · ${got} đã vào ví${cut}`
+      : `Đã bán cho @${l.buyer} · ${got} vào ví trong vài giây${cut}`;
   }
   if (l.status === 'cancelled' || l.status === 'expired') {
     return `${MARKET_STATUS_VI[l.status]} · ${l.message || 'đã trả về kho'}`;
   }
   if (l.status === 'rejected' && l.isBought) return `Người bán không còn món này — đã hoàn bạn ${fmtNum(l.price)} xu.`;
-  if (l.status === 'rejected') return `Bị từ chối: ${l.message || 'máy live không nhận'} — đã hoàn ${l.fee || MARKET_FEE_COINS} xu phí.`;
+  if (l.status === 'rejected') return `Bị từ chối: ${l.message || 'máy live không nhận'} — ${l.feeOnSale ? 'bạn không mất phí' : `đã hoàn ${l.fee} xu phí`}.`;
   return MARKET_STATUS_VI[l.status] || l.status;
 }
 
@@ -6645,7 +6648,7 @@ async function marketCancel(listing) {
     if (error) throw error;
     marketRemote.active = marketRemote.active.filter((x) => x.id !== listing.id);
     marketRemote.mine = marketRemote.mine.map((x) => (x.id === listing.id ? { ...x, status: 'cancelled', delivery: 'done' } : x));
-    Object.assign(marketState, { pickId: '', error: '', okMsg: `Đã thu hồi "${listing.name}" về ${listing.type === 'pokemon' ? 'Box' : 'kho'}. Phí đăng ${listing.fee || MARKET_FEE_COINS} xu không hoàn.` });
+    Object.assign(marketState, { pickId: '', error: '', okMsg: `Đã thu hồi "${listing.name}" về ${listing.type === 'pokemon' ? 'Box' : 'kho'}.${listing.feeOnSale ? ' Bạn không mất phí.' : ` Phí đăng ${listing.fee} xu không hoàn.`}` });
   } catch (err) {
     Object.assign(marketState, { error: errText(err), okMsg: '' });
   } finally {
@@ -6673,10 +6676,6 @@ async function marketSubmitListing(selected, price) {
     });
     if (error) throw error;
     ok = true;
-    if (wallet) {
-      wallet.coins = Math.max(0, n0(wallet.coins) - MARKET_FEE_COINS);
-      applyWallet();
-    }
     marketState.okMsg = `Đã lên chợ "${selected.name}" giá ${fmtNum(price)} xu · hạn ${MARKET_LISTING_DAYS} ngày. Người khác mua được ngay, kể cả khi tắt live.`;
     Object.assign(marketState, { tab: 'board', filter: 'mine', pickId: '', selectedKey: '', price: MARKET_PRICE_START });
   } catch (err) {
@@ -6838,7 +6837,7 @@ function renderMarketDialog() {
         ${picked.status !== 'active' ? ''
           : picked.isMine
             ? `<button type="button" class="btn-block mkt-recall" data-mkt-cancel="${esc(picked.id)}"${marketBusy ? ' disabled' : ''}>Thu hồi, không bán nữa</button>
-              <div class="mkt-recall-note">Phí đăng ${picked.fee || MARKET_FEE_COINS} xu đã trả khi đăng bán, thu hồi không được hoàn.</div>`
+              <div class="mkt-recall-note">${picked.feeOnSale ? `Thu hồi không mất phí. Bán được thì bạn nhận ${fmtNum(picked.price - picked.fee)} xu (trừ ${picked.fee} xu phí).` : `Phí đăng ${picked.fee} xu đã trả khi đăng bán, thu hồi không được hoàn.`}</div>`
             : (picked.type === 'bikip' && bikipAlreadyUnlocked(picked.move)
               ? '<button type="button" class="ghost btn-block" disabled>Bạn đã mở khóa bí kíp này</button>'
               : `<button type="button" class="primary btn-block" data-mkt-buy="${esc(picked.id)}"${marketBusy ? ' disabled' : ''}>Mua ngay · ${fmtNum(picked.price)} xu</button>`)}
@@ -6861,15 +6860,15 @@ function renderMarketDialog() {
     <div class="mkt-sell-box">
       <div class="mkt-sell-head">
         <span>Bán: <strong>${esc(selected?.name || 'chưa chọn')}</strong>${!isPkm && selected ? ` <span class="muted">× 1 ${isSerum ? 'ống' : 'mảnh'}</span>` : ''}</span>
-        <span class="muted">Bán được nhận: <strong id="mktNetRecv"${priceOk ? '' : ' style="color:var(--bad-muted)"'}>${priceOk ? `${fmtNum(price)} xu` : `Giá tối thiểu ${MARKET_MIN_PRICE} xu`}</strong></span>
+        <span class="muted">Bán được nhận: <strong id="mktNetRecv"${priceOk ? '' : ' style="color:var(--bad-muted)"'}>${priceOk ? `${fmtNum(price - MARKET_FEE_COINS)} xu` : `Giá tối thiểu ${MARKET_MIN_PRICE} xu`}</strong></span>
       </div>
       ${selected ? `<div class="mkt-sell-detail">${isPkm || isSerum ? marketDetailHtml(selected.sub) : marketBikipDetailHtml(selected.move)}</div>` : ''}
       ${msgHtml}
       <div class="mkt-sell-row">
         <input id="mktPriceInput" class="tool-search tnum" type="number" inputmode="numeric" min="${MARKET_MIN_PRICE}" step="1" value="${esc(marketState.price)}" aria-label="Giá bán (xu)" placeholder="Giá ≥ ${MARKET_MIN_PRICE} xu">
-        <button type="button" class="primary btn-sm" id="btnMktListSubmit"${marketBusy ? ' disabled' : ''}>Đăng bán · trả ${MARKET_FEE_COINS} xu</button>
+        <button type="button" class="primary btn-sm" id="btnMktListSubmit"${marketBusy ? ' disabled' : ''}>Đăng bán miễn phí</button>
       </div>
-      <div class="mkt-sell-note">Phí đăng ${MARKET_FEE_COINS} xu/lần, không hoàn. ${isPkm ? 'Pokémon' : (isSerum ? 'Ống huyết thanh' : 'Mảnh')} rời ${isPkm ? 'Box' : 'kho'} trong lúc rao bán; bán được thì nhận đủ giá, sau ${MARKET_LISTING_DAYS} ngày chưa bán thì tự trở về.</div>
+      <div class="mkt-sell-note">Đăng miễn phí, bán được mới trừ ${MARKET_FEE_COINS} xu. ${isPkm ? 'Pokémon' : (isSerum ? 'Ống huyết thanh' : 'Mảnh')} rời ${isPkm ? 'Box' : 'kho'} trong lúc rao bán; sau ${MARKET_LISTING_DAYS} ngày chưa bán thì tự trở về, không mất phí.</div>
     </div>` : `<p class="muted mkt-empty">${isPkm
       ? 'Box chưa có Pokémon nào để bán (chỉ bán Pokémon trong Box — chuyển từ Túi vào Box bằng lệnh "xep" trên live).'
       : (isSerum
@@ -6882,11 +6881,11 @@ function renderMarketDialog() {
     <div class="mkt-head">
       <div>
         <h2>${esc(title)}</h2>
-        <div class="mkt-rules">Phí đăng ${MARKET_FEE_COINS} xu/lần · Giá tối thiểu ${MARKET_MIN_PRICE} xu · Tối đa ${MARKET_LISTING_DAYS} ngày</div>
+        <div class="mkt-rules">Đăng miễn phí · Bán được trừ ${MARKET_FEE_COINS} xu · Giá tối thiểu ${MARKET_MIN_PRICE} xu · Tối đa ${MARKET_LISTING_DAYS} ngày</div>
       </div>
       <button type="button" class="ghost btn-sm" data-mkt-close aria-label="Đóng">✕</button>
     </div>
-    <div class="mkt-promo-banner" role="note">🎉 <b>Tuần lễ mua bán</b> — phí trao đổi còn <b>${MARKET_FEE_COINS} xu</b>!</div>
+    <div class="mkt-promo-banner" role="note">🎉 <b>Đăng bán miễn phí</b> — bán được mới trừ <b>${MARKET_FEE_COINS} xu</b>!</div>
     <div class="mkt-tabs" role="tablist">
       <button type="button" class="fchip${marketState.tab === 'board' && marketState.filter !== 'mine' ? ' on' : ''}" data-mkt-tab="board">Đang bán (${allListings.length})</button>
       <button type="button" class="fchip${marketState.tab === 'board' && marketState.filter === 'mine' ? ' on' : ''}" data-mkt-mine>Của tôi (${myListings.length})</button>
@@ -6934,7 +6933,7 @@ $('marketDialog')?.addEventListener('input', (e) => {
   const ok = price >= MARKET_MIN_PRICE;
   const netEl = $('mktNetRecv');
   if (netEl) {
-    netEl.textContent = ok ? `${fmtNum(price)} xu` : `Giá tối thiểu ${MARKET_MIN_PRICE} xu`;
+    netEl.textContent = ok ? `${fmtNum(price - MARKET_FEE_COINS)} xu` : `Giá tối thiểu ${MARKET_MIN_PRICE} xu`;
     netEl.style.color = ok ? 'var(--ok-muted)' : 'var(--bad-muted)';
   }
 });
@@ -7027,12 +7026,6 @@ $('marketDialog')?.addEventListener('click', (e) => {
     }
     if (!Number.isFinite(price) || price < MARKET_MIN_PRICE) {
       marketState.error = `Giá bán không được thấp hơn ${MARKET_MIN_PRICE} xu! Vui lòng đặt tối thiểu ${MARKET_MIN_PRICE} xu.`;
-      marketState.okMsg = '';
-      renderMarketDialog();
-      return;
-    }
-    if (currentCoins < MARKET_FEE_COINS) {
-      marketState.error = `Cần ${MARKET_FEE_COINS} xu phí đăng (hiện có ${fmtNum(currentCoins)} xu). Hãy vào Quyên góp để ủng hộ thêm nhé!`;
       marketState.okMsg = '';
       renderMarketDialog();
       return;

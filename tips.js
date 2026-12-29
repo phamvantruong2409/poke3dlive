@@ -306,7 +306,7 @@
     { id: 'rank-ba-con', cx: 'types', title: 'Ba con đi Rank đừng cùng sợ một hệ',
       text: 'Mỗi đội Rank có ba con. Nếu cả ba cùng yếu trước một hệ, đối thủ chỉ cần một con là quét sạch. Mở bảng khắc hệ kiểm tra đội của bạn trước khi đăng ký.' },
     { id: 'cho-lich-su', link: 'market', title: 'Xem giá thật trước khi mua bán ở Chợ',
-      text: 'Vào Cửa hàng → Chợ → Lịch sử trao đổi để xem món đó đã bán giá bao nhiêu. Đăng bán tốn 5 xu mỗi lần và không hoàn lại, nên định giá cho chắc rồi hãy đăng.' },
+      text: 'Vào Cửa hàng → Chợ → Lịch sử trao đổi để xem món đó đã bán giá bao nhiêu. Đăng bán miễn phí, bán được mới trừ 5 xu, nên ví 0 xu vẫn cứ đăng.' },
     { id: 'manh-bikip', link: 'bikip', title: 'Mảnh Bí kíp thừa đừng bỏ phí',
       text: 'Gom đủ 5 mảnh cùng loại (Bí kíp huyền thoại cần 10 mảnh) là mở khóa vĩnh viễn. Sau đó bắt Boss vẫn rơi thêm: đó là mảnh thừa, đăng bán ở Chợ cho người đang thiếu.' },
     { id: 'snatch', cx: 'moves', title: 'Cướp luôn phần sức mạnh đối thủ vừa tăng',

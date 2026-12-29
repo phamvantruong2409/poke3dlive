@@ -630,7 +630,7 @@
       cat: 'web',
       icon: '🏪',
       title: 'Sàn trao đổi, Điểm danh & Xu',
-      short: 'Phí đăng bán 5 xu, giá tối thiểu 10 xu, hạn 7 ngày, 3 gian hàng Chợ, điểm danh hằng ngày và quy đổi xu.',
+      short: 'Đăng bán miễn phí, bán được trừ 5 xu, giá tối thiểu 10 xu, hạn 7 ngày, 3 gian hàng Chợ, điểm danh hằng ngày và quy đổi xu.',
       tags: ['chợ', 'sàn trao đổi', 'lịch sử trao đổi', 'market', 'phí', '5 xu', '7 ngày', 'điểm danh', 'xu', 'ủng hộ', 'nạp'],
       intro: 'Sàn trao đổi giúp người chơi mua bán trực tiếp Pokémon, Mảnh Bí Kíp và Ống Huyết Thanh R bằng xu.',
       sections: [
@@ -639,7 +639,7 @@
           bullets: [
             'Gồm 3 cửa: Pokémon, Mảnh Bí Kíp và Huyết Thanh R (Cỗ máy huyết thanh đã ghép không đăng bán).',
             'Gian hàng Pokémon có sẵn bộ 3 khởi đầu Gen 1 (Bulbasaur, Charmander, Squirtle — Lv.1, bậc 1, 5 xu/con) do Hệ thống bán.',
-            'Xem chợ và mua hàng không tốn phí đăng. Phí đăng bán: 5 xu/lần (không hoàn lại kể cả khi thu hồi hoặc hết hạn).',
+            'Đăng bán miễn phí, ví 0 xu vẫn đăng được. Bán được mới trừ 5 xu phí vào tiền bán (ví dụ bán 10 xu thì nhận 5 xu). Thu hồi hoặc hết hạn không mất phí; người mua không trả phí.',
             'Giá bán tối thiểu: 10 xu (tối đa 1.000.000 xu).',
             'Mỗi gian hàng treo tối đa 7 ngày; hết hạn mà chưa ai mua sẽ tự động trả đồ về kho người bán.',
             'Mọi giao dịch đã bán đều công khai ở Cửa hàng → Chợ → Lịch sử trao đổi: món đồ, giá, ID người bán, ID người mua, giờ bán. Bấm vào một ID để xem mọi giao dịch của người đó.',
@@ -648,7 +648,7 @@
         {
           heading: 'Xu & Điểm danh hằng ngày',
           bullets: [
-            'Quy đổi: 1 xu = 1.000đ. Gói ưu đãi ủng hộ lần đầu: 50 xu chỉ 20.000đ (mỗi tài khoản 1 lần).',
+            'Quy đổi: 1 xu = 1.000đ.',
             'Nếu chuyển khoản đúng số tiền và nội dung, xu vẫn được cộng tự động khi tiền về.',
             'Vào mục Điểm danh ở thanh dưới trang chủ mỗi ngày để nhận quà miễn phí (Bóng, Kẹo EXP, Đá Đổi Tính Cách, Thẻ Đổi Chiêu, Rương Bí Kíp).',
           ],
