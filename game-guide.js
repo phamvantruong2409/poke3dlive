@@ -640,7 +640,6 @@
             'Gian hàng Pokémon có sẵn bộ 3 khởi đầu Gen 1 (Bulbasaur, Charmander, Squirtle — Lv.1, bậc 1, 5 xu/con) do Hệ thống bán.',
             'Xem chợ và mua hàng không tốn phí đăng. Phí đăng bán: 5 xu/lần (không hoàn lại kể cả khi thu hồi hoặc hết hạn).',
             'Giá bán tối thiểu: 10 xu (tối đa 1.000.000 xu).',
-            'Chợ chỉ mở cho tài khoản đã vào live chơi ít nhất 1 lần. Tài khoản mới tạo cần chờ thêm đủ 24 giờ.',
             'Mỗi gian hàng treo tối đa 7 ngày; hết hạn mà chưa ai mua sẽ tự động trả đồ về kho người bán.',
             'Mọi giao dịch đã bán đều công khai ở Cửa hàng → Chợ → Lịch sử trao đổi: món đồ, giá, ID người bán, ID người mua, giờ bán. Bấm vào một ID để xem mọi giao dịch của người đó.',
           ],

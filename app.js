@@ -1,6 +1,6 @@
 // Cổng người chơi Poke3D Live — đăng ký bằng ID TikTok + mật khẩu, xác minh bằng mã bình luận, xem hồ sơ realtime.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261229r8';
+import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261229r9';
 
 const CFG = window.PKM_PORTAL_CONFIG || {};
 const $ = (id) => document.getElementById(id);
@@ -548,7 +548,6 @@ let lastProfileStamp = '';
 let lastProfileId = '';
 let myId = '';
 let myUserId = '';
-let myAccCreatedAt = ''; // player_accounts.created_at: tài khoản mới chưa đủ 24 giờ thì chợ khoá
 let boardChannel = null;
 let boardTimer = null;
 let lastBoard = null;
@@ -964,7 +963,6 @@ async function route() {
     }
     myId = acc.tiktok_id;
     myUserId = uid;
-    myAccCreatedAt = acc.created_at || '';
     const nav = readSavedNav();
     activeBoxTab = nav.boxTab;
     cxTab = nav.cxTab;
@@ -1910,7 +1908,6 @@ function flushDirtyTab(target) {
 }
 
 function renderProfile(tiktokId, row) {
-  const neededLive = marketNeedLive();
   lastProfileId = tiktokId;
   lastProfileStamp = row?.updated_at || '';
   lastProfileRow = row || null;
@@ -1984,11 +1981,6 @@ function renderProfile(tiktokId, row) {
   else profileDirty.bikip = true;
 
   refreshBag();
-  // Vừa vào live chơi lần đầu (hồ sơ có ảnh TikTok) → mở khoá chợ ngay, không cần tải lại trang.
-  if (marketNeedLive() !== neededLive) {
-    if (!$('tabShop')?.hidden) renderShop();
-    if ($('marketDialog')?.open) renderMarketDialog();
-  }
   if ($('championDialog')?.open && !champion.busy) refreshChampion();
   if ($('challengeDialog')?.open && !challenge.busy) renderChallenge();
   if (activeProfileTab === 'research' && window.PKM_RESEARCH_ON && !rsState.busy) renderResearch();
@@ -4619,7 +4611,7 @@ function getOwnedFormCounts() {
 
 function loadPokedex() {
   if (cxDexEntries || cxDexLoading) return cxDexLoading;
-  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261229r8').trim());
+  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261229r9').trim());
   cxDexLoading = fetch(`assets/pokedex.json?v=${dexVer}`)
     .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
     .then((rows) => {
@@ -5693,16 +5685,10 @@ function renderShop() {
       </span>
     </button>`;
   }).join('');
-  const mkLock = marketLockUntil();
-  const lockNote = $('mkLockNote');
-  if (lockNote) {
-    lockNote.hidden = !mkLock;
-    lockNote.innerHTML = mkLock ? marketLockHtml(mkLock) : '';
-  }
   $('shopMarkets').innerHTML = SHOP_MARKETS.map((x) => `
-    <button type="button" class="mk-door tone-${x.tone}${mkLock ? ' is-locked' : ''}" data-open-market="${x.type}" aria-haspopup="dialog" aria-label="${mkLock ? `Sàn ${x.name} đang khoá` : `Vào sàn ${x.name}`}">
+    <button type="button" class="mk-door tone-${x.tone}" data-open-market="${x.type}" aria-haspopup="dialog" aria-label="Vào sàn ${x.name}">
       <span class="mk-door-art" aria-hidden="true">${shopArtHtml(x)}</span>
-      <span class="mk-door-text"><b>${x.name}</b><span>${mkLock ? '🔒 Đang khoá' : 'Vào sàn ›'}</span></span>
+      <span class="mk-door-text"><b>${x.name}</b><span>Vào sàn ›</span></span>
     </button>`).join('');
   applyShopCat();
 }
@@ -6382,7 +6368,8 @@ function marketTimeLeft(l) {
   if (h >= 1) return `Còn ${h} giờ`;
   return `Còn ${Math.max(1, Math.floor(ms / 60e3))} phút`;
 }
-let marketState = { type: 'pokemon', tab: 'board', query: '', sort: 'newest', filter: 'all', selectedKey: '', pickId: '', error: '', okMsg: '' };
+const MARKET_PRICE_START = '50'; // giá điền sẵn khi mở ô đăng bán
+let marketState = { type: 'pokemon', tab: 'board', query: '', sort: 'newest', filter: 'all', selectedKey: '', price: MARKET_PRICE_START, pickId: '', error: '', okMsg: '' };
 
 // Chợ thật trên máy chủ (bảng market_listings): đăng bán trừ phí, mua trừ xu người mua & cộng ngay cho người bán.
 // Đồ chuyển kho ngay trên máy chủ web, không cần bật live; live chỉ làm theo.
@@ -6485,7 +6472,7 @@ async function loadMarketRemote() {
   } finally {
     if (seq === marketLoadSeq) marketRemote.loading = false;
   }
-  if ($('marketDialog')?.open) renderMarketDialog();
+  refreshMarketDialog();
 }
 
 function stallImgAttr(item) {
@@ -6638,7 +6625,7 @@ async function marketBuy(listing) {
       loadMarketRemote(),
       myId ? loadProfile(myId, { force: true }) : null,
       loadWallet({ force: !ok }),
-    ]).then(() => { if ($('marketDialog')?.open) renderMarketDialog(); });
+    ]).then(refreshMarketDialog);
   }
 }
 
@@ -6661,7 +6648,7 @@ async function marketCancel(listing) {
     void Promise.all([
       loadMarketRemote(),
       myId ? loadProfile(myId, { force: true }) : null,
-    ]).then(() => { if ($('marketDialog')?.open) renderMarketDialog(); });
+    ]).then(refreshMarketDialog);
   }
 }
 
@@ -6685,7 +6672,7 @@ async function marketSubmitListing(selected, price) {
       applyWallet();
     }
     marketState.okMsg = `Đã lên chợ "${selected.name}" giá ${fmtNum(price)} xu · hạn ${MARKET_LISTING_DAYS} ngày. Người khác mua được ngay, kể cả khi tắt live.`;
-    Object.assign(marketState, { tab: 'board', filter: 'mine', pickId: '' });
+    Object.assign(marketState, { tab: 'board', filter: 'mine', pickId: '', selectedKey: '', price: MARKET_PRICE_START });
   } catch (err) {
     Object.assign(marketState, { error: errText(err), okMsg: '' });
   } finally {
@@ -6695,7 +6682,7 @@ async function marketSubmitListing(selected, price) {
       loadMarketRemote(),
       myId ? loadProfile(myId, { force: true }) : null,
       loadWallet({ force: !ok }),
-    ]).then(() => { if ($('marketDialog')?.open) renderMarketDialog(); });
+    ]).then(refreshMarketDialog);
   }
 }
 
@@ -6738,35 +6725,22 @@ function marketBikipDetailHtml(move) {
     ${users.length ? `<span class="mkt-bk-users">Dùng cho: <b>${esc(users.slice(0, 4).join(', '))}</b>${users.length > 4 ? ` +${users.length - 4}` : ''}</span>` : ''}`;
 }
 
-// Tài khoản mới: chưa đủ 24 giờ kể từ lúc ID gắn vào tài khoản thì chợ khoá (máy chủ cũng chặn: market_unlock_at
-// trong supabase/portal-market.sql). Mọi thứ khác vẫn dùng bình thường.
-const MARKET_NEW_ACCOUNT_MS = 24 * 3600 * 1000;
-// Tài khoản chưa từng vào live chơi (hồ sơ chưa có ảnh TikTok do máy live đẩy lên) thì chợ cũng khoá, vào live 1 lần là mở.
-// Máy chủ chặn bằng tiktok_been_live (portal-schema.sql). Hồ sơ chưa tải xong → chưa kết luận, để máy chủ quyết.
-function marketNeedLive() {
-  return Boolean(myId && lastProfileId === myId && lastProfileRow && !lastProfileRow.avatar_url);
-}
-// 0 = chợ mở · số ms = giờ mở · Infinity = khoá tới khi vào live chơi lần đầu (không có giờ mở).
-function marketLockUntil() {
-  if (marketNeedLive()) return Infinity;
-  const t = Date.parse(myAccCreatedAt || '');
-  if (!myId || !Number.isFinite(t)) return 0;
-  const until = t + MARKET_NEW_ACCOUNT_MS;
-  return until > Date.now() ? until : 0;
-}
-function marketLockHtml(until) {
-  if (until === Infinity) {
-    return `<b class="mkt-lock-title">🔒 Chợ đang khoá</b>
-    <span>Tài khoản này chưa vào live chơi lần nào. Vào live, chat <b>vao</b> để chơi 1 lần là chợ tự mở. Mọi thứ khác vẫn dùng bình thường.</span>`;
+// Vẽ lại do máy tự tải dữ liệu (15 giây một lần), không phải do người chơi bấm. Đang gõ giá thì để yên ô nhập,
+// chỉ cập nhật số đếm: vẽ lại là mất bàn phím giữa chừng. Đang gõ ô tìm kiếm thì vẽ xong trả lại con trỏ.
+function refreshMarketDialog() {
+  if (!$('marketDialog')?.open) return;
+  const typing = document.activeElement;
+  if (typing?.id === 'mktPriceInput') {
+    $('marketDetail').querySelector('[data-mkt-tab="board"]').textContent = `Đang bán (${getAllMarketListings(marketState.type).length})`;
+    $('marketDetail').querySelector('[data-mkt-mine]').textContent = `Của tôi (${getMyMarketListings(marketState.type).length})`;
+    return;
   }
-  const mins = Math.max(1, Math.ceil((until - Date.now()) / 60000));
-  const h = Math.floor(mins / 60);
-  const m = mins % 60;
-  const left = h ? `${h} giờ${m ? ` ${m} phút` : ''}` : `${m} phút`;
-  const at = new Date(until).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
-  return `<b class="mkt-lock-title">🔒 Chợ đang khoá</b>
-    <span>Tài khoản mới tạo cần chờ đủ 24 giờ mới được mua bán trên chợ. Mọi thứ khác vẫn dùng bình thường.</span>
-    <span class="mkt-lock-time">Mở lúc <b>${esc(at)}</b> · còn <b>${esc(left)}</b></span>`;
+  const caret = typing?.id === 'mktSearch' ? typing.selectionStart : null;
+  renderMarketDialog();
+  if (caret !== null) {
+    $('mktSearch')?.focus();
+    $('mktSearch')?.setSelectionRange(caret, caret);
+  }
 }
 
 function renderMarketDialog() {
@@ -6779,21 +6753,12 @@ function renderMarketDialog() {
       <p class="muted mkt-empty">Đăng nhập tài khoản đã gắn ID TikTok để mua bán trên chợ.</p>`;
     return;
   }
-  const mkLock = marketLockUntil();
-  if (mkLock) {
-    host.innerHTML = `
-      <div class="mkt-head"><div><h2>Chợ Trao Đổi</h2></div>
-        <button type="button" class="ghost btn-sm" data-mkt-close aria-label="Đóng">✕</button></div>
-      <div class="mkt-lock" role="note">${marketLockHtml(mkLock)}</div>`;
-    return;
-  }
   const isPkm = marketState.type === 'pokemon';
   const isSerum = marketState.type === 'rocket_serum';
   const title = isPkm ? 'Chợ Trao Đổi Pokémon' : (isSerum ? 'Chợ Trao Đổi Huyết Thanh Rocket' : 'Chợ Trao Đổi Mảnh Bí Kíp');
   const items = getMarketInventory(marketState.type);
-  if (!items.some((x) => x.key === marketState.selectedKey)) {
-    marketState.selectedKey = items[0]?.key || '';
-  }
+  // Chưa chọn gì thì trỏ sẵn món đầu. Món đã chọn mà vừa rời kho thì KHÔNG tự nhảy sang món khác (dễ bán nhầm), phải chọn lại.
+  if (!marketState.selectedKey) marketState.selectedKey = items[0]?.key || '';
   const selected = items.find((x) => x.key === marketState.selectedKey) || null;
   const allListings = getAllMarketListings(marketState.type);
   const myListings = getMyMarketListings(marketState.type);
@@ -6874,7 +6839,9 @@ function renderMarketDialog() {
       </div>
     </div>` : '';
 
-  const net = 50;
+  const price = Math.floor(Number(marketState.price) || 0);
+  const priceOk = price >= MARKET_MIN_PRICE;
+  const msgHtml = `<p class="msg${marketState.okMsg ? ' ok' : ''}" id="mktMsg" role="alert">${popHtml ? '' : esc(marketState.error || marketState.okMsg)}</p>`;
   const sellBody = items.length ? `
     <div class="mkt-cells is-sell">
       ${items.map((it) => `
@@ -6887,12 +6854,13 @@ function renderMarketDialog() {
     </div>
     <div class="mkt-sell-box">
       <div class="mkt-sell-head">
-        <span>Bán: <strong>${esc(selected?.name || '—')}</strong>${!isPkm && selected ? ` <span class="muted">× 1 ${isSerum ? 'ống' : 'mảnh'}</span>` : ''}</span>
-        <span class="muted">Bán được nhận: <strong id="mktNetRecv">${net} xu</strong></span>
+        <span>Bán: <strong>${esc(selected?.name || 'chưa chọn')}</strong>${!isPkm && selected ? ` <span class="muted">× 1 ${isSerum ? 'ống' : 'mảnh'}</span>` : ''}</span>
+        <span class="muted">Bán được nhận: <strong id="mktNetRecv"${priceOk ? '' : ' style="color:var(--bad-muted)"'}>${priceOk ? `${fmtNum(price)} xu` : `Giá tối thiểu ${MARKET_MIN_PRICE} xu`}</strong></span>
       </div>
       ${selected ? `<div class="mkt-sell-detail">${isPkm || isSerum ? marketDetailHtml(selected.sub) : marketBikipDetailHtml(selected.move)}</div>` : ''}
+      ${msgHtml}
       <div class="mkt-sell-row">
-        <input id="mktPriceInput" class="tool-search tnum" type="number" min="${MARKET_MIN_PRICE}" step="1" value="50" aria-label="Giá bán (xu)" placeholder="Giá ≥ ${MARKET_MIN_PRICE} xu">
+        <input id="mktPriceInput" class="tool-search tnum" type="number" inputmode="numeric" min="${MARKET_MIN_PRICE}" step="1" value="${esc(marketState.price)}" aria-label="Giá bán (xu)" placeholder="Giá ≥ ${MARKET_MIN_PRICE} xu">
         <button type="button" class="primary btn-sm" id="btnMktListSubmit"${marketBusy ? ' disabled' : ''}>Đăng bán · trả ${MARKET_FEE_COINS} xu</button>
       </div>
       <div class="mkt-sell-note">Phí đăng ${MARKET_FEE_COINS} xu/lần, không hoàn. ${isPkm ? 'Pokémon' : (isSerum ? 'Ống huyết thanh' : 'Mảnh')} rời ${isPkm ? 'Box' : 'kho'} trong lúc rao bán; bán được thì nhận đủ giá, sau ${MARKET_LISTING_DAYS} ngày chưa bán thì tự trở về.</div>
@@ -6919,7 +6887,7 @@ function renderMarketDialog() {
       <button type="button" class="fchip${marketState.tab === 'sell' ? ' on' : ''}" data-mkt-tab="sell">+ Đăng bán (${items.length})</button>
     </div>
     ${marketState.tab === 'board' ? boardBody : sellBody}
-    <p class="msg${marketState.okMsg ? ' ok' : ''}" id="mktMsg" role="alert">${popHtml ? '' : esc(marketState.error || marketState.okMsg)}</p>
+    ${marketState.tab === 'sell' && items.length ? '' : msgHtml}
     ${popHtml}
   `;
   host.dataset.tab = marketState.tab;
@@ -6930,7 +6898,7 @@ function renderMarketDialog() {
 function openMarketDialog(type) {
   const dlg = $('marketDialog');
   if (!dlg) return;
-  marketState = { type, tab: 'board', query: '', sort: 'newest', filter: 'all', selectedKey: '', pickId: '', error: '', okMsg: '' };
+  marketState = { type, tab: 'board', query: '', sort: 'newest', filter: 'all', selectedKey: '', price: MARKET_PRICE_START, pickId: '', error: '', okMsg: '' };
   renderMarketDialog();
   if (!dlg.open) dlg.showModal();
   void loadMarketRemote();
@@ -6955,6 +6923,7 @@ $('marketDialog')?.addEventListener('input', (e) => {
     return;
   }
   if (e.target?.id !== 'mktPriceInput') return;
+  marketState.price = e.target.value;
   const price = Math.floor(Number(e.target.value) || 0);
   const ok = price >= MARKET_MIN_PRICE;
   const netEl = $('mktNetRecv');
@@ -7073,7 +7042,7 @@ $('marketDialog')?.addEventListener('click', (e) => {
   }
 });
 
-// ---- Lịch sử trao đổi công khai (mục Chợ): mọi giao dịch đã bán, ai đăng nhập cũng xem được, kể cả khi chợ đang khoá với mình.
+// ---- Lịch sử trao đổi công khai (mục Chợ): mọi giao dịch đã bán, ai đăng nhập cũng xem được.
 // Máy chủ: market_history trong supabase/portal-market.sql (chỉ đọc). Đang mở mục Chợ thì tự làm mới 30 giây / lần.
 const MARKET_HIST_PAGE = 30;
 const MARKET_HIST_REFRESH_MS = 30000;
