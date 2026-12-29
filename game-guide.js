@@ -380,16 +380,17 @@
       cat: 'items',
       img: 'assets/shop/bikip-shard.webp',
       title: 'Bí kíp & Mảnh Bí kíp',
-      short: 'Thu thập đủ 10 mảnh để mở khóa chiêu Bí kíp vĩnh viễn, cách gắn và trao đổi mảnh.',
-      tags: ['bí kíp', 'bikip', 'mảnh', '10 mảnh', 'chiêu', 'rương'],
+      short: 'Gom đủ 5 mảnh (huyền thoại 10 mảnh) để mở khóa chiêu Bí kíp vĩnh viễn, cách gắn và trao đổi mảnh.',
+      tags: ['bí kíp', 'bikip', 'mảnh', '5 mảnh', '10 mảnh', 'mảnh thừa', 'chiêu', 'rương'],
       intro: 'Bí kíp là các chiêu thức đặc biệt (có gắn dấu ★) chỉ học được khi bạn mở khóa đủ mảnh cho tài khoản.',
       sections: [
         {
           heading: 'Cách kiếm & mở khóa',
           bullets: [
-            'Mỗi chiêu Bí kíp cần đủ 10 mảnh cùng loại để mở khóa vĩnh viễn cho toàn bộ tài khoản.',
+            'Bí kíp thường cần 5 mảnh cùng loại, Bí kíp huyền thoại cần 10 mảnh. Đủ mảnh là mở khóa vĩnh viễn cho toàn bộ tài khoản.',
             'Kiếm mảnh qua: Hành trình thu phục, mở Rương Mảnh Bí Kíp (30 xu/rương = 3 mảnh ngẫu nhiên), thưởng Top tuần Rank, hoặc mua lại mảnh lẻ ở Chợ → Mảnh Bí Kíp.',
-            'Mảnh Bí kíp chưa dùng có thể đăng bán trên Chợ trao đổi.',
+            'Mở khóa rồi mà nhận thêm mảnh thì được tích thành mảnh thừa. Bắt Boss khi đã mở hết Bí kíp của tuyến đó vẫn rơi mảnh thừa.',
+            'Mảnh đang gom và mảnh thừa đều đăng bán được: Cửa hàng → Chợ → Mảnh Bí Kíp. Bán mảnh thừa không làm mất Bí kíp đã mở.',
           ],
         },
         {

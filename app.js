@@ -1,6 +1,6 @@
 // Cổng người chơi Poke3D Live — đăng ký bằng ID TikTok + mật khẩu, xác minh bằng mã bình luận, xem hồ sơ realtime.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261229r9';
+import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261229r10';
 
 const CFG = window.PKM_PORTAL_CONFIG || {};
 const $ = (id) => document.getElementById(id);
@@ -727,7 +727,7 @@ const ERR_VI = {
   market_limit: 'Bạn đang có tối đa 12 gian hàng — thu hồi bớt rồi đăng tiếp.',
   mon_not_in_box: 'Pokémon không còn trong Box (chỉ bán được Pokémon trong Box).',
   already_listed: 'Pokémon này đang được rao bán.',
-  no_shard: 'Không còn mảnh bí kíp để bán (bí kíp đã mở khóa không bán mảnh được).',
+  no_shard: 'Không còn mảnh bí kíp để bán (bí kíp đã mở khóa chỉ bán được mảnh thừa).',
   invalid_price: 'Giá phải từ 10 xu trở lên.',
   invalid_system_mon: 'Pokémon hệ thống không hợp lệ.',
   listing_gone: 'Gian hàng không còn (đã bán, đã thu hồi hoặc hết hạn).',
@@ -1655,7 +1655,7 @@ function renderBikipList(bikips) {
       <img src="${bikipIcon(x.move)}" alt="" loading="lazy">
       <div class="bk-name">${esc(c?.n || x.name)}</div>
       ${meta ? `<div class="bk-meta">${meta}</div>` : ''}
-      <div class="bk-sub">${x.unlocked ? 'Đã mở' : `${x.shards}/${x.required} mảnh`}</div>
+      <div class="bk-sub">${x.unlocked ? `Đã mở${n0(x.spare) ? ` · dư ${n0(x.spare)}` : ''}` : `${x.shards}/${x.required} mảnh`}</div>
       ${x.unlocked ? '' : `<div class="sbar"><i style="width:${Math.round((x.shards / Math.max(1, x.required)) * 100)}%"></i></div>`}
     </button>`;
   }).join('') : '<div class="empty-filter">Không có bí kíp nào trong mục này.</div>';
@@ -4340,7 +4340,7 @@ function renderBikipDetail(move, pickDex = null) {
     return s[3] ? fk === s[3] : !formRows.has(fk);
   });
   const species = (c?.s || []).slice().sort((a, b) => isOwned(b) - isOwned(a));
-  const status = item ? (item.unlocked ? '<span class="stars">Đã mở</span>' : `${item.shards}/${item.required} mảnh`) : '';
+  const status = item ? (item.unlocked ? `<span class="stars">Đã mở</span>${n0(item.spare) ? ` · Dư ${n0(item.spare)} mảnh` : ''}` : `${item.shards}/${item.required} mảnh`) : '';
   const mvType = c?.t || fx?.t || '';
   const mvCat = c?.c || fx?.c || 'special';
   const mvPow = c?.p || fx?.p || 0;
@@ -4384,6 +4384,7 @@ function renderBikipDetail(move, pickDex = null) {
           ${mvType ? `<div class="types"><span>${typeIcon(mvType)}${esc(TYPE_VI[mvType] || mvType)}</span></div>` : ''}
         </div>
       </div>
+      ${item?.unlocked && n0(item.spare) ? `<button type="button" class="ghost btn-block" data-bk-sell="${esc(move)}">Bán mảnh thừa ở Chợ (${n0(item.spare)}) ›</button>` : ''}
       ${effectHtml}
       <h3>Pokémon học được · ${species.length}</h3>
       ${species.length ? `<div class="learners">${species.map((s) => {
@@ -4417,6 +4418,12 @@ $('pBikip').addEventListener('click', (e) => {
 });
 $('bkDialog').addEventListener('click', (e) => {
   if (e.target === $('bkDialog') || e.target.closest('[data-close]')) { $('bkDialog').close(); return; }
+  const sell = e.target.closest('[data-bk-sell]');
+  if (sell) {
+    $('bkDialog').close();
+    openMarketDialog('bikip', { tab: 'sell', selectedKey: sell.dataset.bkSell });
+    return;
+  }
   const ln = e.target.closest('.ln[data-dex]');
   if (ln && openBk) {
     renderBikipDetail(openBk, ln.classList.contains('on') ? null : ln.dataset.dex);
@@ -4611,7 +4618,7 @@ function getOwnedFormCounts() {
 
 function loadPokedex() {
   if (cxDexEntries || cxDexLoading) return cxDexLoading;
-  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261229r9').trim());
+  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261229r10').trim());
   cxDexLoading = fetch(`assets/pokedex.json?v=${dexVer}`)
     .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
     .then((rows) => {
@@ -6550,10 +6557,9 @@ function getMarketInventory(type) {
         imgAttr: `src="${esc(rx.serumIcon)}"`,
       }));
   }
-  // Đồ đã đăng bán đã rời hồ sơ. Bí kíp đã mở khóa không bán mảnh được.
+  // Đồ đã đăng bán đã rời hồ sơ. Bí kíp đã mở khóa chỉ bán được mảnh thừa (nhận thêm sau khi đủ bộ).
   return bikipItems(d.bikip)
-    .filter((b) => !b.unlocked)
-    .map((b) => ({ ...b, avail: n0(b.shards) }))
+    .map((b) => ({ ...b, avail: n0(b.unlocked ? b.spare : b.shards) }))
     .filter((b) => b.avail > 0)
     .map((b) => {
       const cat = BIKIP[b.move];
@@ -6562,8 +6568,8 @@ function getMarketInventory(type) {
         move: b.move,
         legendary: Boolean(cat?.l),
         name: `Mảnh ${cat?.n || b.name}`,
-        sub: `${cat?.l ? 'Huyền thoại · ' : ''}Đang có ${b.shards}/${b.required} mảnh`,
-        short: `Có ${b.avail} mảnh`,
+        sub: `${cat?.l ? 'Huyền thoại · ' : ''}${b.unlocked ? `Đã mở khóa · Dư ${b.avail} mảnh` : `Đang có ${b.shards}/${b.required} mảnh`}`,
+        short: b.unlocked ? `Dư ${b.avail} mảnh` : `Có ${b.avail} mảnh`,
         imgAttr: `src="${bikipIcon(b.move)}"`,
       };
     });
@@ -6868,7 +6874,7 @@ function renderMarketDialog() {
       ? 'Box chưa có Pokémon nào để bán (chỉ bán Pokémon trong Box — chuyển từ Túi vào Box bằng lệnh "xep" trên live).'
       : (isSerum
           ? 'Bạn chưa có ống huyết thanh nào để bán (trở thành người hạ gục boss cuối cùng ở Boss Rocket trên live để nhận ống).'
-          : 'Chưa có mảnh bí kíp nào bán được (chỉ bán mảnh của bí kíp chưa mở khóa).')}</p>`;
+          : 'Chưa có mảnh bí kíp nào bán được (bán được mảnh đang gom và mảnh thừa của bí kíp đã mở khóa).')}</p>`;
 
   const oldCells = host.querySelector('.mkt-cells');
   const oldTop = oldCells && host.dataset.tab === marketState.tab ? oldCells.scrollTop : 0;
@@ -6895,10 +6901,10 @@ function renderMarketDialog() {
   if (newCells && oldTop) newCells.scrollTop = oldTop;
 }
 
-function openMarketDialog(type) {
+function openMarketDialog(type, start = {}) {
   const dlg = $('marketDialog');
   if (!dlg) return;
-  marketState = { type, tab: 'board', query: '', sort: 'newest', filter: 'all', selectedKey: '', price: MARKET_PRICE_START, pickId: '', error: '', okMsg: '' };
+  marketState = { type, tab: 'board', query: '', sort: 'newest', filter: 'all', selectedKey: '', price: MARKET_PRICE_START, pickId: '', error: '', okMsg: '', ...start };
   renderMarketDialog();
   if (!dlg.open) dlg.showModal();
   void loadMarketRemote();

@@ -308,7 +308,7 @@
     { id: 'cho-lich-su', link: 'market', title: 'Xem giá thật trước khi mua bán ở Chợ',
       text: 'Vào Cửa hàng → Chợ → Lịch sử trao đổi để xem món đó đã bán giá bao nhiêu. Đăng bán tốn 5 xu mỗi lần và không hoàn lại, nên định giá cho chắc rồi hãy đăng.' },
     { id: 'manh-bikip', link: 'bikip', title: 'Mảnh Bí kíp thừa đừng bỏ phí',
-      text: 'Đủ 10 mảnh cùng loại là mở khóa Bí kíp đó vĩnh viễn. Mảnh không dùng tới có thể đăng bán ở Chợ cho người đang thiếu.' },
+      text: 'Gom đủ 5 mảnh cùng loại (Bí kíp huyền thoại cần 10 mảnh) là mở khóa vĩnh viễn. Sau đó bắt Boss vẫn rơi thêm: đó là mảnh thừa, đăng bán ở Chợ cho người đang thiếu.' },
     { id: 'snatch', cx: 'moves', title: 'Cướp luôn phần sức mạnh đối thủ vừa tăng',
       text: 'Đối thủ vừa dùng Swords Dance hay Dragon Dance? Snatch lấy phần đó về cho mình. Topsy-Turvy của Malamar thì đảo tăng thành giảm. Umbreon, Weavile, Greninja học được Snatch.' },
     { id: 'doi-bao-cat', cx: 'abilities', title: 'Bão cát là sân nhà của Excadrill',
