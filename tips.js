@@ -250,7 +250,7 @@
     { id: 'mien-trang-thai', cx: 'types', title: 'Hệ nào miễn trạng thái nào?',
       text: 'Lửa không bị bỏng, Điện không bị tê liệt, Băng không bị đóng băng, Độc và Thép không bị trúng độc. Hệ Cỏ không dính các chiêu phấn như Spore, Sleep Powder.' },
     { id: 'rocket-tha-tim', guide: 'rocket-shadow', title: 'Thả tim để gọi Boss Rocket ra',
-      text: 'Cả phòng góp đủ 10.000 tim là Đội Rocket kéo tới. Đang PvP thì Boss chờ xong lượt mới ra. Quá 4 phút chưa hạ được là nó rút lui và không ai có huyết thanh.' },
+      text: 'Cả phòng góp đủ 3.000 tim là Đội Rocket kéo tới. Đang PvP thì Boss chờ xong lượt mới ra. Quá 4 phút chưa hạ được là nó rút lui và không ai có huyết thanh.' },
     { id: 'thep-doc-tri-tien', cx: 'types', title: 'Vậy hệ Tiên sợ gì?',
       text: 'Chiêu Thép và chiêu Độc khắc hệ Tiên. Metagross, Scizor, Tinkaton đều hợp để đánh Gardevoir, Sylveon. Đừng đưa con chỉ biết chiêu Rồng ra vì đánh vào Tiên là vô hiệu.' },
     { id: 'rough-skin', cx: 'abilities', title: 'Đánh gần Garchomp là tự làm mình đau',

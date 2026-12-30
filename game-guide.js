@@ -188,14 +188,14 @@
       cat: 'modes',
       img: 'assets/rocket-shadow/serum-vial.png',
       title: 'Sự kiện Đội Rocket (Project RX)',
-      short: 'Tích đủ 10.000 tim để gọi Boss Rocket siêu khủng (HP ×4, +25% ST), săn 10 loại huyết thanh.',
-      tags: ['rocket', 'shadow', 'project rx', 'radar', '10000', 'tim', 'huyết thanh', 'cỗ máy', 'hạ gục cuối'],
-      intro: 'Khi cả phòng live tích đủ 10.000 tim trên Radar Rocket, Đội Rocket sẽ khóa mục tiêu và đột kích bằng 1 trong 10 Pokémon dạng Rocket Shadow siêu mạnh.',
+      short: 'Tích đủ 3.000 tim để gọi Boss Rocket siêu khủng (HP ×4, +25% ST), săn 10 loại huyết thanh.',
+      tags: ['rocket', 'shadow', 'project rx', 'radar', '3000', 'tim', 'huyết thanh', 'cỗ máy', 'hạ gục cuối'],
+      intro: 'Khi cả phòng live tích đủ 3.000 tim trên Radar Rocket, Đội Rocket sẽ khóa mục tiêu và đột kích bằng 1 trong 10 Pokémon dạng Rocket Shadow siêu mạnh.',
       sections: [
         {
           heading: 'Cơ chế Radar & Thời điểm xuất hiện',
           bullets: [
-            'Radar Rocket đếm tổng tim live của cả server (mặc định 0 / 10.000 tim). Khi chạm mốc sẽ khóa lại (không cộng dồn tim dư) và reset về 0 sau khi trận Rocket kết thúc.',
+            'Radar Rocket đếm tổng tim live của cả server (mặc định 0 / 3.000 tim). Khi chạm mốc sẽ khóa lại (không cộng dồn tim dư) và reset về 0 sau khi trận Rocket kết thúc.',
             'Nếu đang ở pha bắt Boss thường → chờ bắt xong mới ra. Nếu đang PvP hoặc giải Champions Cup → chờ hết lượt PvP/giải mới ra.',
             'Nếu đang trong Hành trình thu phục → chèn trước ải kế tiếp, đánh xong Rocket sẽ quay lại đúng vùng và ải đó.',
           ],
