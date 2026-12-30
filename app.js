@@ -1,6 +1,6 @@
 // Cổng người chơi Poke3D Live — đăng ký bằng ID TikTok + mật khẩu, xác minh bằng mã bình luận, xem hồ sơ realtime.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261230r3';
+import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261230r4';
 
 const CFG = window.PKM_PORTAL_CONFIG || {};
 const $ = (id) => document.getElementById(id);
@@ -499,17 +499,39 @@ const viewerId = (() => {
     return crypto.randomUUID();
   }
 })();
-const onlineChannel = sb.channel('portal-online-v1', { config: { presence: { key: crypto.randomUUID() } } });
+// Supabase chỉ nhận 5 tin trạng thái / 30 giây cho mỗi lần nối kênh; quá mức là máy chủ ĐÓNG HẲN kênh và thư viện không tự nối lại
+// (lỗi ClientPresenceRateLimitReached, 2026-12-30: đổi tab nhanh là dính). Vì vậy: gộp tin, giữ tối đa 4 tin / 31 giây
+// (chừa 1 cho untrack lúc rời trang), và kênh bị đóng thì tự mở lại. Chỉ là tin chạy ngầm, không chặn thao tác nào trên web.
+const PRESENCE_SETTLE_MS = 2000;
+const PRESENCE_WINDOW_MS = 31000;
+const PRESENCE_MAX_SENDS = 4;
+const PRESENCE_REOPEN_MS = [3000, 8000, 20000, 60000];
+const onlineKey = crypto.randomUUID();
+let onlineChannel = null;
 let onlineSubscribed = false;
 let onlineLastTrackKey = '';
+let onlineSendTimer = 0;
+let onlineSentAt = [];
+let onlineJoinedAt = 0;
+let onlineReopenTimer = 0;
+let onlineReopens = 0;
 const onlinePresenceState = { tiktokId: '', displayName: '', tab: 'auth', since: new Date().toISOString() };
 
-function syncOnlinePresence(patch = null, force = false) {
-  if (patch && typeof patch === 'object') {
-    if ('tiktokId' in patch) onlinePresenceState.tiktokId = String(patch.tiktokId || '');
-    if ('displayName' in patch) onlinePresenceState.displayName = String(patch.displayName || '');
-    if ('tab' in patch) onlinePresenceState.tab = String(patch.tab || 'home');
-  }
+function syncOnlinePresence(patch) {
+  if ('tiktokId' in patch) onlinePresenceState.tiktokId = String(patch.tiktokId || '');
+  if ('displayName' in patch) onlinePresenceState.displayName = String(patch.displayName || '');
+  if ('tab' in patch) onlinePresenceState.tab = String(patch.tab || 'home');
+  scheduleOnlinePresence(PRESENCE_SETTLE_MS);
+}
+
+function scheduleOnlinePresence(delay) {
+  clearTimeout(onlineSendTimer);
+  onlineSendTimer = setTimeout(sendOnlinePresence, delay);
+}
+
+function sendOnlinePresence() {
+  clearTimeout(onlineSendTimer);
+  if (!onlineSubscribed) return; // nối xong kênh sẽ gửi trạng thái mới nhất
   const payload = {
     viewerId,
     since: onlinePresenceState.since,
@@ -518,40 +540,74 @@ function syncOnlinePresence(patch = null, force = false) {
   if (onlinePresenceState.tiktokId) payload.tiktokId = onlinePresenceState.tiktokId;
   if (onlinePresenceState.displayName) payload.displayName = onlinePresenceState.displayName;
   const key = `${payload.tiktokId || ''}|${payload.displayName || ''}|${payload.tab}`;
-  if (!onlineSubscribed || (!force && key === onlineLastTrackKey)) return;
+  if (key === onlineLastTrackKey) return;
+  const now = performance.now();
+  onlineSentAt = onlineSentAt.filter((at) => now - at < PRESENCE_WINDOW_MS);
+  if (onlineSentAt.length >= PRESENCE_MAX_SENDS) {
+    scheduleOnlinePresence(onlineSentAt[0] + PRESENCE_WINDOW_MS - now + 50);
+    return;
+  }
+  onlineSentAt.push(now);
   onlineLastTrackKey = key;
   void onlineChannel.track(payload);
 }
 
-onlineChannel
-  .on('presence', { event: 'sync' }, () => {
-    const viewers = new Set();
-    for (const entries of Object.values(onlineChannel.presenceState())) {
-      for (const entry of entries) if (entry.viewerId) viewers.add(entry.viewerId);
-    }
-    $('onlineCount').textContent = String(viewers.size);
-    $('onlineBadge').classList.add('is-connected');
-  })
-  .on('broadcast', { event: 'portal_update' }, () => {
-    // Luôn xác minh lại với version.json (có giới hạn tần suất) để tránh bị ép tải lại giả.
-    window.PKM_CHECK_UPDATE?.(false);
-  })
-  .on('broadcast', { event: 'notice' }, () => pingNotices()) // chủ dự án vừa gửi thông báo
-  .subscribe(async (status) => {
-    if (status === 'SUBSCRIBED') {
-      onlineSubscribed = true;
-      syncOnlinePresence(null, true);
-    } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-      onlineSubscribed = false;
-      $('onlineCount').textContent = '—';
-      $('onlineBadge').classList.remove('is-connected');
-    } else if (status === 'CLOSED') {
-      onlineSubscribed = false;
-    }
-  });
-window.addEventListener('pagehide', () => { void onlineChannel.untrack(); });
+function openOnlineChannel() {
+  const chan = sb.channel('portal-online-v1', { config: { presence: { key: onlineKey } } });
+  onlineChannel = chan;
+  chan
+    .on('presence', { event: 'sync' }, () => {
+      const viewers = new Set();
+      for (const entries of Object.values(chan.presenceState())) {
+        for (const entry of entries) if (entry.viewerId) viewers.add(entry.viewerId);
+      }
+      $('onlineCount').textContent = String(viewers.size);
+      $('onlineBadge').classList.add('is-connected');
+    })
+    .on('broadcast', { event: 'portal_update' }, () => {
+      // Luôn xác minh lại với version.json (có giới hạn tần suất) để tránh bị ép tải lại giả.
+      window.PKM_CHECK_UPDATE?.(false);
+    })
+    .on('broadcast', { event: 'notice' }, () => pingNotices()) // chủ dự án vừa gửi thông báo
+    .subscribe((status) => {
+      if (chan !== onlineChannel) return;
+      if (status === 'SUBSCRIBED') {
+        onlineSubscribed = true;
+        onlineJoinedAt = performance.now();
+        onlineSentAt = []; // mỗi lần nối kênh có hạn mức mới
+        onlineLastTrackKey = '';
+        sendOnlinePresence();
+      } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+        onlineSubscribed = false; // thư viện tự nối lại
+        $('onlineCount').textContent = '—';
+        $('onlineBadge').classList.remove('is-connected');
+      } else if (status === 'CLOSED') {
+        onlineSubscribed = false; // máy chủ đóng kênh: phải tự mở kênh mới
+        reopenOnlineChannel();
+      }
+    });
+}
+
+function reopenOnlineChannel() {
+  if (onlineReopenTimer) return;
+  if (onlineJoinedAt && performance.now() - onlineJoinedAt > 60000) onlineReopens = 0;
+  onlineJoinedAt = 0;
+  const wait = PRESENCE_REOPEN_MS[Math.min(onlineReopens, PRESENCE_REOPEN_MS.length - 1)];
+  onlineReopens += 1;
+  onlineReopenTimer = setTimeout(() => {
+    onlineReopenTimer = 0;
+    openOnlineChannel();
+  }, wait + Math.random() * 2000);
+}
+
+openOnlineChannel();
+window.addEventListener('pagehide', () => {
+  if (!onlineSubscribed || !onlineLastTrackKey) return;
+  onlineLastTrackKey = '';
+  void onlineChannel.untrack();
+});
 window.addEventListener('pageshow', (event) => {
-  if (event.persisted) syncOnlinePresence(null, true);
+  if (event.persisted) sendOnlinePresence();
 });
 let channel = null;
 let pollTimer = null;
@@ -4623,7 +4679,7 @@ function getOwnedFormCounts() {
 
 function loadPokedex() {
   if (cxDexEntries || cxDexLoading) return cxDexLoading;
-  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261230r3').trim());
+  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261230r4').trim());
   cxDexLoading = fetch(`assets/pokedex.json?v=${dexVer}`)
     .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
     .then((rows) => {
