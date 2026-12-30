@@ -64,7 +64,7 @@
               ['vao / thamgia', 'Đưa Pokémon vào sân đánh Boss Raid hoặc đăng ký vòng PvP đang mở', 'vao'],
               ['bat / nem / quang', 'Ném bóng bắt Boss ở pha thu phục (mỗi người 1 lần bắt thường miễn phí)', 'bat'],
               ['doi [1-6]', 'Đổi sang Pokémon ở ô 1–6 trong Đội hình chính (trong PvP có thể gõ nhanh 1–6)', 'doi 2'],
-              ['vote [1/2/3]', 'Bình chọn tuyến Hành trình thu phục hoặc chế độ PvP đang mở', 'vote 1'],
+              ['[số]', 'Chọn vùng trên bản đồ hành trình (1 đến 9) hoặc chế độ PvP đang mở', '4'],
             ],
           },
         },
@@ -73,7 +73,7 @@
           table: {
             head: ['Lệnh', 'Tác dụng', 'Ví dụ'],
             rows: [
-              ['balo / tui / box', 'Hiển thị nhanh Đội hình chính (#1–#6) hoặc Box trên màn hình live', 'balo'],
+              ['balo / tui / box', 'Hiển thị nhanh Đội hình chính (#1–#6) hoặc Box trên màn hình live (không hiện lúc bản đồ chọn vùng đang mở)', 'balo'],
               ['xep [ô1] [ô2]', 'Đổi chỗ 2 Pokémon giữa Đội hình (#1–#6) và Box', 'xep 3 1'],
               ['bikip / bk / manh', 'Mở bảng xem nhanh mảnh Bí kíp đang sở hữu', 'bikip'],
               ['trungsinh [1-6]', 'Trùng sinh Pokémon tiến hóa cuối Lv.100 (cần chat xác nhận lại trong 30 giây)', 'trungsinh 3 ok'],
@@ -166,17 +166,19 @@
       cat: 'modes',
       icon: '🗺️',
       title: 'Hành trình thu phục',
-      short: 'Cả phòng vote chọn tuyến ải để săn Boss hiếm, Huyền thoại và mảnh Bí kíp.',
-      tags: ['hành trình', 'journey', 'vote', 'ải', 'tuyến'],
-      intro: 'Trước mỗi chặng Hành trình thu phục, khán giả cùng bình chọn 1 trong 3 tuyến ải (thường có Boss cuối là loài mạnh, Nghịch lý, Siêu thú, Huyền thoại hoặc Huyền ảo).',
+      short: 'Cả phòng chọn vùng trên bản đồ Việt Nam để săn Boss hiếm, Huyền thoại và mảnh Bí kíp.',
+      tags: ['hành trình', 'journey', 'vote', 'ải', 'vùng', 'bản đồ', 'việt nam'],
+      intro: 'Trước mỗi hành trình, khán giả cùng chọn 1 trong 9 vùng trên bản đồ Việt Nam. Mỗi vùng có 5 Boss ở 5 địa danh, con cuối là trùm vùng (loài mạnh, Nghịch lý, Siêu thú, Huyền thoại hoặc Huyền ảo).',
       sections: [
         {
           heading: 'Cách tham gia',
           bullets: [
-            'Khi bảng vote hiện lên, chat "vote 1", "vote 2" hoặc "vote 3" (hoặc gõ nhanh số) trước khi hết giờ.',
-            'Tuyến có nhiều phiếu nhất sẽ được mở và đi lần lượt từng ải cho tới Boss cuối.',
-            'Hoàn thành các ải trong hành trình là nguồn săn Pokémon hiếm và mảnh Bí kíp gắn theo tuyến.',
-            'Nếu Radar Đội Rocket đạt đủ mốc tim giữa chừng, trận Boss Rocket sẽ chen vào trước ải kế tiếp rồi tự quay lại đúng tuyến và đúng ải đang đi dở.',
+            'Khi bản đồ hiện lên, chat số từ 1 đến 9 trước khi hết giờ. Muốn đổi thì gõ lại số khác.',
+            'Vùng có nhiều phiếu nhất sẽ được đi, đánh lần lượt từng địa danh cho tới trùm vùng.',
+            'Vùng đi rồi sẽ khoá tới hết vòng. Đi đủ 9 vùng thì bản đồ mở lại với Boss mới.',
+            'Khoảng một nửa số vùng mang Bí kíp (tên ghi trên thẻ của vùng). Các vùng còn lại để săn Pokémon hiếm.',
+            'Cứ 3 hành trình, cả đoàn ghé Đấu trường PvP một lần.',
+            'Nếu Radar Đội Rocket đạt đủ mốc tim giữa chừng, trận Boss Rocket sẽ chen vào trước ải kế tiếp rồi tự quay lại đúng vùng và đúng ải đang đi dở.',
           ],
         },
       ],
@@ -195,7 +197,7 @@
           bullets: [
             'Radar Rocket đếm tổng tim live của cả server (mặc định 0 / 10.000 tim). Khi chạm mốc sẽ khóa lại (không cộng dồn tim dư) và reset về 0 sau khi trận Rocket kết thúc.',
             'Nếu đang ở pha bắt Boss thường → chờ bắt xong mới ra. Nếu đang PvP hoặc giải Champions Cup → chờ hết lượt PvP/giải mới ra.',
-            'Nếu đang trong Hành trình thu phục → chèn trước ải kế tiếp, đánh xong Rocket sẽ quay lại đúng tuyến và ải đó.',
+            'Nếu đang trong Hành trình thu phục → chèn trước ải kế tiếp, đánh xong Rocket sẽ quay lại đúng vùng và ải đó.',
           ],
         },
         {
@@ -389,7 +391,7 @@
           bullets: [
             'Bí kíp thường cần 5 mảnh cùng loại, Bí kíp huyền thoại cần 10 mảnh. Đủ mảnh là mở khóa vĩnh viễn cho toàn bộ tài khoản.',
             'Kiếm mảnh qua: Hành trình thu phục, mở Rương Mảnh Bí Kíp (30 xu/rương = 3 mảnh ngẫu nhiên), thưởng Top tuần Rank, hoặc mua lại mảnh lẻ ở Chợ → Mảnh Bí Kíp.',
-            'Mở khóa rồi mà nhận thêm mảnh thì được tích thành mảnh thừa. Bắt Boss khi đã mở hết Bí kíp của tuyến đó vẫn rơi mảnh thừa.',
+            'Mở khóa rồi mà nhận thêm mảnh thì được tích thành mảnh thừa. Bắt Boss khi đã mở hết Bí kíp của vùng đó vẫn rơi mảnh thừa.',
             'Mảnh đang gom và mảnh thừa đều đăng bán được: Cửa hàng → Chợ → Mảnh Bí Kíp. Bán mảnh thừa không làm mất Bí kíp đã mở.',
           ],
         },
