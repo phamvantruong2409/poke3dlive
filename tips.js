@@ -148,7 +148,7 @@
     { id: 'ultra-necrozma', cx: 'types', title: 'Ultra Necrozma cũng là rồng trời',
       text: 'Nó bay cao như Rayquaza, con đi bộ không đánh gần tới. Cách trị giống nhau: bắn rơi, ru ngủ, đóng băng, hoặc đưa con bay ra. Chiêu Ma và Bóng Tối khắc được nó.' },
     { id: 'san-dia-hinh', cx: 'abilities', title: 'Có con vừa ra sân là đổi cả mặt sân',
-      text: 'Tapu Koko trải Điện Trường, Tapu Lele trải Tâm Linh Trường, Rillaboom có thể trải Thảo Trường. Chiêu cùng hệ với sân mạnh thêm 25%, nên cho chúng ra trước rồi mới tới con đánh chính.' },
+      text: 'Tapu Koko trải Điện Trường, Rillaboom có thể trải Thảo Trường. Chiêu cùng hệ với sân mạnh thêm 25%, nên cho chúng ra trước rồi mới tới con đánh chính.' },
     { id: 'the-than', cx: 'moves', title: 'Tiếng hét đánh xuyên Búp Bê Thế Thân',
       text: 'Đối thủ núp sau Substitute thì dùng chiêu âm thanh như Hyper Voice, Bug Buzz, Boomburst: đòn đi thẳng vào nó, không vướng búp bê.' },
     { id: 'shell-smash', cx: 'moves', title: 'Cloyster phá vỏ là lúc nguy hiểm nhất',
