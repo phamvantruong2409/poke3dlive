@@ -168,6 +168,18 @@
     // Trung tâm nghiên cứu: Thám hiểm, Tinh thể & Thức tỉnh Mega / Biến hình đặc biệt.
     window.PKM_RESEARCH_ON = true;
   </script>
+  <script>
+    // Trình duyệt chỉ có crypto.randomUUID trên HTTPS. Lúc tên miền riêng chưa được cấp HTTPS, thiếu hàm này là app.js dừng ngay khi mở.
+    if (window.crypto && !crypto.randomUUID) {
+      crypto.randomUUID = function () {
+        const b = crypto.getRandomValues(new Uint8Array(16));
+        b[6] = (b[6] & 0x0f) | 0x40;
+        b[8] = (b[8] & 0x3f) | 0x80;
+        const h = Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+        return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+      };
+    }
+  </script>
   <link rel="stylesheet" href="style.css?v=20261230r8">
   <link rel="stylesheet" href="lobby-v2.css?v=20261230r8">
   <link rel="stylesheet" href="christmas-event.css?v=20261230r8">
