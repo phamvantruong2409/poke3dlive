@@ -1,6 +1,6 @@
 // Cổng người chơi Poke3D Live — đăng ký bằng ID TikTok + mật khẩu, xác minh bằng mã bình luận, xem hồ sơ realtime.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261230r7';
+import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261230r8';
 
 const CFG = window.PKM_PORTAL_CONFIG || {};
 const $ = (id) => document.getElementById(id);
@@ -2394,14 +2394,15 @@ function renderDetail() {
   let statMeta = '';
   let stats = '';
   if (isPreview && previewCat) {
-    const canScaleOwn = Boolean(!m.megaViaEvo && st && Array.isArray(previewCat.mul));
+    const ownForm = previewCat.of?.[String(m.formKey || '').toLowerCase()] || previewCat; // Floette Infinity: chỉ số gốc khác Floette thường
+    const canScaleOwn = Boolean(!m.megaViaEvo && st && Array.isArray(ownForm.mul));
     const vals = STAT_ROWS.map(([k], i) => {
       if (canScaleOwn) {
         const baseV = Math.max(1, Math.round(n0(st[k]) * natMul(k)));
-        const newV = Math.round(baseV * (Number(previewCat.mul[i]) || 1));
+        const newV = Math.round(baseV * (Number(ownForm.mul[i]) || 1));
         return { k, label: STAT_ROWS[i][1], baseV, newV, delta: newV - baseV };
       }
-      const baseV = Math.max(1, Math.round(n0(previewCat.s50b?.[i]) * (nat.up === k ? 1.1 : (nat.down === k ? 0.9 : 1))));
+      const baseV = Math.max(1, Math.round(n0(ownForm.s50b?.[i]) * (nat.up === k ? 1.1 : (nat.down === k ? 0.9 : 1))));
       const newV = Math.max(1, Math.round(n0(previewCat.s50m?.[i]) * (nat.up === k ? 1.1 : (nat.down === k ? 0.9 : 1))));
       return { k, label: STAT_ROWS[i][1], baseV, newV, delta: newV - baseV };
     });
@@ -4679,7 +4680,7 @@ function getOwnedFormCounts() {
 
 function loadPokedex() {
   if (cxDexEntries || cxDexLoading) return cxDexLoading;
-  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261230r7').trim());
+  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261230r8').trim());
   cxDexLoading = fetch(`assets/pokedex.json?v=${dexVer}`)
     .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
     .then((rows) => {
