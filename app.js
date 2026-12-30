@@ -1,6 +1,6 @@
 // Cổng người chơi Poke3D Live — đăng ký bằng ID TikTok + mật khẩu, xác minh bằng mã bình luận, xem hồ sơ realtime.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261230r8';
+import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261231r1';
 
 const CFG = window.PKM_PORTAL_CONFIG || {};
 const $ = (id) => document.getElementById(id);
@@ -4402,7 +4402,7 @@ function renderBikipDetail(move, pickDex = null) {
     return s[3] ? fk === s[3] : !formRows.has(fk);
   });
   const species = (c?.s || []).slice().sort((a, b) => isOwned(b) - isOwned(a));
-  const status = item ? (item.unlocked ? `<span class="stars">Đã mở</span>${n0(item.spare) ? ` · Dư ${n0(item.spare)} mảnh` : ''}` : `${item.shards}/${item.required} mảnh`) : '';
+  const status = c?.a ? '<span class="stars">Có sẵn, không cần mảnh</span>' : item ? (item.unlocked ? `<span class="stars">Đã mở</span>${n0(item.spare) ? ` · Dư ${n0(item.spare)} mảnh` : ''}` : `${item.shards}/${item.required} mảnh`) : '';
   const mvType = c?.t || fx?.t || '';
   const mvCat = c?.c || fx?.c || 'special';
   const mvPow = c?.p || fx?.p || 0;
@@ -4456,13 +4456,13 @@ function renderBikipDetail(move, pickDex = null) {
         const on = key === String(pickDex);
         const ab = resolveMonAbility(dex, fk || null);
         const abTip = ab ? `${ab.icon} Đặc tính: ${ab.nameVi} — ${ab.desc}` : '';
-        const tip = [own ? 'Bạn đang có' : '', fk ? 'Dạng dung hợp' : '', abTip].filter(Boolean).join(' · ');
+        const tip = [own ? 'Bạn đang có' : '', fk ? (c?.a ? 'Dạng đặc biệt' : 'Dạng dung hợp') : '', abTip].filter(Boolean).join(' · ');
         return `<button type="button" class="ln${own ? ' own' : ''}${on ? ' on' : ''}" data-dex="${esc(key)}" aria-pressed="${on}"${tip ? ` title="${esc(tip)}"` : ''}>${esc(name)}</button>`;
       }).join('')}</div>`
         : '<p class="muted">Chưa có dữ liệu</p>'}
       ${pick ? `<div class="ln-view">
         <img alt="" ${monArt({ dexId: pick[0], formKey: pick[3] || null })}>
-        <div><b>${esc(pick[1])}</b><div class="mon-sub">#${pick[0]}${pick[3] ? ' · dạng dung hợp' : ''}${isOwned(pick) ? ' · <span class="stars">bạn đang có</span>' : ''}</div>
+        <div><b>${esc(pick[1])}</b><div class="mon-sub">#${pick[0]}${pick[3] ? (c?.a ? ' · dạng đặc biệt' : ' · dạng dung hợp') : ''}${isOwned(pick) ? ' · <span class="stars">bạn đang có</span>' : ''}</div>
           <div class="types">${(pick[2] || []).map((t) => `<span>${typeIcon(t)}${esc(TYPE_VI[t] || t)}</span>`).join('')}</div>
           ${pickAb ? `<div class="ln-ab"><span>${esc(pickAb.icon)} <b>Đặc tính: ${esc(pickAb.nameVi)}</b> <small>(${esc(pickAb.nameEn)})</small></span><span class="ln-ab-desc">${esc(pickAb.desc)}</span></div>` : ''}
         </div>
@@ -4680,7 +4680,7 @@ function getOwnedFormCounts() {
 
 function loadPokedex() {
   if (cxDexEntries || cxDexLoading) return cxDexLoading;
-  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261230r8').trim());
+  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261231r1').trim());
   cxDexLoading = fetch(`assets/pokedex.json?v=${dexVer}`)
     .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
     .then((rows) => {
@@ -6511,6 +6511,65 @@ function resetMarket() {
   resetMarketHistory({ kind: '', query: '', tid: '' });
 }
 
+// Tải chợ kiểu nhẹ (2026-12-31): món đang bán không đổi nội dung cho tới khi bán / thu hồi / hết hạn, nên sau lần tải đầu
+// chỉ hỏi "có gì mới không" (~1 KB thay vì ~77 KB) rồi lấy đúng món mới hoặc vừa đổi trạng thái.
+const MARKET_ACTIVE_MAX = 400;
+const MARKET_MINE_MAX = 80;
+const MARKET_PATCH_MAX = 60;       // thiếu nhiều món hơn mức này → tải lại cả danh sách
+const MARKET_RECHECK_MS = 120000;  // lâu nhất ngần này phải đối chiếu đủ danh sách mã món một lần
+let marketCheckedAt = 0;
+
+async function marketRows(query) {
+  const { data, error, count } = await query;
+  if (error) throw error;
+  return { rows: data || [], count };
+}
+const marketActiveQuery = (cols, opts) => sb.from('market_listings').select(cols, opts).eq('status', 'active')
+  .gt('expires_at', new Date().toISOString()).order('listed_at', { ascending: false }).order('id', { ascending: false });
+const marketMineQuery = (cols) => sb.from('market_listings').select(cols).or(`seller_tid.eq."${myId}",buyer_tid.eq."${myId}"`)
+  .order('created_at', { ascending: false }).limit(MARKET_MINE_MAX);
+const marketMineSig = (status, delivery, paid, message) => [status, delivery || '', paid !== false, message || ''].join('|');
+
+// heads = danh sách mã món đúng thứ tự trên máy chủ. Giữ món đã có, chỉ tải món thiếu hoặc đã đổi.
+async function patchMarketRows(old, heads, changed, loadAll) {
+  const have = new Map(old.map((x) => [x.id, x]));
+  const need = heads.filter((h) => !have.has(h.id) || changed(have.get(h.id), h)).map((h) => h.id);
+  if (need.length > MARKET_PATCH_MAX) return loadAll();
+  if (need.length) {
+    const { rows } = await marketRows(sb.from('market_listings').select('*').in('id', need));
+    for (const id of need) have.delete(id);
+    for (const r of rows) have.set(r.id, marketRowView(r));
+  }
+  return heads.map((h) => have.get(h.id)).filter(Boolean);
+}
+
+async function loadMarketActive() {
+  const loadAll = async () => {
+    const { rows } = await marketRows(marketActiveQuery('*').limit(MARKET_ACTIVE_MAX));
+    marketCheckedAt = Date.now();
+    return rows.map(marketRowView);
+  };
+  if (!marketRemote.loaded) return loadAll();
+  if (Date.now() - marketCheckedAt < MARKET_RECHECK_MS) {
+    const { rows, count } = await marketRows(marketActiveQuery('id', { count: 'exact' }).limit(1));
+    const live = marketRemote.active.filter((l) => l.expiresAt > Date.now());
+    // Cùng số món và cùng món mới nhất → không có gì thay đổi.
+    if (count === live.length && rows[0]?.id === live[0]?.id) return live;
+  }
+  const { rows: heads } = await marketRows(marketActiveQuery('id').limit(MARKET_ACTIVE_MAX));
+  const list = await patchMarketRows(marketRemote.active, heads, () => false, loadAll);
+  marketCheckedAt = Date.now();
+  return list.filter((l) => l.status === 'active');
+}
+
+async function loadMarketMine() {
+  const loadAll = async () => (await marketRows(marketMineQuery('*'))).rows.map(marketRowView);
+  if (!marketRemote.loaded) return loadAll();
+  const { rows: heads } = await marketRows(marketMineQuery('id,status,delivery,seller_paid,message'));
+  return patchMarketRows(marketRemote.mine, heads, (l, h) => marketMineSig(l.status, l.delivery, l.sellerPaid, l.message)
+    !== marketMineSig(h.status, h.delivery, h.seller_paid, h.message), loadAll);
+}
+
 async function loadMarketRemote() {
   if (!sb || !walletReady || !myId || marketRemote.loading) return;
   const seq = marketLoadSeq;
@@ -6521,18 +6580,10 @@ async function loadMarketRemote() {
       marketTickAt = Date.now();
       void sb.rpc('market_tick').then(() => {}, () => {});
     }
-    const nowIso = new Date().toISOString();
-    const [act, mine] = await Promise.all([
-      sb.from('market_listings').select('*').eq('status', 'active').gt('expires_at', nowIso)
-        .order('listed_at', { ascending: false }).limit(400),
-      sb.from('market_listings').select('*').or(`seller_tid.eq."${myId}",buyer_tid.eq."${myId}"`)
-        .order('created_at', { ascending: false }).limit(80),
-    ]);
+    const [active, mine] = await Promise.all([loadMarketActive(), loadMarketMine()]);
     if (seq !== marketLoadSeq) return;
-    if (act.error) throw act.error;
-    if (mine.error) throw mine.error;
-    marketRemote.active = (act.data || []).map(marketRowView);
-    marketRemote.mine = (mine.data || []).map(marketRowView);
+    marketRemote.active = active;
+    marketRemote.mine = mine;
     marketRemote.loaded = true;
     marketRemote.error = '';
   } catch (err) {
@@ -6965,10 +7016,13 @@ function openMarketDialog(type, start = {}) {
   clearInterval(marketPollTimer);
   marketPollTimer = setInterval(() => {
     if (!$('marketDialog')?.open) { clearInterval(marketPollTimer); return; }
-    if (!marketBusy) void loadMarketRemote();
+    if (!marketBusy && !document.hidden) void loadMarketRemote(); // đang ở tab khác thì nghỉ, quay lại là tải ngay
   }, 15000);
 }
 $('marketDialog')?.addEventListener('close', () => clearInterval(marketPollTimer));
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && $('marketDialog')?.open && !marketBusy) void loadMarketRemote();
+});
 
 $('marketDialog')?.addEventListener('input', (e) => {
   if (e.target?.id === 'mktSearch') {
@@ -7252,7 +7306,7 @@ setInterval(() => refreshMarketHistory(), MARKET_HIST_REFRESH_MS);
 let chestBusy = false;
 
 function rollThreeBikipShards() {
-  const keys = Object.keys(BIKIP || {}).filter((k) => !bikipAlreadyUnlocked(k));
+  const keys = Object.keys(BIKIP || {}).filter((k) => !BIKIP[k].a && !bikipAlreadyUnlocked(k)); // a: có sẵn theo dạng, không có mảnh
   if (!keys.length) return [];
   const drops = [];
   for (let i = 0; i < 3; i++) {
