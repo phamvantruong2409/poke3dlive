@@ -1,6 +1,6 @@
 // Cổng người chơi Poke3D Live — đăng ký bằng ID TikTok + mật khẩu, xác minh bằng mã bình luận, xem hồ sơ realtime.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261231r1';
+import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261231r2';
 
 const CFG = window.PKM_PORTAL_CONFIG || {};
 const $ = (id) => document.getElementById(id);
@@ -616,7 +616,6 @@ let lastProfileStamp = '';
 let lastProfileId = '';
 let myId = '';
 let myUserId = '';
-let boardChannel = null;
 let boardTimer = null;
 let lastBoard = null;
 let activePeerId = '';
@@ -1209,7 +1208,6 @@ function stopLive() {
   if (walletChannel) { sb.removeChannel(walletChannel); walletChannel = null; }
   clearInterval(walletTimer); walletTimer = null;
   if (channel) { sb.removeChannel(channel); channel = null; }
-  if (boardChannel) { sb.removeChannel(boardChannel); boardChannel = null; }
   clearInterval(pollTimer); pollTimer = null;
   clearInterval(boardTimer); boardTimer = null;
 }
@@ -3918,7 +3916,7 @@ function switchProfileTab(name, { restoreScrollY = null } = {}) {
   document.body.classList.toggle('is-hub-home', target === 'home');
   document.body.classList.toggle('is-rs-wide', target === 'research');
   flushDirtyTab(target);
-  if (target === 'board') renderBoard(lastBoard);
+  if (target === 'board') { renderBoard(lastBoard); pollBoard(); }
   if (target === 'codex') renderCodex();
   if (target === 'shop') renderShop();
   if (target === 'research') openResearchTab();
@@ -3988,17 +3986,50 @@ $('btnCodexBack')?.addEventListener('click', () => {
   show(guestReturnView || 'viewAuth');
 });
 
+// Bảng xếp hạng KHÔNG nghe Realtime: mỗi lần đổi điểm, Realtime gửi nguyên bảng (~21 KB, không nén) tới mọi trang đang mở,
+// chiếm 63% lượng tải ra của Supabase (đo 19–30/12/2026). Thay bằng: chỉ khi đang xem mới hỏi giờ cập nhật, có đổi mới tải bảng.
+const BOARD_TICK_MS = 5000;
+const BOARD_OPEN_MS = 15000;   // đang mở Bảng xếp hạng
+const BOARD_SIDE_MS = 120000;  // trang chủ (3 người dẫn đầu) / hồ sơ người khác (điểm tuần)
+const BOARD_REDRAW_MS = 60000; // không có gì mới vẫn vẽ lại đồng hồ "còn … tới lúc reset"
+let boardStamp = '';
+let boardAt = 0;
+let boardDrawnAt = 0;
+let boardBusy = false;
+
+function boardGap() {
+  if (document.hidden || !myId) return Infinity;
+  if (activeProfileTab === 'board') return BOARD_OPEN_MS;
+  return activeProfileTab === 'home' || activeProfileTab === 'player' ? BOARD_SIDE_MS : Infinity;
+}
 async function loadBoard() {
-  const { data, error } = await sb.from('portal_board').select('data,updated_at').eq('id', 'rank').maybeSingle();
-  if (error) { renderBoard(null); return; }
-  renderBoard(data?.data || null);
+  if (boardBusy) return;
+  boardBusy = true;
+  boardAt = Date.now();
+  try {
+    if (lastBoard) {
+      const { data, error } = await sb.from('portal_board').select('updated_at').eq('id', 'rank').maybeSingle();
+      if (error) return; // mất mạng một nhịp → giữ bảng đang có
+      if (boardStamp && data?.updated_at === boardStamp) {
+        if (Date.now() - boardDrawnAt >= BOARD_REDRAW_MS) { boardDrawnAt = Date.now(); renderBoard(lastBoard); }
+        return;
+      }
+    }
+    const { data, error } = await sb.from('portal_board').select('data,updated_at').eq('id', 'rank').maybeSingle();
+    if (error) { if (!lastBoard) renderBoard(null); return; }
+    boardStamp = data?.updated_at || '';
+    boardDrawnAt = Date.now();
+    renderBoard(data?.data || null);
+  } finally {
+    boardBusy = false;
+  }
+}
+function pollBoard() {
+  if (Date.now() - boardAt >= boardGap()) void loadBoard();
 }
 function startBoardWatch() {
-  loadBoard();
-  boardChannel = sb.channel('board-rank')
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'portal_board', filter: 'id=eq.rank' }, (payload) => renderBoard(payload.new?.data || null))
-    .subscribe();
-  boardTimer = setInterval(loadBoard, 60000);
+  void loadBoard();
+  boardTimer = setInterval(pollBoard, BOARD_TICK_MS);
 }
 
 const PRIZE_TIER_VI = { rare: 'Hiếm', medium: 'Vừa', common: 'Thường' };
@@ -4680,7 +4711,7 @@ function getOwnedFormCounts() {
 
 function loadPokedex() {
   if (cxDexEntries || cxDexLoading) return cxDexLoading;
-  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261231r1').trim());
+  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261231r2').trim());
   cxDexLoading = fetch(`assets/pokedex.json?v=${dexVer}`)
     .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
     .then((rows) => {
