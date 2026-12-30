@@ -37,8 +37,10 @@
         if (clean.searchParams.get('_v') === CUR) {
           clean.searchParams.delete('_v');
           clean.searchParams.delete('_r');
-          history.replaceState(null, '', clean.pathname + clean.search + clean.hash);
         }
+        // Link gọn: thanh địa chỉ chỉ còn poke3dlive.io.vn. Tải lại trang thì index.html tự mở lại trang này.
+        clean.pathname = clean.pathname.replace(/\/poke3dlive\.html$/, '/');
+        if (clean.href !== location.href) history.replaceState(null, '', clean.pathname + clean.search + clean.hash);
       } catch {}
 
       function shouldDefer(nextVer) {
