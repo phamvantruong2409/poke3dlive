@@ -1,6 +1,6 @@
 // Cổng người chơi Poke3D Live — đăng ký bằng ID TikTok + mật khẩu, xác minh bằng mã bình luận, xem hồ sơ realtime.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261231r19';
+import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20270101r1';
 
 const CFG = window.PKM_PORTAL_CONFIG || {};
 const $ = (id) => document.getElementById(id);
@@ -4751,7 +4751,7 @@ function getOwnedFormCounts() {
 
 function loadPokedex() {
   if (cxDexEntries || cxDexLoading) return cxDexLoading;
-  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261231r19').trim());
+  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20270101r1').trim());
   cxDexLoading = fetch(`assets/pokedex.json?v=${dexVer}`)
     .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
     .then((rows) => {
@@ -6754,29 +6754,41 @@ const marketCellTypes = (it) => (it.types?.length ? `<span class="mkt-cell-types
 const marketCellSub = (it) => `<span class="mkt-cell-sub">${[].concat(it.short || []).filter(Boolean).map((x) => `<i>${esc(x)}</i>`).join('')}</span>`;
 const marketTypeChips = (types) => (types || []).map((t) => `<i class="is-type" style="--tc:${TYPE_COLOR[t] || '#64748b'}">${typeIcon(t)}${esc(TYPE_VI[t] || t)}</i>`).join('');
 
-// Pokémon: hệ, bậc, cấp, sao trùng sinh, tính cách, tổng và đủ 6 chỉ số. more = thêm đặc tính, 4 chiêu, tiến hoá, Mega.
+// Pokémon đang bán. Khung Đăng bán: nhãn + 6 chỉ số. Thẻ chi tiết: nhãn nằm cạnh ảnh, thân thẻ thêm đặc tính, 4 chiêu, tiến hoá, Mega.
 // Bí kíp KHÔNG ghi ở đây: chiêu thứ 5 theo bí kíp mà người mua đã mở, không đi theo con Pokémon.
-// Món cũ thiếu chỉ số → dùng dòng chữ ngắn.
-function marketMonDetailHtml(it, more = false) {
-  const view = monStatView(it.mon);
-  if (!view) return `<span class="mkt-bar-chips">${marketTypeChips(it.types)}</span>${marketDetailHtml(it.sub)}`;
-  const { nat } = view;
+function marketMonTags(it) {
   const m = it.mon;
-  const stars = n0(m.stars);
-  const rank = monRankVi(m);
-  return `
-    <span class="mkt-bar-chips">
-      ${marketTypeChips(it.types)}
+  const stars = n0(m?.stars);
+  const rank = m ? monRankVi(m) : '';
+  return `${marketTypeChips(it.types)}${m ? `
       ${monStage(m) ? `<i>${monStageText(m)}</i>` : ''}
       <i>Lv.${n0(m.level) || 1}</i>
       ${stars ? `<i class="is-star" title="Trùng sinh ${stars} lần">★${stars}</i>` : ''}
-      ${rank ? `<i class="is-star">${rank}</i>` : ''}
-      <i class="is-nat" title="${esc(nat.nameVi)} (${esc(nat.nameEn)})">Tính cách ${esc(nat.nameVi)}</i>
+      ${rank ? `<i class="is-star">${rank}</i>` : ''}` : ''}`;
+}
+const marketMonStats = (view) => `<span class="mkt-stats">
+      ${view.rows.map((r) => `<span class="mkt-stat${r.up ? ' is-up' : (r.down ? ' is-down' : '')}" style="--w:${r.w.toFixed(1)}%" title="${esc(r.label)}: ${r.val}${r.up ? ' (tính cách +10%)' : (r.down ? ' (tính cách −10%)' : '')}"><span>${esc(STAT_SHORT[r.k])}${r.up ? ' <em>▲10%</em>' : (r.down ? ' <em>▼10%</em>' : '')}</span><b class="tnum">${fmtNum(r.val)}</b></span>`).join('')}
+    </span>`;
+
+// Món cũ thiếu chỉ số → dùng dòng chữ ngắn.
+function marketMonDetailHtml(it) {
+  const view = monStatView(it.mon);
+  if (!view) return `<span class="mkt-bar-chips">${marketMonTags(it)}</span>${marketDetailHtml(it.sub)}`;
+  return `
+    <span class="mkt-bar-chips">
+      ${marketMonTags(it)}
+      <i class="is-nat" title="${esc(view.nat.nameVi)} (${esc(view.nat.nameEn)})">Tính cách ${esc(view.nat.nameVi)}</i>
       <i class="is-total">Tổng ${fmtNum(view.total)}</i>
     </span>
-    <span class="mkt-stats">
-      ${view.rows.map((r) => `<span class="mkt-stat${r.up ? ' is-up' : (r.down ? ' is-down' : '')}" style="--w:${r.w.toFixed(1)}%" title="${esc(r.label)}: ${r.val}${r.up ? ' (tính cách +10%)' : (r.down ? ' (tính cách −10%)' : '')}"><span>${esc(STAT_SHORT[r.k])}${r.up ? ' <em>▲10%</em>' : (r.down ? ' <em>▼10%</em>' : '')}</span><b class="tnum">${fmtNum(r.val)}</b></span>`).join('')}
-    </span>${more ? marketMonMoreHtml(m) : ''}`;
+    ${marketMonStats(view)}`;
+}
+function marketMonPopHtml(it) {
+  const view = monStatView(it.mon);
+  if (!view) return marketDetailHtml(it.sub);
+  return `
+    <p class="mkt-nt"><span>Tính cách <b>${esc(view.nat.nameVi)}</b></span><span>Tổng <b class="tnum">${fmtNum(view.total)}</b></span></p>
+    ${marketMonStats(view)}
+    ${marketMonMoreHtml(it.mon)}`;
 }
 
 function marketMonMoreHtml(m) {
@@ -6910,14 +6922,17 @@ function renderMarketDialog() {
         <button type="button" class="gd-x" data-mkt-pop-close aria-label="Đóng"></button>
         <div class="mkt-pop-top">
           <img ${stallImgAttr(picked)} alt="">
-          <strong class="mkt-pop-name">${esc(picked.name)}</strong>
-          ${picked.isShiny ? '<em class="tg is-shiny">Shiny</em>' : (picked.legendary ? '<em class="tg is-star">Huyền thoại</em>' : '')}
+          <div class="mkt-pop-id">
+            <strong class="mkt-pop-name">${esc(picked.name)}</strong>
+            <span class="mkt-bar-chips">${picked.type === 'pokemon' ? marketMonTags(picked) : ''}${picked.isShiny ? '<i class="is-shiny">Shiny</i>' : (picked.legendary ? '<i class="is-star">Huyền thoại</i>' : '')}</span>
+          </div>
         </div>
-        <div class="mkt-pop-body">
-          ${picked.type === 'bikip' ? marketBikipDetailHtml(picked.move) : (picked.type === 'pokemon' ? marketMonDetailHtml(picked, true) : marketDetailHtml(picked.sub))}
+        <div class="mkt-pop-main"><div class="mkt-pop-body">
+          ${picked.type === 'bikip' ? marketBikipDetailHtml(picked.move) : (picked.type === 'pokemon' ? marketMonPopHtml(picked) : marketDetailHtml(picked.sub))}
           ${picked.type === 'pokemon' ? '' : `<p>Số lượng: <b>1 ${picked.type === 'bikip' ? 'mảnh' : 'ống'}</b></p>`}
-          <p>${picked.isMine ? `<b>${popThing} của bạn</b>` : `Người bán: <b>${esc(picked.sellerName || picked.seller)}</b>${picked.sellerName && picked.sellerName !== picked.seller ? ` @${esc(picked.seller)}` : ''}`}</p>
-          <p>${esc(marketStatusLine(picked))}</p>
+          <p class="mkt-pop-by">${picked.isMine ? `<b>${popThing} của bạn</b>` : `<span>Người bán: <b>${esc(picked.sellerName || picked.seller)}</b>${picked.sellerName && picked.sellerName !== picked.seller ? ` @${esc(picked.seller)}` : ''}</span>`} <span>${esc(marketStatusLine(picked).replace(/^⏳ /, ''))}</span></p>
+        </div>
+        <div class="mkt-pop-foot">
           ${picked.status !== 'active' || picked.isMine ? `<p class="mkt-pop-price tnum">${SHOP_COIN_SVG}${fmtNum(picked.price)} xu</p>` : ''}
           ${popMsg ? `<p class="msg${marketState.okMsg ? ' ok' : ''}" role="alert">${esc(popMsg)}</p>` : ''}
           ${picked.status !== 'active' ? ''
@@ -6927,7 +6942,7 @@ function renderMarketDialog() {
               : (picked.type === 'bikip' && bikipAlreadyUnlocked(picked.move)
                 ? '<button type="button" class="sid-buy" disabled>Bạn đã mở khóa bí kíp này</button>'
                 : `<button type="button" class="sid-buy" data-mkt-buy="${esc(picked.id)}"${marketBusy ? ' disabled' : ''}>Mua · ${fmtNum(picked.price)} xu</button>`)}
-        </div>
+        </div></div>
       </div>
     </div>` : '';
 
