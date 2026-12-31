@@ -1,6 +1,6 @@
 // Cổng người chơi Poke3D Live — đăng ký bằng ID TikTok + mật khẩu, xác minh bằng mã bình luận, xem hồ sơ realtime.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261231r18';
+import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261231r19';
 
 const CFG = window.PKM_PORTAL_CONFIG || {};
 const $ = (id) => document.getElementById(id);
@@ -465,9 +465,9 @@ function show(view) {
   if ($('coinBadge')) $('coinBadge').hidden = view !== 'viewProfile';
   if ($('noticeWrap')) $('noticeWrap').hidden = view !== 'viewProfile' || !$('noticeWrap').dataset.ready;
 }
-// Đội hình, Box, Túi đồ, Tra cứu: cùng sân nền và thanh Poké Ball với trang chủ (pages.css).
-const SAN_TABS = new Set(['team', 'bag', 'codex', 'shop', 'me', 'player']);
-const SHOP_DOCK_TABS = new Set(['shop', 'me', 'player']); // các trang dùng thanh đáy giống hệt trang chủ (#shopDock)
+// Mọi trang (trừ trang chủ): cùng sân nền và thanh Poké Ball với trang chủ (pages.css).
+const SAN_TABS = new Set(['team', 'bag', 'codex', 'shop', 'me', 'player', 'board', 'bikip', 'topup', 'invoice', 'research']);
+const SHOP_DOCK_TABS = new Set(['shop', 'me', 'player', 'board', 'bikip', 'topup', 'invoice', 'research']); // các trang dùng thanh đáy giống hệt trang chủ (#shopDock)
 let shopCat = 'all'; // 'markets' = trang Chợ
 function syncSan() {
   const guest = !$('viewCodexGuest').hidden;
@@ -1488,7 +1488,6 @@ function startWalletWatch(tiktokId) {
 function stopLive() {
   profileRefresh?.stop(); profileRefresh = null;
   walletRefresh?.stop(); walletRefresh = null;
-  document.body.classList.remove('is-rs-wide');
   if (walletChannel) { sb.removeChannel(walletChannel); walletChannel = null; }
   clearInterval(walletTimer); walletTimer = null;
   if (channel) { sb.removeChannel(channel); channel = null; }
@@ -1959,36 +1958,31 @@ function renderBoxList(box, prev = new Map()) {
 }
 
 function renderBikipList(bikips) {
-  const showTools = bikips.length >= 4;
-  if ($('bkTools')) $('bkTools').hidden = !showTools;
+  $('bkTools').hidden = bikips.length < 4;
+  $('bkEmpty').hidden = bikips.length > 0;
   const hasLegend = bikips.some((x) => BIKIP[x.move]?.l);
-  const legBtn = document.querySelector('[data-bk-filter="legend"]');
-  if (legBtn) legBtn.hidden = !hasLegend;
+  document.querySelector('[data-bk-filter="legend"]').hidden = !hasLegend;
   if (!hasLegend && bkFilter === 'legend') bkFilter = 'all';
 
-  if (!bikips.length) {
-    $('pBikip').innerHTML = '<p class="muted">Chưa có bí kíp hay mảnh bí kíp nào</p>';
-    return;
-  }
   const filtered = bikips.filter((x) => {
     if (bkFilter === 'open') return x.unlocked;
     if (bkFilter === 'locked') return !x.unlocked;
     if (bkFilter === 'legend') return Boolean(BIKIP[x.move]?.l);
     return true;
   });
-  $('pBikip').innerHTML = filtered.length ? filtered.map((x) => {
+  $('pBikip').innerHTML = filtered.length || !bikips.length ? filtered.map((x) => {
     const c = BIKIP[x.move];
-    const meta = [c?.t ? typeIcon(c.t) : '', c?.p ? `${c.p}` : ''].filter(Boolean).join('');
     return `
-    <button type="button" class="bk${x.unlocked ? ' open' : ''}" data-bk="${esc(x.move)}" title="${esc(x.name)}">
-      ${c?.l ? '<span class="bk-legend-tag">HT</span>' : ''}
+    <button type="button" class="bk${x.unlocked ? '' : ' is-part'}" style="${toneCss(c?.t)}" data-bk="${esc(x.move)}">
+      ${c?.t ? `<span class="mt">${typeIcon(c.t)}</span>` : ''}
+      ${c?.l ? '<i class="tg bk-tag">Huyền thoại</i>' : ''}
       <img src="${bikipIcon(x.move)}" alt="" loading="lazy">
-      <div class="bk-name">${esc(c?.n || x.name)}</div>
-      ${meta ? `<div class="bk-meta">${meta}</div>` : ''}
-      <div class="bk-sub">${x.unlocked ? `Đã mở${n0(x.spare) ? ` · dư ${n0(x.spare)}` : ''}` : `${x.shards}/${x.required} mảnh`}</div>
-      ${x.unlocked ? '' : `<div class="sbar"><i style="width:${Math.round((x.shards / Math.max(1, x.required)) * 100)}%"></i></div>`}
+      <b>${esc(c?.n || x.name)}</b>
+      ${x.unlocked
+        ? `<small class="is-open">Đã mở${n0(x.spare) ? `, dư ${n0(x.spare)}` : ''}</small>`
+        : `<small>${x.shards}/${x.required} mảnh</small><i class="bk-bar" style="--p:${Math.round((x.shards / Math.max(1, x.required)) * 100)}%"></i>`}
     </button>`;
-  }).join('') : '<div class="empty-filter">Không có bí kíp nào trong mục này.</div>';
+  }).join('') : '<p class="san-empty">Không có bí kíp nào trong mục này.</p>';
 }
 
 function formatUpdatedAt(iso) {
@@ -2110,7 +2104,6 @@ function renderBikipTab(d) {
   if (!d) return;
   const bikips = bikipItems(d.bikip);
   const unlockedCount = bikips.filter((x) => x.unlocked).length;
-  if ($('meBadgeBikip')) $('meBadgeBikip').textContent = bikips.length ? `${unlockedCount}/${bikips.length}` : '';
   $('bikipCount').textContent = bikips.length ? `${unlockedCount}/${bikips.length} đã mở` : '';
   renderBikipList(bikips);
 }
@@ -4037,7 +4030,6 @@ function switchProfileTab(name, { restoreScrollY = null, cat = 'all' } = {}) {
   const navRow = document.querySelector('.hub-nav-row');
   if (navRow) navRow.hidden = target === 'home';
   document.body.classList.toggle('is-hub-home', target === 'home' && !$('viewProfile').hidden);
-  document.body.classList.toggle('is-rs-wide', target === 'research');
   syncSan();
   flushDirtyTab(target);
   if (lastProfile && boxInView()) void loadMyStalls(lastProfile);
@@ -4161,19 +4153,38 @@ function avatarHtml(name, url) {
   const ch = esc((Array.from(String(name || '?').trim())[0] || '?').toUpperCase());
   return `<span class="av">${ch}${url ? `<img src="${esc(url)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}</span>`;
 }
+const boardRecord = (r) => `${n0(r.wins)}T ${n0(r.draws)}H ${n0(r.losses)}B`;
 function boardRow(r, me) {
   const t = tierOf(r.points);
   const pid = cleanId(r.tiktokId || '');
-  const cls = `brow${pid ? ' is-clickable' : ''}${me ? ' me' : ''}${r.place <= 3 ? ` p${r.place}` : ''}`;
   const inner = `
-    <span class="bplace">${r.place || '—'}</span>
+    <i class="bplace">${r.place || '–'}</i>
     ${avatarHtml(r.name, r.avatar)}
-    <span class="bname"><b>${esc(r.name)}${me ? '<small class="you">Bạn</small>' : ''}</b>${pid ? `<small>@${esc(pid)}</small>` : ''}</span>
-    <span class="btier" title="${esc(t.name)}">${RANK ? RANK.medalSvg(t.id, 'mini-medal') : ''}<span class="btier-label" style="color:${t.c2}">${esc(t.name)}</span></span>
-    <span class="bpts"><b>${fmtNum(r.points)}</b><small>${n0(r.wins)}T · ${n0(r.draws)}H · ${n0(r.losses)}B</small></span>`;
+    <span class="brow-who"><b>${esc(r.name)}</b><small>${me ? 'Bạn' : pid ? `@${esc(pid)}` : ''}</small></span>
+    <span class="brow-medal" title="${esc(t.name)}">${RANK ? RANK.medalSvg(t.id, 'mini-medal') : ''}</span>
+    <span class="brow-pts"><b class="tnum">${fmtNum(r.points)}</b><small class="tnum">${boardRecord(r)}</small></span>`;
+  const cls = `brow${me ? ' is-mine' : ''}`;
   return pid
-    ? `<button type="button" class="${cls}" data-player="${esc(pid)}" title="Xem hồ sơ ${esc(r.name)}">${inner}</button>`
+    ? `<button type="button" class="${cls}" data-player="${esc(pid)}">${inner}</button>`
     : `<div class="${cls}">${inner}</div>`;
+}
+// Bục Top 3: người đang dẫn ở trên (bấm xem hồ sơ), bí kíp thưởng ở dưới (bấm xem bí kíp)
+const longName = (name) => (/\S{13,}/.test(String(name || '')) ? ' class="is-long"' : ''); // tên liền một mạch: chữ nhỏ lại để khỏi gãy giữa chừng
+function podiumCard(place, r, prize) {
+  const pid = cleanId(r?.tiktokId || '');
+  const lead = r
+    ? `${avatarHtml(r.name, r.avatar)}<b${longName(r.name)}>${esc(r.name)}</b><strong class="tnum">${fmtNum(r.points)} điểm</strong><small class="tnum">${boardRecord(r)}</small>`
+    : '<span class="av">?</span><b>Chưa có ai</b>';
+  const gift = prize ? `
+    <button type="button" class="pz-gift" data-bk="${esc(prize.move)}">
+      <img src="${bikipIcon(prize.move)}" alt="" loading="lazy">
+      <span><small>Bí kíp ${esc(prize.tierLabel || PRIZE_TIER_VI[prize.tier] || '')}</small><b>${esc(BIKIP[prize.move]?.n || prize.name || prize.move)}</b></span>
+    </button>` : '';
+  return `<div class="pz p${place}${pid && pid === myId ? ' is-mine' : ''}">
+    <i class="pz-place">${place}</i>
+    ${pid ? `<button type="button" class="pz-lead-box" data-player="${esc(pid)}">${lead}</button>` : `<div class="pz-lead-box">${lead}</div>`}
+    ${gift}
+  </div>`;
 }
 
 // ---- Xem hồ sơ người chơi khác khi bấm từ Bảng xếp hạng
@@ -4390,71 +4401,39 @@ function renderBoard(b) {
   if ($('tabBoard').hidden && b) return;
   const stale = b && b.resetAt && Date.now() >= b.resetAt;
   if (!b) {
-    for (const id of ['bPrizes', 'bLast', 'bWeek', 'bCount']) $(id).innerHTML = '';
+    for (const id of ['bPrizes', 'bLast', 'bCount']) $(id).innerHTML = '';
     $('bReset').hidden = true;
-    $('bTop').innerHTML = '<p class="board-empty">Bảng xếp hạng chưa có dữ liệu — sẽ hiện khi game cập nhật.</p>';
+    $('bTop').innerHTML = '<p class="san-empty">Chưa có dữ liệu xếp hạng. Bảng sẽ hiện khi buổi live cập nhật điểm.</p>';
     return;
   }
-  $('bWeek').textContent = `· tuần ${fmtWeek(b.week)}`;
   const top = stale ? [] : (b.top || []);
-  $('bPrizes').innerHTML = (b.prizes || []).map((p) => {
-    const lead = top[p.place - 1];
-    const leadId = cleanId(lead?.tiktokId || '');
-    const cat = BIKIP[p.move];
-    const name = cat?.n || p.name || p.move;
-    const pwr = cat?.p ? ` · ${cat.p}` : '';
-    const leadHtml = lead
-      ? (leadId
-        ? `<button type="button" class="pz-lead-box is-clickable" data-player="${esc(leadId)}" title="Xem hồ sơ ${esc(lead.name)}">${avatarHtml(lead.name, lead.avatar)}<span class="pz-lead-text"><small>Đang dẫn · ${fmtNum(lead.points)} đ</small><b>${esc(lead.name)}</b></span></button>`
-        : `<span class="pz-lead-box">${avatarHtml(lead.name, lead.avatar)}<span class="pz-lead-text"><small>Đang dẫn · ${fmtNum(lead.points)} đ</small><b>${esc(lead.name)}</b></span></span>`)
-      : '<span class="pz-lead-box"><span class="pz-empty">Chưa có người dẫn đầu</span></span>';
-    return `<div class="prize p${p.place}" data-bk="${esc(p.move)}" role="button" tabindex="0">
-      <span class="pz-place">Top ${p.place}</span>
-      <img src="${bikipIcon(p.move)}" alt="" loading="lazy">
-      <span class="pz-name">${esc(name)}</span>
-      <span class="pz-sub">${p.type ? typeIcon(p.type) : ''}Bí kíp ${esc(p.tierLabel || PRIZE_TIER_VI[p.tier] || '')}${pwr}</span>
-      ${leadHtml}
-    </div>`;
-  }).join('');
-
-  const noteText = stale
-    ? 'Tuần mới đã bắt đầu — bảng xếp hạng sẽ cập nhật khi buổi live tiếp theo chạy.'
-    : `Trao thưởng & reset lúc 0h Chủ nhật${b.resetAt ? ` · còn ${fmtLeft(b.resetAt - Date.now())}` : ''}. Bấm vào ô bí kíp để xem danh sách Pokémon học được.`;
+  $('bCount').textContent = top.length ? `${fmtNum(n0(b.players) || top.length)} người` : '';
   $('bReset').hidden = false;
-  $('bReset').innerHTML = `<svg viewBox="0 0 18 18" width="15" height="15" aria-hidden="true"><circle cx="9" cy="9" r="7" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M9 5.3V9l2.6 1.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><span>${esc(noteText)}</span>`;
+  $('bReset').textContent = stale
+    ? 'Tuần mới đã bắt đầu. Bảng sẽ cập nhật ở buổi live tới.'
+    : `Tuần từ ${fmtWeek(b.week).slice(0, 5)}. Trao thưởng Top 3 lúc 0h Chủ nhật${b.resetAt ? `, còn ${fmtLeft(b.resetAt - Date.now())}` : ''}.`;
+  $('bPrizes').innerHTML = [1, 2, 3].map((place) => podiumCard(place, top[place - 1], (b.prizes || []).find((p) => p.place === place))).join('');
 
-  $('bCount').textContent = top.length ? `· ${fmtNum(n0(b.players) || top.length)} người chơi` : '';
-  let rows = top.map((r) => boardRow(r, r.tiktokId && r.tiktokId === myId)).join('');
+  let rows = top.slice(3).map((r) => boardRow(r, r.tiktokId && r.tiktokId === myId)).join('');
   const mine = currentRank(lastProfile);
   if (!stale && myId && !top.some((r) => r.tiktokId === myId) && mine.points > 0) {
-    rows += `<div class="bgap">•••</div>${boardRow({ place: mine.place, name: $('pName').textContent || myId, tiktokId: myId, avatar: lastProfileRow?.avatar_url || '', ...mine }, true)}`;
+    rows += boardRow({ place: mine.place, name: $('pName').textContent || myId, tiktokId: myId, avatar: lastProfileRow?.avatar_url || '', ...mine }, true);
   }
-  $('bTop').innerHTML = rows
-    ? `<div class="board-head"><span>Hạng</span><span>Huấn luyện viên</span><span>Bậc</span><span>Điểm</span></div>${rows}`
-    : '<p class="board-empty">Tuần này chưa ai có điểm rank — đấu PvP trong live để lên bảng!</p>';
+  $('bTop').innerHTML = rows || (top.length || stale ? '' : '<p class="san-empty">Tuần này chưa ai có điểm. Đấu PvP trên live là có tên ở đây.</p>');
 
-  const last = b.last;
   const winners = lastWinnersOf(b);
   $('bLast').innerHTML = winners.length ? `
-    <section class="panel-sec">
-      <div class="sec-bar"><div class="sec-title-wrap"><h2 class="sec">Vinh danh tuần trước <span class="muted">· ${esc(fmtWeek(last.week))}</span></h2></div></div>
-      <div class="last-grid">${winners.map((w) => {
-        const mvName = w.moveName || BIKIP[w.move]?.n || w.move;
-        const wid = cleanId(w.tiktokId || '');
-        const headInner = `
-            <span class="champ-place">#${w.place}</span>
-            ${avatarHtml(w.name, w.avatar)}
-            <span class="bname"><b>${esc(w.name)}</b><small>${fmtNum(w.points)} điểm</small></span>`;
-        return `<div class="champ-card p${w.place}">
-          ${wid
-            ? `<button type="button" class="champ-top is-clickable" data-player="${esc(wid)}" title="Xem hồ sơ ${esc(w.name)}">${headInner}</button>`
-            : `<div class="champ-top">${headInner}</div>`}
-          ${w.move
-            ? `<button type="button" class="champ-reward" data-bk="${esc(w.move)}"><img src="${bikipIcon(w.move)}" alt="" loading="lazy"><span>${esc(mvName)}</span></button>`
-            : '<div class="champ-reward"><span class="muted">Đã có đủ bí kíp bậc này</span></div>'}
-        </div>`;
-      }).join('')}</div>
-    </section>` : '';
+    <h3 class="gh-cat">Vinh danh tuần trước</h3>
+    <div class="bd-last">${winners.map((w) => {
+      const wid = cleanId(w.tiktokId || '');
+      const head = `<i class="bplace">${w.place}</i>${avatarHtml(w.name, w.avatar)}<span class="brow-who"><b${longName(w.name)}>${esc(w.name)}</b><small>${fmtNum(w.points)} điểm</small></span>`;
+      return `<div class="champ-card p${w.place}">
+        ${wid ? `<button type="button" class="champ-top" data-player="${esc(wid)}">${head}</button>` : `<div class="champ-top">${head}</div>`}
+        ${w.move
+          ? `<button type="button" class="champ-reward" data-bk="${esc(w.move)}"><img src="${bikipIcon(w.move)}" alt="" loading="lazy"><b>${esc(w.moveName || BIKIP[w.move]?.n || w.move)}</b></button>`
+          : '<div class="champ-reward"><small>Đã có đủ bí kíp</small></div>'}
+      </div>`;
+    }).join('')}</div>` : '';
 }
 
 $('bTop')?.addEventListener('click', (e) => {
@@ -4464,14 +4443,8 @@ $('bTop')?.addEventListener('click', (e) => {
 $('bPrizes').addEventListener('click', (e) => {
   const pl = e.target.closest('.pz-lead-box[data-player]');
   if (pl && pl.dataset.player) { void openPlayerProfile(pl.dataset.player); return; }
-  const b = e.target.closest('.prize[data-bk]');
-  if (b && b.dataset.bk) openBikip(b.dataset.bk);
-});
-$('bPrizes').addEventListener('keydown', (e) => {
-  if (e.key !== 'Enter' && e.key !== ' ') return;
-  if (e.target.closest('button')) return;
-  const b = e.target.closest('.prize[data-bk]');
-  if (b && b.dataset.bk) { e.preventDefault(); openBikip(b.dataset.bk); }
+  const b = e.target.closest('[data-bk]');
+  if (b) openBikip(b.dataset.bk);
 });
 $('bLast').addEventListener('click', (e) => {
   const pl = e.target.closest('.champ-top[data-player]');
@@ -4505,18 +4478,12 @@ function renderBikipDetail(move, pickDex = null) {
     return s[3] ? fk === s[3] : !formRows.has(fk);
   });
   const species = (c?.s || []).slice().sort((a, b) => isOwned(b) - isOwned(a));
-  const status = c?.a ? '<span class="stars">Có sẵn, không cần mảnh</span>' : item ? (item.unlocked ? `<span class="stars">Đã mở</span>${n0(item.spare) ? ` · Dư ${n0(item.spare)} mảnh` : ''}` : `${item.shards}/${item.required} mảnh`) : '';
   const mvType = c?.t || fx?.t || '';
   const mvCat = c?.c || fx?.c || 'special';
   const mvPow = c?.p || fx?.p || 0;
-  const sub = [
-    mvCat === 'status' ? 'Phòng ngự / Hỗ trợ' : (mvCat === 'physical' ? 'Vật lý' : 'Đặc biệt'),
-    mvPow ? `Sức mạnh ${mvPow}` : '',
-    c?.l ? 'Huyền thoại' : '',
-    status,
-  ].filter(Boolean).join(' · ');
   const pick = species.find((s) => lnKey(s) === String(pickDex)) || null;
   const pickAb = pick ? resolveMonAbility(pick[0], pick[3] || null) : null;
+  const special = c?.a ? 'Dạng đặc biệt' : 'Dạng dung hợp';
 
   const info = resolveMoveInfo({
     id: move,
@@ -4526,51 +4493,43 @@ function renderBikipDetail(move, pickDex = null) {
     cd: c?.cd || fx?.cd,
     tags: c?.tags || fx?.tags,
   }, { isReward: true });
-
   const visualDesc = c?.d || fx?.d || '';
-  const effectHtml = `
-    <div class="bk-effect-box">
-      <div class="bk-effect-title">Tác động trong trận đấu</div>
-      ${renderMoveDescHtml({ ...info, flavorText: '' })}
-      ${visualDesc ? `<div class="mdesc-flavor"><b>Hiệu ứng hình ảnh:</b> ${esc(visualDesc)}</div>` : ''}
-    </div>`;
+  let status = '';
+  if (c?.a) status = '<p class="bk-have is-open">Pokémon có sẵn chiêu này, không cần mảnh.</p>';
+  else if (item?.unlocked) status = `<p class="bk-have is-open">Bạn đã mở bí kíp này${n0(item.spare) ? `, dư ${n0(item.spare)} mảnh` : ''}.</p>`;
+  else if (item) status = `<p class="bk-have"><b>${item.shards}/${item.required} mảnh</b><i class="bk-bar" style="--p:${Math.round((item.shards / Math.max(1, item.required)) * 100)}%"></i></p>`;
+  else if (lastProfile) status = '<p class="bk-have">Bạn chưa có mảnh nào của bí kíp này.</p>';
 
-  $('bkDetail').innerHTML = `
-    <div class="d-toolbar">
-      <span></span>
-      <button type="button" class="close-inline" aria-label="Đóng" data-close>×</button>
-    </div>
-    <div class="d-body">
-      <div class="d-head">
-        <img class="bk-big" alt="" src="${bikipIcon(move)}">
-        <div class="d-head-main">
-          <h2>${esc(c?.n || item?.name || titleMove(move))}</h2>
-          <div class="mon-sub">${sub}</div>
-          ${mvType ? `<div class="types"><span>${typeIcon(mvType)}${esc(TYPE_VI[mvType] || mvType)}</span></div>` : ''}
-        </div>
+  const host = $('bkDetail');
+  const keepTop = pickDex === null ? 0 : (host.querySelector('.sid')?.scrollTop || 0); // chọn Pokémon thì giữ nguyên chỗ đang đọc
+  $('bkDialog').classList.add('shop-item-dialog');
+  host.innerHTML = `
+    <div class="sid bk-sid" style="${toneCss(mvType)}">
+      <button type="button" class="gd-x" data-close aria-label="Đóng"></button>
+      <div class="sid-hero">
+        <span class="sid-art"><img alt="" src="${bikipIcon(move)}"></span>
+        <h2 class="sid-name">${esc(c?.n || item?.name || titleMove(move))}</h2>
+        ${mvType ? `<span class="bk-type">${typeIcon(mvType)}Hệ ${esc(TYPE_VI[mvType] || mvType)}</span>` : ''}
+        <span class="sid-owned">${mvCat === 'status' ? 'Hỗ trợ' : (mvCat === 'physical' ? 'Vật lý' : 'Đặc biệt')}${mvPow ? `, sức mạnh ${mvPow}` : ''}</span>
+        ${c?.l ? '<span class="sid-owned">Bí kíp huyền thoại</span>' : ''}
       </div>
-      ${item?.unlocked && n0(item.spare) ? `<button type="button" class="ghost btn-block" data-bk-sell="${esc(move)}">Bán mảnh thừa ở Chợ (${n0(item.spare)}) ›</button>` : ''}
-      ${effectHtml}
-      <h3>Pokémon học được · ${species.length}</h3>
-      ${species.length ? `<div class="learners">${species.map((s) => {
-        const [dex, name, , fk] = s;
+      ${status}
+      ${item?.unlocked && n0(item.spare) ? `<div class="sid-actions"><button type="button" class="sid-use" data-bk-sell="${esc(move)}">Bán mảnh thừa ở Chợ</button></div>` : ''}
+      <h3>Trong trận đấu</h3>
+      ${renderMoveDescHtml({ ...info, flavorText: '' })}
+      ${visualDesc ? `<h3>Trông như thế nào</h3><p>${esc(visualDesc)}</p>` : ''}
+      <h3>Pokémon dùng được</h3>
+      ${species.length ? `<div class="bk-mons">${species.map((s) => {
         const key = lnKey(s);
-        const own = isOwned(s);
-        const on = key === String(pickDex);
-        const ab = resolveMonAbility(dex, fk || null);
-        const abTip = ab ? `${ab.icon} Đặc tính: ${ab.nameVi} — ${ab.desc}` : '';
-        const tip = [own ? 'Bạn đang có' : '', fk ? (c?.a ? 'Dạng đặc biệt' : 'Dạng dung hợp') : '', abTip].filter(Boolean).join(' · ');
-        return `<button type="button" class="ln${own ? ' own' : ''}${on ? ' on' : ''}" data-dex="${esc(key)}" aria-pressed="${on}"${tip ? ` title="${esc(tip)}"` : ''}>${esc(name)}</button>`;
-      }).join('')}</div>`
-        : '<p class="muted">Chưa có dữ liệu</p>'}
-      ${pick ? `<div class="ln-view">
-        <img alt="" ${monArt({ dexId: pick[0], formKey: pick[3] || null })}>
-        <div><b>${esc(pick[1])}</b><div class="mon-sub">#${pick[0]}${pick[3] ? (c?.a ? ' · dạng đặc biệt' : ' · dạng dung hợp') : ''}${isOwned(pick) ? ' · <span class="stars">bạn đang có</span>' : ''}</div>
-          <div class="types">${(pick[2] || []).map((t) => `<span>${typeIcon(t)}${esc(TYPE_VI[t] || t)}</span>`).join('')}</div>
-          ${pickAb ? `<div class="ln-ab"><span>${esc(pickAb.icon)} <b>Đặc tính: ${esc(pickAb.nameVi)}</b> <small>(${esc(pickAb.nameEn)})</small></span><span class="ln-ab-desc">${esc(pickAb.desc)}</span></div>` : ''}
-        </div>
-      </div>` : (species.length ? '<p class="muted hint">Bấm vào tên để xem hình Pokémon &amp; Đặc tính</p>' : '')}
+        return `<button type="button" class="bkm" data-dex="${esc(key)}" aria-pressed="${key === String(pickDex)}"><img alt="" loading="lazy" ${monArt({ dexId: s[0], formKey: s[3] || null })}><b>${esc(s[1])}</b>${isOwned(s) ? '<i class="tg">Đang có</i>' : ''}</button>`;
+      }).join('')}</div>` : '<p>Chưa có dữ liệu.</p>'}
+      ${pick ? `<div class="bk-pick">
+        <b>${esc(pick[1])}</b>${pick[3] ? `<small>${special}</small>` : ''}
+        <span class="mt">${(pick[2] || []).map((t) => typeIcon(t)).join('')}</span>
+        ${pickAb ? `<p><b>Đặc tính ${esc(pickAb.nameVi)}:</b> ${esc(pickAb.desc)}</p>` : ''}
+      </div>` : ''}
     </div>`;
+  host.querySelector('.sid').scrollTop = keepTop;
 }
 function openBikip(move) {
   openBk = move;
@@ -4589,10 +4548,10 @@ $('bkDialog').addEventListener('click', (e) => {
     openMarketDialog('bikip', { tab: 'sell', selectedKey: sell.dataset.bkSell });
     return;
   }
-  const ln = e.target.closest('.ln[data-dex]');
-  if (ln && openBk) {
-    renderBikipDetail(openBk, ln.classList.contains('on') ? null : ln.dataset.dex);
-    $('bkDetail').querySelector('.ln-view')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  const mon = e.target.closest('.bkm[data-dex]');
+  if (mon && openBk) {
+    renderBikipDetail(openBk, mon.getAttribute('aria-pressed') === 'true' ? '' : mon.dataset.dex);
+    $('bkDetail').querySelector('.bk-pick')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
 });
 $('bkDialog').addEventListener('close', () => { openBk = null; });
@@ -4602,6 +4561,7 @@ function openMegaDetail(formKey) {
   const mg = MEGA_FORMS[fk];
   if (!mg) return;
   openBk = null;
+  $('bkDialog').classList.remove('shop-item-dialog');
   renderMegaDetail(mg);
   if (!$('bkDialog').open) $('bkDialog').showModal();
 }
@@ -4791,7 +4751,7 @@ function getOwnedFormCounts() {
 
 function loadPokedex() {
   if (cxDexEntries || cxDexLoading) return cxDexLoading;
-  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261231r18').trim());
+  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261231r19').trim());
   cxDexLoading = fetch(`assets/pokedex.json?v=${dexVer}`)
     .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
     .then((rows) => {
@@ -5547,14 +5507,6 @@ const TOPUP_PACKAGES = [
   { id: 'pack_350', name: 'Mức Đại Gia', coins: 350, bonus: 0, priceVnd: 350000, badge: '' },
 ];
 
-// Đã dùng ưu đãi ủng hộ đầu chưa: đọc cờ do máy chủ ghi vào hồ sơ (khi có webhook SePay/payOS).
-// Máy chủ PHẢI tự chặn giá 20.000đ từ lần ủng hộ thứ 2 — đây chỉ là ẩn/hiện trên web.
-function hasUsedFirstTopup(d = lastProfile) {
-  if (walletReady) return Boolean(wallet?.first_topup_done) || n0(wallet?.topup_count) > 0;
-  return Boolean(d?.firstTopupDone || d?.wallet?.firstTopupDone)
-    || n0(d?.topupCount ?? d?.wallet?.topupCount ?? 0) > 0;
-}
-
 function visibleTopupPackages() {
   return TOPUP_PACKAGES.filter((p) => p.id !== 'pack_first');
 }
@@ -5656,10 +5608,6 @@ function syncCoinDisplay(d) {
     currentCoins = n0(d?.coins ?? d?.xu ?? d?.wallet?.coins ?? 0);
   }
   if ($('topCoinCount')) $('topCoinCount').textContent = fmtNum(currentCoins);
-  if ($('topupBalance')) $('topupBalance').textContent = fmtNum(currentCoins);
-  // Đã dùng ưu đãi ủng hộ đầu → trang chủ hiển thị mức thường
-  const firstUsed = hasUsedFirstTopup(d);
-  $('hubTopupBadge').textContent = firstUsed ? '50 xu · 50k' : '50 xu · 20k';
   checkActiveInvoicePaid(d);
 }
 
@@ -6110,8 +6058,9 @@ function updateInvoiceTimer() {
   const el = $('invTimer');
   if (!el || !activeInvoice) return;
   const left = activeInvoice.expiresAt - Date.now();
+  el.parentElement.classList.toggle('is-out', left <= 0);
   if (left <= 0) {
-    el.textContent = 'Đã hết hạn';
+    el.textContent = 'Mã đã hết hạn';
     clearInterval(invTimerHandle);
     invTimerHandle = null;
     renderInvoiceStatus();
@@ -6152,20 +6101,16 @@ function renderInvoiceStatus() {
   const expired = Date.now() >= o.expiresAt;
   let html;
   if (o.claimedAt) {
-    html = `<div class="inv-wait">
-      <span class="inv-spin" aria-hidden="true"></span>
-      <div>
-        <b>Đang chờ ngân hàng xác nhận…</b>
-        <small>${expired
-          ? 'Mã ủng hộ đã hết hạn — nếu bạn đã chuyển đúng số tiền và nội dung, xu vẫn được cộng khi tiền về.'
-          : 'Thường mất 10–60 giây. Cứ để nguyên trang này, xu sẽ tự cộng và báo thành công.'}</small>
-      </div>
-    </div>`;
+    html = `<div class="iv-wait"><b>Đang chờ ngân hàng xác nhận…</b>${expired
+      ? 'Mã đã hết hạn, nhưng nếu bạn chuyển đúng số tiền và nội dung thì xu vẫn được cộng khi tiền về.'
+      : 'Thường mất 10–60 giây. Cứ để nguyên trang này, xu tự cộng.'}</div>`;
+  } else if (expired) {
+    html = `<button type="button" class="sid-buy" data-topup-pkg="${esc(o.packageId)}">Lấy mã mới</button>
+      <button type="button" class="sid-use" data-inv-claim>Tôi đã chuyển rồi</button>`;
   } else {
-    html = `<button type="button" class="primary btn-block inv-claim" data-inv-claim>Tôi đã chuyển khoản</button>
-      <p class="inv-claim-note">Bấm sau khi chuyển khoản xong trong app ngân hàng.</p>`;
+    html = '<button type="button" class="sid-buy" data-inv-claim>Tôi đã chuyển khoản</button>';
   }
-  if (isLocalAdminTest() && !walletReady) html += '<button type="button" class="ghost btn-sm inv-admin-sim" data-inv-sim-paid>[ADMIN TEST] Giả lập tiền về</button>';
+  if (isLocalAdminTest() && !walletReady) html += '<button type="button" class="sid-use" data-inv-sim-paid>[ADMIN TEST] Giả lập tiền về</button>';
   host.innerHTML = html;
 }
 
@@ -6204,7 +6149,6 @@ function showInvoice(order) {
   switchProfileTab('invoice');
   $('topupInvoiceWrap').hidden = false;
   if ($('invSuccess')) $('invSuccess').hidden = true;
-  $('invCodeTitle').textContent = `#${order.orderCode}`;
   $('invQrImg').src = buildVietQrUrl(order.priceVnd, order.orderCode);
   $('invPkgName').textContent = `${order.packageName} (${order.totalCoins} xu)`;
   $('invAmount').textContent = fmtVnd(order.priceVnd);
@@ -6275,7 +6219,7 @@ async function createTopupInvoice(packageId) {
   showInvoice(order);
 }
 
-// Tranh đống xu vẽ bằng SVG: gói càng lớn đống xu càng cao (tier 1 → 3), "hero" = đống to nhất có vương miện.
+// Tranh đống xu vẽ bằng SVG: gói càng lớn đống xu càng cao (tier 1 → 3).
 let tpSvgSeq = 0;
 function coinPileSvg(tier) {
   const id = `tpc${++tpSvgSeq}`;
@@ -6283,7 +6227,6 @@ function coinPileSvg(tier) {
     1: [[46, 80, 3, 17], [74, 82, 2, 15]],
     2: [[30, 82, 3, 15], [58, 80, 5, 18], [88, 83, 3, 15]],
     3: [[22, 84, 3, 14], [46, 82, 6, 17], [74, 80, 8, 19], [99, 84, 4, 14]],
-    hero: [[18, 86, 4, 14], [42, 84, 7, 17], [70, 82, 10, 20], [98, 86, 5, 15]],
   }[tier] || [];
   const coin = (x, y, r, top) => {
     const ry = r * 0.36; const th = r * 0.3;
@@ -6299,9 +6242,9 @@ function coinPileSvg(tier) {
     return g;
   }).join('');
   const sparks = tier === 1 ? [[92, 30, 5]] : (tier === 2 ? [[16, 40, 5], [104, 28, 6]] : [[12, 34, 6], [108, 22, 7], [60, 12, 5]]);
-  const sparkSvg = sparks.map(([x, y, r], i) => `<path class="tp-spark" style="animation-delay:${i * 0.6}s" d="M${x} ${y - r}Q${x} ${y} ${x + r} ${y}Q${x} ${y} ${x} ${y + r}Q${x} ${y} ${x - r} ${y}Q${x} ${y} ${x} ${y - r}z" fill="#fffbe6"/>`).join('');
-  const crown = tier === 'hero' || tier === 3
-    ? `<g transform="translate(${tier === 'hero' ? 56 : 60} ${tier === 'hero' ? 6 : 14})"><path d="M0 20 3 6l7 7 6-11 6 11 7-7 3 14z" fill="url(#${id}f)" stroke="#92400e" stroke-width="1"/><circle cx="16" cy="13" r="2.2" fill="#ef4444"/><circle cx="7" cy="16" r="1.5" fill="#38bdf8"/><circle cx="25" cy="16" r="1.5" fill="#38bdf8"/></g>`
+  const sparkSvg = sparks.map(([x, y, r]) => `<path d="M${x} ${y - r}Q${x} ${y} ${x + r} ${y}Q${x} ${y} ${x} ${y + r}Q${x} ${y} ${x - r} ${y}Q${x} ${y} ${x} ${y - r}z" fill="#fffbe6"/>`).join('');
+  const crown = tier === 3
+    ? `<g transform="translate(60 14)"><path d="M0 20 3 6l7 7 6-11 6 11 7-7 3 14z" fill="url(#${id}f)" stroke="#92400e" stroke-width="1"/><circle cx="16" cy="13" r="2.2" fill="#ef4444"/><circle cx="7" cy="16" r="1.5" fill="#38bdf8"/><circle cx="25" cy="16" r="1.5" fill="#38bdf8"/></g>`
     : '';
   return `<svg viewBox="0 0 120 92" class="tp-coins" aria-hidden="true"><defs>`
     + `<linearGradient id="${id}f" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff1a8"/><stop offset=".45" stop-color="#fbbf24"/><stop offset="1" stop-color="#d97706"/></linearGradient>`
@@ -6311,38 +6254,15 @@ function coinPileSvg(tier) {
 }
 
 function renderTopup() {
-  if ($('topupBalance')) $('topupBalance').textContent = fmtNum(currentCoins);
-  const heroArt = $('topupHeroArt');
-  if (heroArt && !heroArt.firstChild) heroArt.innerHTML = coinPileSvg('hero');
   const pkgHost = $('topupPackages');
-  if (pkgHost) {
-    const pkgs = visibleTopupPackages();
-    const promo = null;
-    const tiers = pkgs;
-    const promoHtml = promo ? `
-      <div class="tp-promo">
-        <span class="tp-promo-shine" aria-hidden="true"></span>
-        <div class="tp-promo-art">${coinPileSvg(2)}</div>
-        <div class="tp-promo-body">
-          <span class="tp-promo-tag">Ưu đãi ủng hộ đầu · chỉ 1 lần</span>
-          <div class="tp-promo-coins tnum">${fmtNum(promo.coins + promo.bonus)}<small> xu</small></div>
-          <div class="tp-promo-price tnum">${promo.listPriceVnd ? `<s>${fmtVnd(promo.listPriceVnd)}</s>` : ''}<b>${fmtVnd(promo.priceVnd)}</b>${promo.badge ? `<span class="tp-off">${esc(promo.badge)}</span>` : ''}</div>
-        </div>
-        <button type="button" class="tp-btn is-gold" data-topup-pkg="${esc(promo.id)}">Ủng hộ ngay</button>
-      </div>` : '';
-    const tierHtml = tiers.map((p, i) => {
-      const lvl = Math.min(3, i + 1);
-      return `
-        <div class="tp-tier tier-${lvl}">
-          ${p.badge ? `<span class="tp-ribbon">${esc(p.badge)}</span>` : ''}
-          <div class="tp-tier-name">${esc(p.name)}</div>
-          <div class="tp-tier-art">${coinPileSvg(lvl)}</div>
-          <div class="tp-tier-coins tnum">${fmtNum(p.coins + p.bonus)}<small> xu</small></div>
-          <div class="tp-tier-price tnum">${fmtVnd(p.priceVnd)}</div>
-          <button type="button" class="tp-btn${lvl === 3 ? ' is-gold' : ''}" data-topup-pkg="${esc(p.id)}">Ủng hộ</button>
-        </div>`;
-    }).join('');
-    pkgHost.innerHTML = `${promoHtml}<div class="tp-tiers">${tierHtml}</div>`;
+  if (!pkgHost.firstChild) {
+    pkgHost.innerHTML = visibleTopupPackages().map((p, i) => `
+      <button type="button" class="sh tp tone-${['blue', 'violet', 'gold'][i] || 'gold'}" data-topup-pkg="${esc(p.id)}">
+        ${p.badge ? `<i class="tg sh-off">${esc(p.badge)}</i>` : ''}
+        <span class="sh-art" aria-hidden="true">${coinPileSvg(Math.min(3, i + 1))}</span>
+        <span class="sh-text"><small>${esc(p.name)}</small><b class="tnum">${fmtNum(p.coins + p.bonus)} xu</b><span class="sh-price tnum">${fmtVnd(p.priceVnd)}</span></span>
+        <span class="tp-go">Ủng hộ</span>
+      </button>`).join('');
   }
   // Chỉ hiện lượt đã ủng hộ thành công (máy chủ xác nhận), không hiện mã mới tạo / chưa chuyển.
   const histHost = $('topupHistory');
@@ -6368,19 +6288,12 @@ function renderTopup() {
       .sort((x, y) => n0(y.paidAt || y.createdAt) - n0(x.paidAt || x.createdAt))
       .slice(0, 12);
     histHost.innerHTML = paid.length
-      ? paid.map((o) => {
+      ? `<ul class="mkh-list">${paid.map((o) => {
         const at = n0(o.paidAt || o.createdAt);
         const when = at ? new Date(at).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' }) : '';
-        return `
-          <div class="topup-hist-row">
-            <div>
-              <code>${esc(o.orderCode)}</code>
-              <span class="muted"> · +${fmtNum(n0(o.totalCoins ?? o.coins))} xu · ${fmtVnd(n0(o.priceVnd ?? o.amount))}${when ? ` · ${esc(when)}` : ''}</span>
-            </div>
-            <span class="topup-paid">Đã cộng xu</span>
-          </div>`;
-      }).join('')
-      : '<p class="muted" style="margin:0;">Chưa có lượt ủng hộ thành công nào.</p>';
+        return `<li class="mkh-row tp-row"><span class="tp-ico">${SHOP_COIN_SVG}</span><span class="mkh-main"><b>+${fmtNum(n0(o.totalCoins ?? o.coins))} xu</b><small>${when ? `${esc(when)}, ` : ''}mã ${esc(o.orderCode)}</small></span><span class="mkh-side"><b class="tnum">${fmtVnd(n0(o.priceVnd ?? o.amount))}</b></span></li>`;
+      }).join('')}</ul>`
+      : '<p class="san-empty">Bạn chưa ủng hộ lần nào.</p>';
   }
 }
 
@@ -6462,6 +6375,25 @@ const MARKET_STATUS_VI = {
   rejected: 'Bị từ chối',
 };
 
+// Hệ, bậc tiến hoá, nhóm huyền thoại của loài (sinh từ dữ liệu game). Bậc: 1 = dạng đầu, 2, 3.
+const SPECIES = window.PKM_SPECIES || { stage: '', typeIds: [], types: '', forms: {}, legendary: [], mythical: [] };
+const monStage = (m) => n0(SPECIES.stage[n0(m?.dexId) - 1]);
+function monTypeIds(m) {
+  if (Array.isArray(m?.types) && m.types.length) return m.types.map((t) => String(t).toLowerCase());
+  const key = String(m?.formKey || '').toLowerCase();
+  const byForm = key && (SPECIES.forms[key] || MEGA_FORMS[key]?.t);
+  if (byForm?.length) return byForm;
+  const at = (n0(m?.dexId) - 1) * 2;
+  return at < 0 ? [] : [...SPECIES.types.slice(at, at + 2)].filter((c) => c !== '-').map((c) => SPECIES.typeIds[c.charCodeAt(0) - 97]).filter(Boolean);
+}
+// "Bậc 2/3": đang ở bậc 2, đi hết đường tiến hoá của chính con này là bậc 3. Không rõ đường tiến hoá thì chỉ ghi "Bậc 2".
+function monStageText(m) {
+  const stage = monStage(m);
+  if (!stage) return '';
+  return Array.isArray(m.evoChain) ? `Bậc ${stage}/${stage + m.evoChain.length}` : `Bậc ${stage}`;
+}
+const monRankVi = (m) => (SPECIES.legendary.includes(n0(m?.dexId)) ? 'Huyền thoại' : (SPECIES.mythical.includes(n0(m?.dexId)) ? 'Huyền ảo' : ''));
+
 function marketRowView(r) {
   const s = r?.snapshot && typeof r.snapshot === 'object' ? r.snapshot : {};
   const isPkm = r.kind === 'pokemon';
@@ -6469,6 +6401,7 @@ function marketRowView(r) {
   const rx = isSerum ? (ROCKET_SHADOW?.getByRef?.(r.ref) || null) : null;
   const cat = (!isPkm && !isSerum) ? BIKIP[r.ref] : null;
   const nat = isPkm ? resolvePortalNature(s) : null;
+  const stage = isPkm ? monStageText(s) : '';
   return {
     id: r.id,
     type: isPkm ? 'pokemon' : (isSerum ? 'rocket_serum' : 'bikip'),
@@ -6481,6 +6414,8 @@ function marketRowView(r) {
     dexId: n0(s.dexId || rx?.dexId) || null,
     formKey: s.formKey || null,
     isShiny: Boolean(s.isShiny),
+    types: isPkm ? monTypeIds(s) : [],
+    short: isPkm ? [`Lv.${n0(s.level) || 1}`, stage] : [],
     move: (!isPkm && !isSerum) ? r.ref : null,
     serumId: isSerum ? (rx?.serumId || String(r.ref || '')) : null,
     legendary: (!isPkm && !isSerum) ? Boolean(cat?.l ?? s.legendary) : false,
@@ -6488,7 +6423,7 @@ function marketRowView(r) {
       ? (s.name || 'Pokémon')
       : (isSerum ? (rx?.serumName || s.name || `Huyết thanh #${r.ref}`) : `Mảnh ${cat?.n || s.name || r.ref}`),
     sub: isPkm
-      ? `Lv.${n0(s.level) || 1}${nat ? ` · ${nat.nameVi}` : ''}${s.stats ? ` · Tổng ${statTotal(s)}` : ''}`
+      ? `Lv.${n0(s.level) || 1}${stage ? ` · ${stage}` : ''}${nat ? ` · ${nat.nameVi}` : ''}${s.stats ? ` · Tổng ${statTotal(s)}` : ''}`
       : (isSerum ? `${rx?.code || s.code || 'RX'} · ${rx?.baseName || s.baseName || ''} · 10 ống = 1 cỗ máy` : ''),
     qty: 1,
     price: n0(r.price),
@@ -6656,8 +6591,9 @@ function getMarketInventory(type) {
         formKey: m.formKey || null,
         isShiny: Boolean(m.isShiny),
         name: m.name || `#${m.dexId}`,
-        sub: `Lv.${n0(m.level)} · ${nat.nameVi} · Tổng ${statTotal(m)}`,
-        short: `Lv.${n0(m.level)}`,
+        types: monTypeIds(m),
+        sub: `Lv.${n0(m.level)} · ${monStageText(m)} · ${nat.nameVi} · Tổng ${statTotal(m)}`,
+        short: [`Lv.${n0(m.level)}`, monStageText(m)],
         imgAttr: monArt(m),
       };
     });
@@ -6814,22 +6750,49 @@ function marketDetailHtml(sub) {
   return `${chips.length ? `<span class="mkt-bar-chips">${chips.join('')}</span>` : ''}${natRow}`;
 }
 
-// Pokémon: cấp, sao trùng sinh, tính cách, tổng và đủ 6 chỉ số. Món cũ thiếu chỉ số → dùng dòng chữ ngắn.
-function marketMonDetailHtml(it) {
+const marketCellTypes = (it) => (it.types?.length ? `<span class="mkt-cell-types">${it.types.map(typeIcon).join('')}</span>` : '');
+const marketCellSub = (it) => `<span class="mkt-cell-sub">${[].concat(it.short || []).filter(Boolean).map((x) => `<i>${esc(x)}</i>`).join('')}</span>`;
+const marketTypeChips = (types) => (types || []).map((t) => `<i class="is-type" style="--tc:${TYPE_COLOR[t] || '#64748b'}">${typeIcon(t)}${esc(TYPE_VI[t] || t)}</i>`).join('');
+
+// Pokémon: hệ, bậc, cấp, sao trùng sinh, tính cách, tổng và đủ 6 chỉ số. more = thêm đặc tính, 4 chiêu, tiến hoá, Mega.
+// Bí kíp KHÔNG ghi ở đây: chiêu thứ 5 theo bí kíp mà người mua đã mở, không đi theo con Pokémon.
+// Món cũ thiếu chỉ số → dùng dòng chữ ngắn.
+function marketMonDetailHtml(it, more = false) {
   const view = monStatView(it.mon);
-  if (!view) return marketDetailHtml(it.sub);
+  if (!view) return `<span class="mkt-bar-chips">${marketTypeChips(it.types)}</span>${marketDetailHtml(it.sub)}`;
   const { nat } = view;
-  const stars = n0(it.mon.stars);
+  const m = it.mon;
+  const stars = n0(m.stars);
+  const rank = monRankVi(m);
   return `
     <span class="mkt-bar-chips">
-      <i>Lv.${n0(it.mon.level) || 1}</i>
+      ${marketTypeChips(it.types)}
+      ${monStage(m) ? `<i>${monStageText(m)}</i>` : ''}
+      <i>Lv.${n0(m.level) || 1}</i>
       ${stars ? `<i class="is-star" title="Trùng sinh ${stars} lần">★${stars}</i>` : ''}
+      ${rank ? `<i class="is-star">${rank}</i>` : ''}
       <i class="is-nat" title="${esc(nat.nameVi)} (${esc(nat.nameEn)})">Tính cách ${esc(nat.nameVi)}</i>
       <i class="is-total">Tổng ${fmtNum(view.total)}</i>
     </span>
     <span class="mkt-stats">
       ${view.rows.map((r) => `<span class="mkt-stat${r.up ? ' is-up' : (r.down ? ' is-down' : '')}" style="--w:${r.w.toFixed(1)}%" title="${esc(r.label)}: ${r.val}${r.up ? ' (tính cách +10%)' : (r.down ? ' (tính cách −10%)' : '')}"><span>${esc(STAT_SHORT[r.k])}${r.up ? ' <em>▲10%</em>' : (r.down ? ' <em>▼10%</em>' : '')}</span><b class="tnum">${fmtNum(r.val)}</b></span>`).join('')}
-    </span>`;
+    </span>${more ? marketMonMoreHtml(m) : ''}`;
+}
+
+function marketMonMoreHtml(m) {
+  const ab = resolveMonAbility(m.dexId, m.formKey, m.ability, m.abilitySlot);
+  const hidden = isHiddenAbilityOf(m.dexId, m.formKey, m.abilitySlot, ab);
+  const moves = [
+    ...(Array.isArray(m.moves) ? m.moves : (m.levelMoves || []).map((id) => ({ id }))).map((mv) => resolveMoveInfo(mv)),
+    ...(m.tactical || []).slice(0, 1).map((mv) => resolveMoveInfo({ ...mv, type: '', power: 0 }, { isTactical: true })),
+  ];
+  const evo = Array.isArray(m.evoChain) ? m.evoChain : null;
+  const megas = evo && !evo.length && !m.megaViaEvo && Array.isArray(m.megaForms) ? m.megaForms.map((f) => f.name).filter(Boolean) : [];
+  return `
+    ${ab ? `<p class="mkt-ab"><b>${esc(ab.nameVi)}</b>${hidden ? ' <em class="tg">Đặc tính ẩn</em>' : ''}<br>${esc(ab.desc)}</p>` : ''}
+    ${moves.length ? `<ul class="mkt-moves" aria-label="Chiêu">${moves.map((x) => `<li>${x.type ? typeIcon(x.type) : ''}<span>${esc(MOVE_FX[x.id]?.n || x.name)}</span>${x.power > 0 ? `<b class="tnum">${x.power}</b>` : ''}</li>`).join('')}</ul>` : ''}
+    ${evo?.length ? `<p>Còn lên <b>${evo.map((e) => `${esc(e.name)}${n0(e.atLevel) ? ` (Lv.${n0(e.atLevel)})` : ''}`).join(', ')}</b></p>` : ''}
+    ${megas.length ? `<p>Biến hình: <b>${esc(megas.join(', '))}</b></p>` : ''}`;
 }
 
 // Mảnh bí kíp: hệ, loại, sức mạnh, hồi chiêu, tác dụng ngắn và loài dùng được.
@@ -6924,9 +6887,10 @@ function renderMarketDialog() {
               : (l.legendary ? '<i class="mkt-cell-tag is-rare" title="Huyền thoại">★</i>' : ''));
           return `
             <button type="button" class="mkt-cell${l.id === marketState.pickId ? ' is-selected' : ''}${l.isMine ? ' is-mine' : ''}${l.isShiny || l.legendary ? ' is-rare' : ''}" data-mkt-open="${esc(l.id)}" title="${esc(l.name)} · @${esc(l.seller)}">
-              ${tag}
+              ${marketCellTypes(l)}${tag}
               <img ${stallImgAttr(l)} alt="" loading="lazy">
               <b>${esc(cellName(l.name))}</b>
+              ${isPkm ? marketCellSub(l) : ''}
               <span class="mkt-cell-price tnum">${SHOP_COIN_SVG}${fmtNum(l.price)}</span>
             </button>`;
         }).join('')}
@@ -6938,7 +6902,7 @@ function renderMarketDialog() {
 
   const popMsg = marketState.error || marketState.okMsg;
   // Thẻ chi tiết: đầu màu theo hệ, giá nằm ngay trên nút Mua.
-  const popTone = !picked ? '' : (picked.type === 'pokemon' ? toneType(picked.mon?.types) : (picked.type === 'bikip' ? BIKIP[picked.move]?.t : 'poison'));
+  const popTone = !picked ? '' : (picked.type === 'pokemon' ? toneType(picked.types) : (picked.type === 'bikip' ? BIKIP[picked.move]?.t : 'poison'));
   const popThing = !picked ? '' : (picked.type === 'pokemon' ? 'Pokémon' : (picked.type === 'rocket_serum' ? 'Ống huyết thanh' : 'Mảnh bí kíp'));
   const popHtml = marketState.tab === 'board' && picked ? `
     <div class="mkt-pop" data-mkt-pop-bg>
@@ -6950,7 +6914,7 @@ function renderMarketDialog() {
           ${picked.isShiny ? '<em class="tg is-shiny">Shiny</em>' : (picked.legendary ? '<em class="tg is-star">Huyền thoại</em>' : '')}
         </div>
         <div class="mkt-pop-body">
-          ${picked.type === 'bikip' ? marketBikipDetailHtml(picked.move) : (picked.type === 'pokemon' ? marketMonDetailHtml(picked) : marketDetailHtml(picked.sub))}
+          ${picked.type === 'bikip' ? marketBikipDetailHtml(picked.move) : (picked.type === 'pokemon' ? marketMonDetailHtml(picked, true) : marketDetailHtml(picked.sub))}
           ${picked.type === 'pokemon' ? '' : `<p>Số lượng: <b>1 ${picked.type === 'bikip' ? 'mảnh' : 'ống'}</b></p>`}
           <p>${picked.isMine ? `<b>${popThing} của bạn</b>` : `Người bán: <b>${esc(picked.sellerName || picked.seller)}</b>${picked.sellerName && picked.sellerName !== picked.seller ? ` @${esc(picked.seller)}` : ''}`}</p>
           <p>${esc(marketStatusLine(picked))}</p>
@@ -6975,9 +6939,9 @@ function renderMarketDialog() {
       ${items.map((it) => `
         <button type="button" class="mkt-cell${it.key === marketState.selectedKey ? ' is-selected' : ''}${it.isShiny || it.legendary ? ' is-rare' : ''}" data-mkt-pick="${esc(it.key)}" title="${esc(it.name)} · ${esc(it.sub)}">
           ${it.isShiny ? '<i class="mkt-cell-tag is-rare">✦</i>' : (it.legendary ? '<i class="mkt-cell-tag is-rare">★</i>' : '')}
-          <img ${it.imgAttr} alt="" loading="lazy">
+          ${marketCellTypes(it)}<img ${it.imgAttr} alt="" loading="lazy">
           <b>${esc(cellName(it.name))}</b>
-          <span class="mkt-cell-sub">${esc(it.short || '')}</span>
+          ${marketCellSub(it)}
         </button>`).join('')}
     </div>
     <div class="mkt-sell-box">
@@ -7262,7 +7226,7 @@ function marketHistRowHtml(l) {
     <li class="mkh-row${l.isMine || l.isBought ? ' is-mine' : ''}">
       <img ${stallImgAttr(l)} alt="" loading="lazy">
       <div class="mkh-main">
-        <b>${esc(l.name)}${l.isShiny ? ' <em class="tg is-shiny">Shiny</em>' : (l.legendary ? ' <em class="tg is-star">Huyền thoại</em>' : '')}</b>
+        <b>${esc(l.name)}${l.types.length ? ` <span class="mt">${l.types.map(typeIcon).join('')}</span>` : ''}${l.isShiny ? ' <em class="tg is-shiny">Shiny</em>' : (l.legendary ? ' <em class="tg is-star">Huyền thoại</em>' : '')}</b>
         ${l.sub ? `<small>${esc(l.sub)}</small>` : ''}
         <small>${who(l.seller, l.sellerName)} bán cho ${who(l.buyer, l.buyerName)}</small>
       </div>
@@ -9329,7 +9293,6 @@ const rsState = {
   hours: 2,
   uids: [],
   onlyMatch: false,
-  showPasses: false,
   showLogs: false,
   craftQty: { exp_candy_1: 1, exp_candy_5: 1, exp_candy_10: 1 },
   topicSearch: '',
@@ -9379,9 +9342,14 @@ const RS_CANDY_IMG = {
   exp_candy_5: 'assets/shop/exp-candy.webp',
   exp_candy_10: 'assets/shop/exp-candy-l.webp',
 };
-const RS_CANDY_BADGE = { exp_candy_1: '+1k', exp_candy_5: '+5k', exp_candy_10: '+10k' };
 const RS_MEGA_STONE_IMG = 'assets/shop/mega-stone-awaken.png';
 const RS_CRYSTAL_IMG = 'assets/shop/research-crystal.png';
+// Hộp giấy nổi trên trang Nghiên cứu. Mỗi lần có thay đổi cả trang được vẽ lại, nên hộp nằm trong trang chứ không dùng <dialog>.
+const rsModal = (attrs, label, inner, cls = '') => `<div class="rs-modal" ${attrs} role="dialog" aria-modal="true" aria-label="${esc(label)}"><div class="rs-dlg ${cls}">${inner}</div></div>`;
+const rsX = (attr, label = 'Đóng') => `<button type="button" class="gd-x" ${attr} aria-label="${label}"></button>`;
+const rsTypes = (types) => `<span class="mt">${(types || []).map((t) => typeIcon(String(t).toLowerCase())).join('')}</span>`;
+const rsOff = () => (rsState.busy ? 'disabled' : '');
+const rsCrystal = `<img class="rs-tt" src="${RS_CRYSTAL_IMG}" alt="">`;
 // Đồ nhặt được nhờ xử lý sự cố thám hiểm (chỉ hiện lúc Nhận chuyến) — khớp INCIDENT_ITEMS trong live-bridge/research-incidents.
 const RS_INC_ITEMS = {
   ultra: { name: 'Ultra Ball', img: 'assets/shop/ultra-ball.svg' },
@@ -9489,7 +9457,7 @@ function ensureResearchTimer() {
       if (cost <= 0) {
         if (el.dataset.rsSpeedDone !== '1') { el.dataset.rsSpeedDone = '1'; changedReady = true; }
       } else {
-        el.textContent = el.dataset.rsSpeedupMode === 'confirm' ? `⚡ Xong (${cost} xu)` : `⚡ ${cost} xu`;
+        el.textContent = `${el.dataset.rsSpeedupMode === 'confirm' ? 'Về ngay' : 'Tăng tốc'} ${cost} xu`;
       }
     });
     if (changedReady) void loadResearchStatus({ silent: true, force: true });
@@ -9534,25 +9502,6 @@ async function openResearchTab() {
   await loadResearchStatus();
 }
 
-function rsCalcPreview(areaDef, hours, teamNo, selectedMons, hasContract, cfg) {
-  const count = selectedMons.length;
-  if (!count || !areaDef || !cfg) return null;
-  const baseCent = hours * n0(cfg.basePerHourCent || 100);
-  const sizeFactor = Number(cfg.sizeFactor?.[count] ?? 1);
-  const teamFactor = teamNo === 2 ? Number(cfg.team2Factor ?? 0.5) : 1;
-  const areaSet = new Set(areaDef.types || []);
-  let matchedCount = 0;
-  for (const m of selectedMons) {
-    if ((m.types || []).some((t) => areaSet.has(String(t).toLowerCase()))) matchedCount += 1;
-  }
-  const areaBonus = Number((matchedCount * Number(cfg.areaBonusPerMon ?? 0.1)).toFixed(2));
-  const contractBonus = hasContract ? Number(cfg.contractBonus ?? 0.25) : 0;
-  const yieldCent = Math.round(baseCent * sizeFactor * teamFactor * (1 + areaBonus + contractBonus));
-  const expBase = Math.round(hours * n0(cfg.expPerHour || 1000) * teamFactor);
-  const expMatch = Math.round(expBase * (1 + Number(cfg.expMatchBonus ?? 0.3)));
-  return { baseCent, sizeFactor, teamFactor, matchedCount, areaBonus, contractBonus, yieldCent, expBase, expMatch };
-}
-
 async function rsCall(rpcName, args, okTextBuilder) {
   if (rsState.busy) return;
   const account = myId;
@@ -9571,7 +9520,7 @@ async function rsCall(rpcName, args, okTextBuilder) {
       rsState.data = data.status;
       rsState.loadedAt = Date.now();
     }
-    setRsMsg(typeof okTextBuilder === 'function' ? okTextBuilder(data) : (okTextBuilder || 'Xong!'), 'ok');
+    setRsMsg(typeof okTextBuilder === 'function' ? okTextBuilder(data) : (okTextBuilder || 'Xong!'), rpcName.startsWith('research_quiz') ? 'warn' : 'ok');
     renderResearch(); // Show the authoritative result before refreshing related data.
     const statusOnly = ['research_pick_topic', 'research_analysis_start', 'research_trial_arm', 'research_weekly_claim', 'research_incident_choose', 'research_quiz_start', 'research_quiz_quit'];
     if (!statusOnly.includes(rpcName)) {
@@ -9592,248 +9541,134 @@ async function rsCall(rpcName, args, okTextBuilder) {
 
 function renderRsDrawers(st) {
   if (!rsState.showLogs) return '';
-  const logs = st.logs || [];
-  return `<div class="rs-drawer">${logs.length
-    ? `<div class="rs-log-list">${logs.slice(0, 12).map((l) => `<div class="rs-log-row"><span>${esc(l.note)}</span><time>${fmtDateShort(l.at)}</time></div>`).join('')}</div>`
-    : '<div class="rs-empty">Trống</div>'}</div>`;
+  const logs = (st?.logs || []).slice(0, 12);
+  return rsModal('data-rs-logs-backdrop', 'Nhật ký', `
+    ${rsX('data-rs-toggle-logs')}
+    <h3>Nhật ký</h3>
+    ${logs.length ? `<ul class="rs-log">${logs.map((l) => `<li><span>${esc(String(l.note || '').replace(/^[^\p{L}\p{N}+]+/u, ''))}</span><time>${fmtDateShort(l.at)}</time></li>`).join('')}</ul>` : '<p>Chưa có chuyến nào.</p>'}`);
+}
+
+// 1 đội: rảnh, chưa mở, đang đi, gặp sự cố, phải huỷ, hoặc đã về
+function rsTeamHtml(st, teamNo) {
+  const cfg = st.cfg || {};
+  const now = rsNow();
+  const trip = (st.trips || []).find((t) => t.teamNo === teamNo);
+  const half = teamNo === 2 ? 'Nhận một nửa thưởng' : '';
+  if (teamNo === 2 && !st.team2Unlocked) {
+    const need = n0(cfg.team2ReqTrips || 10);
+    return `<div class="it rs-team is-none"><b class="rs-no">2</b><span class="it-text"><b>Đội 2</b><small>Đi đủ ${need} chuyến là mở</small><i class="it-bar" style="--p:${Math.min(100, (n0(st.tripsDone) / Math.max(1, need)) * 100)}%"></i></span><span class="it-n tnum">${n0(st.tripsDone)}/${need}</span></div>`;
+  }
+  if (!trip) {
+    return `<div class="it rs-team"><b class="rs-no">${teamNo}</b><span class="it-text"><b>Đội ${teamNo}</b><small>${half || 'Đang rảnh'}</small></span>
+      <button type="button" class="it-go is-main" data-rs-open-builder="${teamNo}" ${st.unlock?.unlocked === false || rsState.busy ? 'disabled' : ''}>Lập đội</button></div>`;
+  }
+  const id = esc(trip.id);
+  const ready = rsTripReady(trip, now);
+  const paused = rsTripPaused(trip);
+  // Còn sự cố phía trước: tăng tốc chỉ tới mốc đó (stopAt), giá tính theo quãng đó.
+  const stopAt = n0(trip.stopAt) || n0(trip.endsAt);
+  const cost = calcSpeedupCost(stopAt, now, n0(cfg.speedupMinutesPerCoin || 15));
+  const cancelBtn = `<button type="button" class="it-go is-dark" data-rs-cancel="${id}" ${rsOff()}>Huỷ</button>`;
+  let foot;
+  if (rsState.cancelConfirmId === trip.id && !trip.aborted && !ready) {
+    foot = `<span>Huỷ chuyến này?</span><button type="button" class="it-go is-main" data-rs-cancel-yes="${id}" ${rsOff()}>Huỷ chuyến</button><button type="button" class="it-go is-dark" data-rs-cancel-no>Giữ lại</button>`;
+  } else if (paused) {
+    foot = `<span>Chuyến dừng tới khi xử lý xong</span>${cancelBtn}`;
+  } else if (trip.aborted) {
+    foot = `<span>Chuyến bị huỷ vì sự cố</span><button type="button" class="it-go is-main" data-rs-collect="${id}" ${rsOff()}>Đưa đội về</button>`;
+  } else if (ready) {
+    foot = `<span><b>Đội đã về!</b></span><button type="button" class="it-go is-main" data-rs-collect="${id}" ${rsOff()}>Nhận thưởng</button>`;
+  } else if (rsState.speedupConfirmId === trip.id) {
+    foot = `<span>${currentCoins < cost ? 'Bạn không đủ xu' : 'Về ngay?'}</span><button type="button" class="it-go is-main" data-rs-speedup-yes="${id}" data-rs-speedup-end="${stopAt}" data-rs-speedup-mode="confirm" ${rsState.busy || currentCoins < cost ? 'disabled' : ''}>Về ngay ${cost} xu</button><button type="button" class="it-go is-dark" data-rs-speedup-no>Thôi</button>`;
+  } else {
+    foot = `<span>Chuyến ${n0(trip.hours)} giờ</span><button type="button" class="it-go" data-rs-speedup="${id}" data-rs-speedup-end="${stopAt}" ${rsOff()}>Tăng tốc ${cost} xu</button>${cancelBtn}`;
+  }
+  const v = trip.incident;
+  return `<article class="rs-trip${ready && !trip.aborted ? ' is-ready' : ''}${trip.aborted ? ' is-out' : ''}">
+    <div class="rs-pic" style="background-image:url('${rsAreaBg(cfg, trip.area)}')">
+      <span class="rs-plate"><b>Đội ${teamNo}</b>${esc(rsAreaShort(cfg, trip.area))}</span>
+      <span class="rs-plate is-time tnum">${trip.aborted ? 'Phải huỷ' : paused ? 'Tạm dừng' : ready ? 'Xong!' : `<span data-rs-end="${n0(trip.endsAt)}">${fmtCountdown(n0(trip.endsAt) - now)}</span>`}</span>
+      <div class="rs-trip-mons">${(trip.mons || []).map((m) => `<span><img ${monArt(m)} alt=""><b>${esc(m.name)}</b></span>`).join('')}</div>
+    </div>
+    ${paused ? `<button type="button" class="rs-alert" data-rs-inc-open="${id}">
+      <img class="${v.enemy?.shadow ? 'is-shadow' : ''}" ${rsIncArt(v.enemy?.img)} alt="">
+      <span><small>${v.hard ? 'Sự cố khó' : 'Gặp sự cố'}</small><b>${esc(v.title)}</b></span><em>Xử lý</em>
+    </button>` : ''}
+    <div class="rs-trip-foot">${foot}</div>
+  </article>`;
+}
+
+// Lập đội: chọn khu, số giờ, 3 Pokémon
+function rsBuilderHtml(st, areas) {
+  const cfg = st.cfg || {};
+  const area = cfg.areas[rsState.area];
+  const areaTypes = new Set(area.types || []);
+  const isMatch = (m) => (m.types || []).some((t) => areaTypes.has(String(t).toLowerCase()));
+  const box = (lastProfile?.box || []).filter(Boolean);
+  const list = [...box].sort((a, b) => Number(isMatch(b)) - Number(isMatch(a)) || n0(b.level) - n0(a.level)).filter((m) => !rsState.onlyMatch || isMatch(m));
+  rsState.uids = rsState.uids.filter((u) => box.some((m) => m.uid === u)).slice(0, 3);
+  const picked = rsState.uids.map((u) => box.find((m) => m.uid === u));
+  return rsModal('data-rs-build-backdrop', 'Lập đội', `
+    ${rsX('data-rs-close-builder')}
+    <div class="rs-ahead" style="background-image:url('${rsAreaBg(cfg, area.id)}')">
+      <small>Đội ${rsState.builderTeam} đi</small><h3>${esc(area.name)} ${rsTypes(area.types)}</h3>
+    </div>
+    <div class="rs-areas is-mini">${areas.map((a) => `<button type="button" class="rs-area${a.id === area.id ? ' on' : ''}" data-rs-area="${esc(a.id)}" aria-pressed="${a.id === area.id}" style="background-image:url('${rsAreaBg(cfg, a.id)}')"><b>${esc(a.short || a.name)}</b></button>`).join('')}</div>
+    <div class="rs-row">
+      ${(cfg.hours || [2, 4, 8]).map((h) => `<button type="button" class="rs-chip${rsState.hours === h ? ' on' : ''}" data-rs-hours="${h}" aria-pressed="${rsState.hours === h}">${h} giờ</button>`).join('')}
+      <button type="button" class="rs-chip is-far${rsState.onlyMatch ? ' on' : ''}" data-rs-toggle-match aria-pressed="${rsState.onlyMatch}">Đúng hệ</button>
+      <button type="button" class="rs-chip" data-rs-autopick>Tự chọn 3</button>
+    </div>
+    <div class="rs-mons" data-rs-scroll="mons">
+      ${list.length ? list.map((m) => {
+        const on = rsState.uids.includes(m.uid);
+        return `<button type="button" class="rs-mon${on ? ' on' : ''}" data-rs-pick-uid="${esc(m.uid)}" aria-pressed="${on}">
+          ${isMatch(m) ? '<i class="tg">+10%</i>' : ''}<img ${monArt(m)} alt="" loading="lazy"><b>${esc(m.name)}</b><small>Lv.${n0(m.level)}</small>
+        </button>`;
+      }).join('') : `<p>${box.length ? 'Box không có con nào đúng hệ của khu này.' : 'Box trống. Chỉ Pokémon trong Box mới đi thám hiểm được.'}</p>`}
+    </div>
+    <div class="rs-build-foot">
+      <div class="rs-slots">${[0, 1, 2].map((i) => (picked[i]
+        ? `<button type="button" data-rs-unpick-uid="${esc(picked[i].uid)}" aria-label="Bỏ ${esc(picked[i].name)}"><img ${monArt(picked[i])} alt=""></button>`
+        : '<i></i>')).join('')}</div>
+      <button type="button" class="sid-buy" data-rs-send ${!picked.length || rsState.busy || st.unlock?.unlocked === false ? 'disabled' : ''}>Xuất phát</button>
+    </div>
+    ${rsState.msg && rsState.tone !== 'ok' ? `<p class="rs-err" role="status">${esc(rsState.msg)}</p>` : ''}`, 'rs-build');
 }
 
 function renderResearchSurvey(st) {
   const cfg = st.cfg || {};
   const areas = Object.values(cfg.areas || {});
-  const now = rsNow();
-  const remDaily = Math.max(0, n0(st.dailyCapCent) - n0(st.dailySampleCent));
+  if (areas.length && !cfg.areas[rsState.area]) rsState.area = areas[0].id;
   const trips = Array.isArray(st.trips) ? st.trips : [];
-  const readyTrips = trips.filter((t) => rsTripReady(t, now) && !t.aborted);
-  const pausedTrips = trips.filter(rsTripPaused);
-  const unlock = st.unlock || { unlocked: true, ownedCount: 0, sessions: 0, minOwned: 10, minSessions: 2 };
-
-  const stageHtml = (teamNo) => {
-    const locked = teamNo === 2 && !st.team2Unlocked;
-    const trip = trips.find((t) => t.teamNo === teamNo);
-    if (locked) {
-      const pct = Math.min(100, (n0(st.tripsDone) / Math.max(1, n0(cfg.team2ReqTrips || 10))) * 100);
-      return `<article class="rs-stage is-compact is-locked">
-        <div class="rs-stage-compact-row">
-          <span class="rs-stage-name">🔒 Đội 2 <span class="rs-pill is-gold">50%</span></span>
-          <span class="rs-pill is-gold tnum">${n0(st.tripsDone)}/${n0(cfg.team2ReqTrips || 10)} chuyến</span>
-        </div>
-        <div class="rs-bar is-gold"><i style="width:${pct}%"></i></div>
-      </article>`;
-    }
-    if (!trip) {
-      return `<article class="rs-stage is-compact is-idle">
-        <div class="rs-stage-compact-row">
-          <span class="rs-stage-name">Đội ${teamNo} ${teamNo === 2 ? '<span class="rs-pill is-gold">50%</span>' : ''} <small class="rs-stage-sub">Sẵn sàng</small></span>
-          <button type="button" class="rs-btn-teal rs-btn-xs" data-rs-open-builder="${teamNo}" ${!unlock.unlocked || rsState.busy ? 'disabled' : ''}>+ Lập đội</button>
-        </div>
-      </article>`;
-    }
-    const isReady = rsTripReady(trip, now);
-    const bg = rsAreaBg(cfg, trip.area);
-    const areaTypes = cfg.areas?.[trip.area]?.types || [];
-    const minsPerCoin = n0(cfg.speedupMinutesPerCoin || 15);
-    // Còn sự cố phía trước: tăng tốc chỉ tới mốc đó (stopAt) — giá tính theo quãng đó.
-    const stopAt = n0(trip.stopAt) || n0(trip.endsAt);
-    const speedCost = calcSpeedupCost(stopAt, now, minsPerCoin);
-    const confirmCancel = rsState.cancelConfirmId === trip.id;
-    const confirmSpeed = rsState.speedupConfirmId === trip.id;
-    const cancelBtns = confirmCancel
-      ? `<button type="button" class="rs-btn-ghost rs-btn-xs rs-btn-danger" data-rs-cancel-yes="${esc(trip.id)}" ${rsState.busy ? 'disabled' : ''}>Hủy</button>
-         <button type="button" class="rs-btn-ghost rs-btn-xs" data-rs-cancel-no>Giữ</button>`
-      : `<button type="button" class="rs-btn-ghost rs-btn-xs" data-rs-cancel="${esc(trip.id)}" title="Hủy chuyến" ${rsState.busy ? 'disabled' : ''}>✕</button>`;
-    const monsHtml = `<div class="rs-stage-mons">
-        ${(trip.mons || []).map((m) => `<div class="rs-stage-mon"><img ${monArt(m)} alt="${esc(m.name)}"><span>${esc(m.name)}</span></div>`).join('')}
-      </div>`;
-    if (rsTripPaused(trip)) {
-      const v = trip.incident;
-      return `<article class="rs-stage is-paused" style="background-image:url('${bg}')">
-      <div class="rs-stage-top">
-        <span class="rs-stage-name">${esc(rsAreaShort(cfg, trip.area))} · ${areaTypes.slice(0, 4).map((t) => typeIcon(t)).join('')}</span>
-        <span class="rs-pill is-red">⏸ Tạm dừng</span>
-      </div>
-      ${monsHtml}
-      <button type="button" class="rs-inc-strip ${v.hard ? 'is-hard' : ''}" data-rs-inc-open="${esc(trip.id)}">
-        <img class="rs-inc-strip-enemy ${v.enemy?.shadow ? 'is-shadow' : ''}" ${rsIncArt(v.enemy?.img)} alt="">
-        <span class="rs-inc-strip-txt"><small>⚠ ${v.hard ? 'Sự cố khó' : 'Sự cố'}</small><b>${esc(v.title)}</b></span>
-        <span class="rs-btn-red rs-btn-xs">Xử lý →</span>
-      </button>
-      <div class="rs-stage-foot">
-        <span class="rs-pill">Chuyến dừng tới khi xử lý xong</span>
-        <div class="rs-stage-btns">${cancelBtns}</div>
-      </div>
-    </article>`;
-    }
-    if (trip.aborted) {
-      return `<article class="rs-stage is-aborted" style="background-image:url('${bg}')">
-      <div class="rs-stage-top">
-        <span class="rs-stage-name">${esc(rsAreaShort(cfg, trip.area))} · ${areaTypes.slice(0, 4).map((t) => typeIcon(t)).join('')}</span>
-        <span class="rs-pill is-red">✕ Phải huỷ</span>
-      </div>
-      ${monsHtml}
-      <div class="rs-stage-foot">
-        <span class="rs-pill is-red">Chuyến bị huỷ vì sự cố</span>
-        <div class="rs-stage-btns">
-          <button type="button" class="rs-btn-ghost rs-btn-danger" data-rs-collect="${esc(trip.id)}" ${rsState.busy ? 'disabled' : ''}>Đưa đội về</button>
-        </div>
-      </div>
-    </article>`;
-    }
-    return `<article class="rs-stage ${isReady ? 'is-ready' : 'is-running'}" style="background-image:url('${bg}')">
-      <div class="rs-stage-top">
-        <span class="rs-stage-name">${esc(rsAreaShort(cfg, trip.area))} · ${areaTypes.slice(0, 4).map((t) => typeIcon(t)).join('')}</span>
-        <span class="rs-pill ${isReady ? 'is-gold' : 'is-teal'} tnum">${isReady ? 'Xong!' : `<span data-rs-end="${n0(trip.endsAt)}">${fmtCountdown(n0(trip.endsAt) - now)}</span>`}</span>
-      </div>
-      <div class="rs-stage-mons">
-        ${(trip.mons || []).map((m) => `<div class="rs-stage-mon"><img ${monArt(m)} alt="${esc(m.name)}"><span>${esc(m.name)}</span></div>`).join('')}
-      </div>
-      <div class="rs-stage-foot">
-        <span class="rs-pill ${isReady ? 'is-gold' : ''}">${isReady ? '✦ Sẵn sàng nhận thưởng' : `Đang thám hiểm · ${n0(trip.hours)}g`}</span>
-        <div class="rs-stage-btns">
-          ${isReady
-            ? `<button type="button" class="rs-btn-gold" data-rs-collect="${esc(trip.id)}" ${rsState.busy ? 'disabled' : ''}>Nhận</button>`
-            : (confirmCancel
-              ? `<button type="button" class="rs-btn-ghost rs-btn-xs rs-btn-danger" data-rs-cancel-yes="${esc(trip.id)}" ${rsState.busy ? 'disabled' : ''}>Hủy</button>
-                 <button type="button" class="rs-btn-ghost rs-btn-xs" data-rs-cancel-no>Giữ</button>`
-              : (confirmSpeed
-                ? `<button type="button" class="rs-btn-gold rs-btn-xs" data-rs-speedup-yes="${esc(trip.id)}" data-rs-speedup-end="${stopAt}" data-rs-speedup-mode="confirm" ${rsState.busy || currentCoins < speedCost ? 'disabled' : ''}>⚡ Xong (${speedCost} xu)</button>
-                   <button type="button" class="rs-btn-ghost rs-btn-xs" data-rs-speedup-no>Hủy</button>`
-                : `<button type="button" class="rs-btn-gold rs-btn-xs" data-rs-speedup="${esc(trip.id)}" data-rs-speedup-end="${stopAt}" title="Tăng tốc (${speedCost} xu · 1 xu/${minsPerCoin} phút)" ${rsState.busy ? 'disabled' : ''}>⚡ ${speedCost} xu</button>
-                   <button type="button" class="rs-btn-ghost rs-btn-xs" data-rs-cancel="${esc(trip.id)}" title="Hủy chuyến" ${rsState.busy ? 'disabled' : ''}>✕</button>`))}
-        </div>
-      </div>
-    </article>`;
-  };
-
-  const selectedArea = cfg.areas?.[rsState.area] || areas[0];
-  if (selectedArea && rsState.area !== selectedArea.id) rsState.area = selectedArea.id;
-  const idleTeamNo = !trips.some((t) => t.teamNo === 1) ? 1 : (st.team2Unlocked && !trips.some((t) => t.teamNo === 2) ? 2 : 0);
-
-  let builderHtml = '';
-  if (rsState.builderOpen && selectedArea) {
-    const areaDef = selectedArea;
-    const areaTypeSet = new Set(areaDef?.types || []);
-    const boxMons = (lastProfile?.box || []).filter(Boolean);
-    const sortedBox = [...boxMons].sort((a, b) => {
-      const am = Number((a.types || []).some((t) => areaTypeSet.has(String(t).toLowerCase())));
-      const bm = Number((b.types || []).some((t) => areaTypeSet.has(String(t).toLowerCase())));
-      if (bm !== am) return bm - am;
-      return n0(b.level) - n0(a.level);
-    });
-    const filteredBox = rsState.onlyMatch
-      ? sortedBox.filter((m) => (m.types || []).some((t) => areaTypeSet.has(String(t).toLowerCase())))
-      : sortedBox;
-    const validSelected = rsState.uids.filter((u) => boxMons.some((m) => m.uid === u)).slice(0, 3);
-    rsState.uids = validSelected;
-    const pickedMons = validSelected.map((u) => boxMons.find((m) => m.uid === u)).filter(Boolean);
-
-    builderHtml = `<section class="rs-builder">
-      <div class="rs-builder-head">
-        <span class="rs-stage-name">Đội ${rsState.builderTeam} · ${esc(areaDef.short || areaDef.name)}</span>
-        <button type="button" class="rs-btn-ghost rs-btn-xs" data-rs-close-builder title="Đóng">✕</button>
-      </div>
-      <div class="rs-builder-bar">
-        <div class="rs-seg">${(cfg.hours || [2, 4, 8]).map((h) => `<button type="button" class="${rsState.hours === h ? 'on' : ''}" data-rs-hours="${h}">${h}g</button>`).join('')}</div>
-        <button type="button" class="rs-btn-gold rs-btn-xs" data-rs-autopick>⚡ Tự chọn 3</button>
-        <button type="button" class="rs-btn-ghost rs-btn-xs ${rsState.onlyMatch ? 'on' : ''}" data-rs-toggle-match style="${rsState.onlyMatch ? 'border-color:var(--rs-gold-line);color:#fde68a;background:var(--rs-gold-dim)' : ''}">★ Đúng hệ</button>
-        ${validSelected.length ? '<button type="button" class="rs-btn-ghost rs-btn-xs" data-rs-clear-picks>Xóa</button>' : ''}
-      </div>
-      ${filteredBox.length
-        ? `<div class="rs-mon-grid">
-          ${filteredBox.map((m) => {
-            const on = rsState.uids.includes(m.uid);
-            const match = (m.types || []).some((t) => areaTypeSet.has(String(t).toLowerCase()));
-            return `<button type="button" class="rs-mon-tile ${on ? 'on' : ''} ${match ? 'is-match' : ''}" data-rs-pick-uid="${esc(m.uid)}">
-              ${on ? '<span class="rs-badge-tl">✓</span>' : ''}
-              ${match ? '<span class="rs-badge-tr">+10%</span>' : ''}
-              <img class="art" ${monArt(m)} alt="" loading="lazy">
-              <b>${esc(m.name)}</b>
-              <small>Lv.${n0(m.level)}</small>
-            </button>`;
-          }).join('')}
-        </div>`
-        : '<div class="rs-empty">Không tìm thấy Pokémon</div>'}
-      <div class="rs-builder-foot">
-        <div class="rs-slots-preview">
-          ${[0, 1, 2].map((i) => {
-            const pm = pickedMons[i];
-            return pm
-              ? `<button type="button" class="rs-slot-dot filled" data-rs-unpick-uid="${esc(pm.uid)}" title="Bỏ ${esc(pm.name)}"><img ${monArt(pm)} alt="${esc(pm.name)}"><i>×</i></button>`
-              : '<span class="rs-slot-dot"></span>';
-          }).join('')}
-        </div>
-        <button type="button" class="rs-btn-teal rs-btn-launch" data-rs-send ${!pickedMons.length || rsState.busy || !unlock.unlocked ? 'disabled' : ''}>Xuất phát (${validSelected.length}/3)</button>
-      </div>
-    </section>`;
-  }
-
-  const galleryHtml = selectedArea ? `<section class="rs-expedition-box">
-    <div class="rs-story-banner" style="background-image:url('${rsAreaBg(cfg, selectedArea.id)}')">
-      <div class="rs-story-head">
-        <b>${esc(selectedArea.name)}</b>
-        <span class="rs-type-icons">${(selectedArea.types || []).map((t) => typeIcon(t)).join('')}</span>
-        ${rsState.builderOpen
-          ? `<button type="button" class="rs-btn-ghost rs-btn-xs" data-rs-close-builder>Đóng đội</button>`
-          : (idleTeamNo
-            ? `<button type="button" class="rs-btn-teal rs-btn-xs" data-rs-open-builder="${idleTeamNo}" ${!unlock.unlocked || rsState.busy ? 'disabled' : ''}>Thám hiểm →</button>`
-            : '')}
-      </div>
-      <p class="rs-story-txt">${esc(selectedArea.story || '')}</p>
-    </div>
-    ${builderHtml}
-    <div class="rs-area-grid">
-      ${areas.map((a) => `<button type="button" class="rs-area-tile ${rsState.area === a.id ? 'on' : ''}" data-rs-area="${esc(a.id)}" style="background-image:url('${rsAreaBg(cfg, a.id)}')" title="${esc(a.name)}">
-        <b>${esc(a.short || a.name)}</b>
-        <div class="rs-type-icons">${(a.types || []).map((t) => typeIcon(t)).join('')}</div>
-      </button>`).join('')}
-    </div>
-  </section>` : '';
-
-  const recipes = Object.values(cfg.recipes || {});
+  const now = rsNow();
+  const ready = trips.filter((t) => rsTripReady(t, now) && !t.aborted).length;
+  const unlock = st.unlock || { unlocked: true };
+  const free = !unlock.unlocked ? 0 : !trips.some((t) => t.teamNo === 1) ? 1 : (st.team2Unlocked && !trips.some((t) => t.teamNo === 2) ? 2 : 0);
   return `
-    ${!unlock.unlocked ? `<div class="rs-lock-chip">🔒 ${unlock.ownedCount}/${unlock.minOwned} PKM · ${unlock.sessions}/${unlock.minSessions} live</div>` : ''}
-    ${pausedTrips.map((t) => `<button type="button" class="rs-inc-banner" data-rs-inc-open="${esc(t.id)}">
-      <span>⚠ <b>Đội ${n0(t.teamNo)}</b> gặp sự cố ở ${esc(rsAreaShort(cfg, t.area))} — chuyến đang tạm dừng.</span><b>Xử lý →</b>
-    </button>`).join('')}
-    <div class="rs-stages">${stageHtml(1)}${stageHtml(2)}</div>
-    ${readyTrips.length >= 2 ? `<button type="button" class="rs-btn-gold" style="align-self:flex-end" data-rs-collect-all ${rsState.busy ? 'disabled' : ''}>Nhận hết (${readyTrips.length})</button>` : ''}
-    ${galleryHtml}
-    <section class="rs-craft-box">
-      <div class="rs-craft-head">
-        <img class="rs-crystal-ico" src="${RS_CRYSTAL_IMG}" alt="">
-        <b>Ghép Tinh Thể → Kẹo EXP</b>
-      </div>
-      <div class="rs-craft-list">
-        ${recipes.map((rec) => {
-          const qty = Math.max(1, Math.min(99, Math.floor(Number(rsState.craftQty[rec.key]) || 1)));
-          const cost = rec.cent * qty;
-          const can = n0(st.sampleCent) >= cost && !rsState.busy;
-          return `<div class="rs-craft-row">
-            <div class="rs-craft-item">
-              <div class="rs-candy-img">
-                <img src="${esc(RS_CANDY_IMG[rec.key] || RS_CANDY_IMG.exp_candy_1)}" alt="">
-                <i>${RS_CANDY_BADGE[rec.key] || ''}</i>
-              </div>
-              <div class="rs-craft-name">
-                <b>${esc(rec.name)}</b>
-                <small>+${fmtNum(rec.exp)} EXP</small>
-              </div>
-            </div>
-            <span class="rs-craft-cost tnum"><img class="rs-crystal-ico" src="${RS_CRYSTAL_IMG}" alt=""> ${fmtSamples(cost)}</span>
-            <div class="rs-craft-act">
-              <input class="rs-qty" type="number" min="1" max="99" value="${qty}" data-rs-qty="${esc(rec.key)}" aria-label="${esc(rec.name)}">
-              <button type="button" class="rs-btn-teal" data-rs-craft="${esc(rec.key)}" ${can ? '' : 'disabled'}>Ghép</button>
-            </div>
-          </div>`;
-        }).join('')}
-      </div>
-    </section>
-    ${renderRsDrawers(st)}`;
+    ${unlock.unlocked ? '' : `<p class="rs-toast warn">Cần ${n0(unlock.minOwned)} Pokémon và ${n0(unlock.minSessions)} buổi live để đi thám hiểm. Bạn đang có ${n0(unlock.ownedCount)} Pokémon, ${n0(unlock.sessions)} buổi.</p>`}
+    <div class="it-list rs-teams">${rsTeamHtml(st, 1)}${rsTeamHtml(st, 2)}</div>
+    ${ready >= 2 ? `<div class="rs-all"><button type="button" class="san-btn is-white" data-rs-collect-all ${rsOff()}>Nhận thưởng cả ${ready} đội</button></div>` : ''}
+    <h3 class="gh-cat">Khu thám hiểm</h3>
+    ${free || !unlock.unlocked ? '' : '<p class="san-note">Đội đang đi hết. Đội nào về thì đi tiếp được.</p>'}
+    <div class="rs-areas">${areas.map((a) => `<button type="button" class="rs-area" data-rs-open-builder="${free}" data-rs-area="${esc(a.id)}" ${free && !rsState.busy ? '' : 'disabled'} style="background-image:url('${rsAreaBg(cfg, a.id)}')">${rsTypes(a.types)}<b>${esc(a.name)}</b></button>`).join('')}</div>
+    <h3 class="gh-cat">Ghép Kẹo EXP</h3>
+    <div class="it-list rs-crafts">${Object.values(cfg.recipes || {}).map((rec) => {
+      const qty = Math.max(1, Math.min(99, Math.floor(Number(rsState.craftQty[rec.key]) || 1)));
+      const can = n0(st.sampleCent) >= rec.cent * qty && !rsState.busy;
+      return `<div class="it rs-craft">
+        <span class="it-art"><img src="${esc(RS_CANDY_IMG[rec.key] || RS_CANDY_IMG.exp_candy_1)}" alt=""></span>
+        <span class="it-text"><b>${esc(rec.name)}</b><small>+${fmtNum(rec.exp)} EXP</small><span class="rs-cost tnum">${rsCrystal}${fmtSamples(rec.cent * qty)}</span></span>
+        <input type="number" inputmode="numeric" min="1" max="99" value="${qty}" data-rs-qty="${esc(rec.key)}" aria-label="Số lượng ${esc(rec.name)}">
+        <button type="button" class="it-go" data-rs-craft="${esc(rec.key)}" ${can ? '' : 'disabled'}>Ghép</button>
+      </div>`;
+    }).join('')}</div>
+    ${rsState.builderOpen && areas.length ? rsBuilderHtml(st, areas) : ''}`;
 }
 
 // ---- Hình của câu hỏi Thức tỉnh. Mã hình do live-bridge/research-quiz.mjs sinh ra (giải thích ở đầu file đó).
 const RS_STAT_PIC = [['❤️', 'Máu'], ['⚔️', 'Tấn công'], ['🛡️', 'Phòng thủ'], ['🔮', 'Công ĐB'], ['🌀', 'Thủ ĐB'], ['💨', 'Tốc độ']];
-const RS_STAT_COLOR = ['#4ade80', '#fb923c', '#facc15', '#60a5fa', '#a78bfa', '#f472b6'];
+const RS_STAT_COLOR = ['#1f9a43', '#d96a16', '#b57f00', '#1f66cf', '#6f3fbd', '#c24aa3'];
 const rsPicIsArt = (code) => /^[msg]:/.test(String(code || ''));
 function rsQuizPic(code, reveal = false) {
   const c = String(code || '');
@@ -9843,7 +9678,7 @@ function rsQuizPic(code, reveal = false) {
     if (!dex) return '';
     const art = form ? megaFormArtAttr(Number(dex), `${dex}:${form}`, Boolean(shiny)) : monArt({ dexId: Number(dex), formKey: null, isShiny: Boolean(shiny) });
     const shadow = c.startsWith('s:') && !reveal;
-    return `<img class="rs-qp-mon ${shadow ? 'is-shadow' : ''}" ${art} alt="" draggable="false"${hue ? ` style="filter:hue-rotate(${n0(hue)}deg)"` : ''}>`;
+    return `<img class="rs-qp-mon${shadow ? ' is-shadow' : ''}" ${art} alt="" draggable="false"${hue ? ` style="filter:hue-rotate(${n0(hue)}deg)"` : ''}>`;
   }
   if (c.startsWith('t:')) return `<span class="rs-qp-types">${body.split('+').map((t) => typeIcon(t)).join('')}</span>`;
   if (c.startsWith('c:')) {
@@ -9863,13 +9698,10 @@ const rsQuizHasScene = (q) => Array.isArray(q?.hero) && (q.hero.length > 1 || St
 function rsQuizScene(q, reveal = false) {
   if (!rsQuizHasScene(q)) return '';
   const sameMon = q.hero.length > 1 && new Set(q.hero.map((h) => h.split(':')[1])).size === 1;
-  return `<div class="rs-quiz-scene">${q.hero.map((h) => rsQuizPic(h, reveal)).join(`<b class="rs-qp-vs">${sameMon ? '➜' : 'VS'}</b>`)}</div>`;
+  return `<div class="rs-quiz-scene">${q.hero.map((h) => rsQuizPic(h, reveal)).join(sameMon ? '<b class="is-next"></b>' : '<b>VS</b>')}</div>`;
 }
 const rsQuizGridCls = (q) => (rsPicIsArt(q?.pics?.[0]) ? 'is-art' : ((q?.choices || []).some((c) => String(c).length > 40) ? 'is-long' : ''));
-const rsQuizOptInner = (q, i, prefix = '', reveal = false) => {
-  const pic = q?.pics?.[i] ? rsQuizPic(q.pics[i], reveal) : '';
-  return `${pic}<span class="rs-quiz-txt">${prefix}${esc(q?.choices?.[i])}</span>`;
-};
+const rsQuizOptInner = (q, i, reveal = false) => `${q?.pics?.[i] ? rsQuizPic(q.pics[i], reveal) : ''}<span>${esc(q?.choices?.[i])}</span>`;
 
 // Bảng câu hỏi đè lên màn hình: đã mở lượt thì phải trả lời cho xong. Thoát hoặc nghỉ quá hạn = tính là sai (máy chủ chấm, tải lại trang cũng hiện lại bảng).
 function renderRsQuizModal(st) {
@@ -9884,270 +9716,155 @@ function renderRsQuizModal(st) {
   const done = n0(fb ? fb.quizDone : qp.quizDone);
   const running = Boolean(qp?.nextQuiz); // lượt còn mở → thoát là tính sai
   const reveal = Boolean(fb?.correct);
-  const heroHtml = rsQuizHasScene(q) ? '' : (q.hero?.[0] ? rsQuizPic(q.hero[0], reveal) : (meta ? `<img class="rs-qp-mon" ${megaFormArtAttr(meta.dexId, meta.formKey, false)} alt="">` : ''));
+  const hero = rsQuizHasScene(q) ? '' : (q.hero?.[0] ? rsQuizPic(q.hero[0], reveal) : (meta ? `<img class="rs-qp-mon" ${megaFormArtAttr(meta.dexId, meta.formKey, false)} alt="">` : ''));
   const dots = Array.from({ length: req }, (_, i) => `<i class="${fb && !fb.correct ? 'is-lost' : (i < done ? 'is-done' : (!fb && i === done ? 'is-now' : ''))}"></i>`).join('');
   const options = (q.choices || []).map((_, i) => {
-    if (!fb) return `<button type="button" class="rs-quiz-opt" data-rs-quiz-idx="${n0(q.idx)}" data-rs-quiz-choice="${i}" ${rsState.busy ? 'disabled' : ''}>${rsQuizOptInner(q, i)}</button>`;
-    const picked = i === fb.pickedIdx;
-    return `<button type="button" class="rs-quiz-opt ${picked ? (fb.correct ? 'is-correct' : 'is-wrong') : 'is-dim'}" disabled>${rsQuizOptInner(q, i, picked ? (fb.correct ? '✓ ' : '✕ ') : '', reveal)}</button>`;
+    if (!fb) return `<button type="button" class="rs-opt" data-rs-quiz-idx="${n0(q.idx)}" data-rs-quiz-choice="${i}" ${rsOff()}>${rsQuizOptInner(q, i)}</button>`;
+    return `<button type="button" class="rs-opt ${i === fb.pickedIdx ? (fb.correct ? 'is-right' : 'is-wrong') : 'is-dim'}" disabled>${rsQuizOptInner(q, i, reveal)}</button>`;
   }).join('');
-  const foot = rsState.quizQuitAsk && running
-    ? `<div class="rs-quiz-ask" role="alert"><span>Thoát bây giờ <b>tính là sai</b>, phải chờ 1 giờ và làm lại từ đầu.</span>
-        <div><button type="button" class="rs-btn-ghost" data-rs-quiz-quit ${rsState.busy ? 'disabled' : ''}>Thoát</button><button type="button" class="rs-btn-gold" data-rs-quiz-stay>Làm tiếp</button></div></div>`
-    : (fb
-      ? `<div class="rs-quiz-end"><div class="rs-quiz-result ${fb.correct ? 'ok' : 'err'}" role="status">${fb.doneAll
-        ? `💞 Hoàn thành ${req}/${req} câu!`
-        : (fb.correct ? `✓ Chính xác! ${done}/${req}` : '✕ Sai rồi! Chờ 1 giờ, lượt sau sẽ ra bộ câu khác.')}</div>
-        ${running && !fb.doneAll ? '<button type="button" class="rs-btn-gold" data-rs-quiz-next>Câu tiếp →</button>' : '<button type="button" class="rs-btn-gold" data-rs-quiz-close>Đóng</button>'}</div>`
-      : `<div class="rs-quiz-note">${rsState.msg && rsState.tone === 'err' ? `<b>${esc(rsState.msg)}</b>` : 'Sai, thoát hoặc hết giờ: chờ 1 giờ, làm lại từ đầu'}</div>`);
-  return `<div class="rs-reward-backdrop rs-quiz-backdrop" role="dialog" aria-modal="true" aria-label="Câu hỏi Thức tỉnh">
-    <section class="rs-quiz-box ${enter} ${fb ? (fb.correct ? 'is-correct' : 'is-wrong') : ''}">
+  let foot;
+  if (rsState.quizQuitAsk && running) {
+    foot = `<div class="rs-say" role="alert">Thoát bây giờ <b>tính là sai</b>: chờ 1 giờ rồi làm lại từ đầu.</div>
+      <div class="rs-two"><button type="button" class="sid-use" data-rs-quiz-quit ${rsOff()}>Thoát</button><button type="button" class="sid-buy" data-rs-quiz-stay>Làm tiếp</button></div>`;
+  } else if (fb) {
+    foot = `<div class="rs-say ${fb.correct ? 'is-right' : 'is-wrong'}" role="status">${fb.doneAll ? `Đúng hết ${req}/${req} câu!` : (fb.correct ? `Chính xác! ${done}/${req}` : 'Sai rồi. Chờ 1 giờ, lượt sau sẽ ra bộ câu khác.')}</div>
+      ${running && !fb.doneAll ? '<button type="button" class="sid-buy" data-rs-quiz-next>Câu tiếp</button>' : '<button type="button" class="sid-buy" data-rs-quiz-close>Đóng</button>'}`;
+  } else {
+    foot = `<p class="rs-hint">${rsState.msg && rsState.tone === 'err' ? `<b>${esc(rsState.msg)}</b>` : 'Sai, thoát hoặc hết giờ: chờ 1 giờ, làm lại từ đầu.'}</p>`;
+  }
+  return `<div class="rs-modal rs-quiz-backdrop" role="dialog" aria-modal="true" aria-label="Câu hỏi Thức tỉnh">
+    <section class="rs-dlg rs-quiz ${enter}" style="${toneCss(toneType(meta?.types))}">
+      <button type="button" class="gd-x" data-rs-quiz-x aria-label="Thoát"></button>
       <div class="rs-quiz-top">
-        <span class="rs-pill is-gold">Câu ${Math.min(req, fb ? fb.no : done + 1)}/${req}${q.branchLabel ? ` · ${esc(q.branchLabel)}` : ''}</span>
-        <span class="rs-quiz-dots" aria-hidden="true">${dots}</span>
-        ${running && n0(qp.quizEndsAt) ? `<span class="rs-quiz-clock tnum">⏱ <span data-rs-end="${n0(qp.quizEndsAt)}">${fmtCountdown(Math.max(0, n0(qp.quizEndsAt) - rsNow()))}</span></span>` : ''}
-        <button type="button" class="rs-btn-ghost rs-quiz-x" data-rs-quiz-x aria-label="Thoát">✕</button>
+        <b>Câu ${Math.min(req, fb ? fb.no : done + 1)}/${req}</b>${q.branchLabel ? `<small>${esc(q.branchLabel)}</small>` : ''}
+        ${running && n0(qp.quizEndsAt) ? `<span class="rs-quiz-clock tnum"><span data-rs-end="${n0(qp.quizEndsAt)}">${fmtCountdown(Math.max(0, n0(qp.quizEndsAt) - rsNow()))}</span></span>` : ''}
+        <span class="rs-dots" aria-hidden="true">${dots}</span>
       </div>
-      <div class="rs-quiz-ask-row">${heroHtml}<b>${esc(q.prompt)}</b></div>
+      <div class="rs-ask">${hero}<b>${esc(q.prompt)}</b></div>
       ${rsQuizScene(q, reveal)}
-      <div class="rs-quiz-grid ${rsQuizGridCls(q)}">${options}</div>
+      <div class="rs-opts ${rsQuizGridCls(q)}">${options}</div>
       ${foot}
     </section>
   </div>`;
 }
 
+const rsDmg = (v) => (n0(v) >= 1000 ? `${(n0(v) / 1000).toLocaleString('vi-VN', { maximumFractionDigits: 1 })}k` : String(n0(v)));
+// 1 nhiệm vụ Thức tỉnh: bấm vào để đọc cách làm
+function rsTaskHtml(tk, now) {
+  const val = (x) => (tk.fmt === 'k' ? rsDmg(x) : String(n0(x)));
+  let pct = Math.min(100, (n0(tk.cur) / Math.max(1, n0(tk.req))) * 100);
+  if (!tk.ok && pct >= 100) pct = 85;
+  // Nhiệm vụ PvP có 2 vế (chuỗi thắng và KO / >50% HP): thanh chạy theo cả hai để không trông như đã xong.
+  const streakLeft = tk.id === 'pvp' && !tk.ok && n0(tk.streakReq) > 0;
+  if (streakLeft) pct = 50 * (Math.min(1, n0(tk.cur) / Math.max(1, n0(tk.req))) + Math.min(1, n0(tk.streakCur) / n0(tk.streakReq)));
+  const enough = n0(tk.cur) >= n0(tk.req);
+  const cooling = tk.id === 'quiz' && !tk.ok && n0(tk.cooldownUntil) > now;
+  const canAsk = tk.id === 'quiz' && !tk.ok && !cooling;
+  let num = `${val(tk.cur)}/${val(tk.req)}`;
+  if (tk.ok) num = 'Xong';
+  else if (cooling) num = `<span data-rs-end="${n0(tk.cooldownUntil)}">${fmtCountdown(n0(tk.cooldownUntil) - now)}</span>`;
+  else if (streakLeft) {
+    // Hiện đủ 2 vế theo đúng thứ tự trên nhãn (chuỗi thắng, KO), vế chưa đủ tô đỏ.
+    const part = (cur, req) => `<span class="${cur >= req ? '' : 'is-left'}">${Math.min(cur, req)}/${req}</span>`;
+    num = `${part(n0(tk.streakCur), n0(tk.streakReq))} · ${part(n0(tk.cur), n0(tk.req))}`;
+  } else if (tk.id === 'train' && enough && n0(tk.starsReq) > 0) num = `${n0(tk.starsCur)}/${n0(tk.starsReq)}★`;
+  else if (tk.id === 'lore' && enough && !tk.bkOk) num = '<span class="is-left">Thiếu bí kíp</span>';
+  else if (tk.id === 'boss' && enough && n0(tk.dmgReq) > 0) num = `${rsDmg(tk.dmgCur)}/${rsDmg(tk.dmgReq)}`;
+  const open = rsState.activeTaskHint === tk.id;
+  const go = tk.ok ? '' : tk.id === 'home' && tk.area
+    ? `<button type="button" class="it-go" data-rs-go-home-survey="${esc(tk.area)}">Đi thám hiểm 8 giờ</button>` : '';
+  return `<li class="rs-task${tk.ok ? ' is-ok' : ''}">
+    <button type="button" class="rs-task-row" data-rs-task-hint="${esc(tk.id)}" aria-expanded="${open}">
+      <i class="rs-tick" aria-hidden="true"></i>
+      <span><b>${esc(streakLeft ? String(tk.label).replace(/^Chuỗi \d+/, 'Chuỗi').replace('>50% HP', '>50%') : String(tk.label).replace(/^(\d+)g /, 'Thám hiểm $1 giờ, '))}</b>${tk.ok ? '' : `<i class="rs-bar" style="--p:${pct}%"></i>`}</span>
+      <em class="tnum">${num}</em>
+    </button>
+    ${canAsk ? '<button type="button" class="it-go is-main" data-rs-quiz-open>Trả lời</button>' : ''}
+    ${open ? `<div class="rs-task-how"><p>${esc(String(tk.hint || '').replace('vào Hồ sơ → chọn', 'vào Đội hình, chọn').replace('→ Tăng EXP', 'rồi bấm Tăng EXP'))}</p>${go}</div>` : ''}
+  </li>`;
+}
+
 function renderResearchMega(st) {
-  const cfg = st.cfg || {};
   const catalog = Array.isArray(st.megaCatalog) ? st.megaCatalog : [];
   const activeKey = st.activeTopic || '';
-  const activeMeta = catalog.find((x) => x.formKey === activeKey) || null;
+  const meta = catalog.find((x) => x.formKey === activeKey) || null;
   const qp = st.activeQuest || null;
-  const teamMons = (lastProfile?.team || []).filter(Boolean);
-  const eligibleTrialMons = activeMeta ? teamMons.filter((m) => n0(m.dexId) === activeMeta.dexId && String(m.formKey || '').toLowerCase() === (MEGA_FORMS[activeMeta.formKey]?.from || '')) : [];
-  const armed = (st.topics || []).find((t) => Boolean(t.trialArmed))?.trialArmed || null;
-  if (eligibleTrialMons.length && !eligibleTrialMons.some((m) => m.uid === rsState.trialMonUid)) {
-    rsState.trialMonUid = eligibleTrialMons[0].uid;
-  }
-
   const now = rsNow();
-  const fmtDmgShort = (v) => (n0(v) >= 1000 ? `${(n0(v) / 1000).toLocaleString('vi-VN', { maximumFractionDigits: 1 })}k` : String(n0(v)));
-  const ROMAN = { 1: 'I', 2: 'II', 3: 'III', 4: 'IV' };
-
+  const isMega = (t) => (t.group || 'mega') === 'mega';
   const q = normSearch(rsState.topicSearch);
-  const filteredCatalog = catalog.filter((t) => {
-    if (rsState.topicGroup === 'mega' && (t.group || 'mega') !== 'mega') return false;
-    if (rsState.topicGroup === 'special' && (t.group || 'mega') === 'mega') return false;
+  const list = catalog.filter((t) => {
+    if (rsState.topicGroup === 'mega' && !isMega(t)) return false;
+    if (rsState.topicGroup === 'special' && isMega(t)) return false;
     if (rsState.topicOwnedOnly && !t.owned) return false;
     if (rsState.topicAwakenedOnly && !t.awakened) return false;
-    if (q && !normSearch(`${t.name} ${t.baseName} ${t.dexId} ${t.groupLabel || ''} ${t.chatCmd || ''}`).includes(q)) return false;
-    return true;
+    return !q || normSearch(`${t.name} ${t.baseName} ${t.dexId} ${t.groupLabel || ''} ${t.chatCmd || ''}`).includes(q);
   });
 
-  const heroHtml = activeMeta && qp ? `<section class="rs-mega-stage rs-tier-${qp.tier} ${qp.awakened ? 'is-awakened' : ''}">
-    <div class="rs-mega-hero">
-      <div class="rs-mega-art">
-        <img ${megaFormArtAttr(activeMeta.dexId, activeMeta.formKey, false)} alt="${esc(activeMeta.name)}">
-        <span class="rs-stone-badge ${qp.awakened ? 'on' : ''}" title="Đá Mega">
-          <img src="${RS_MEGA_STONE_IMG}" alt="">
-        </span>
-      </div>
-      <div class="rs-mega-meta">
-        <div class="rs-mega-head">
-          <h3>${esc(activeMeta.name)}</h3>
-          <span class="rs-type-icons">${(activeMeta.types || []).map((t) => typeIcon(t)).join('')}</span>
+  let hero = '<p class="san-note">Chọn 1 Pokémon bên dưới, làm đủ nhiệm vụ rồi dùng Tinh thể để mở dạng mới cho nó.</p>';
+  if (meta && qp) {
+    const stone = qp.relicName || meta.relicName || `Đá ${meta.name}`;
+    const alts = (Array.isArray(qp.chatAlts) ? qp.chatAlts : meta.chatAlts || []).map((c) => `<kbd>${esc(c)}</kbd>`).join(' hoặc ');
+    const many = isMega(meta) && catalog.filter((x) => x.dexId === meta.dexId && isMega(x) && x.enabled).length > 1;
+    hero = `<section class="rs-hero" style="${toneCss(toneType(meta.types))}">
+      <div class="rs-hero-top">
+        <img ${megaFormArtAttr(meta.dexId, meta.formKey, false)} alt="">
+        <div>
+          <h3>${esc(meta.name)}</h3>
+          <span class="rs-hero-tags">${rsTypes(meta.types)}<i class="tg">${esc(qp.tierLabel)}</i><i class="tg">${esc(qp.roleLabel)}</i>${isMega(meta) ? '' : `<i class="tg is-fuse">${esc(qp.groupLabel || 'Biến hình')}</i>`}</span>
+          ${qp.awakened ? '<b class="rs-hero-done">Đã thức tỉnh</b>' : `<b class="tnum">Xong ${n0(qp.doneTasks)}/${n0(qp.totalTasks)} nhiệm vụ</b><span class="rs-cost tnum">Kết tinh ${rsCrystal}${fmtSamples(qp.stoneCostCent)}</span>`}
         </div>
-        <div class="rs-mega-badges">
-          <span class="rs-tier-badge is-t${qp.tier}">${esc(qp.tierLabel)}</span>
-          ${qp.group && qp.group !== 'mega' ? `<span class="rs-pill is-form">✧ ${esc(qp.groupLabel || 'Biến hình')}</span>` : ''}
-          <span class="rs-pill">${qp.roleIcon} ${esc(qp.roleLabel)}</span>
-          ${qp.awakened
-            ? `<span class="rs-pill is-gold">✦ ${esc(qp.group === 'mega' ? 'Đá Mega' : (qp.relicName || 'Cổ vật'))}</span>`
-            : `<span class="rs-pill is-teal tnum">${qp.doneTasks}/${qp.totalTasks}</span>`}
-        </div>
-        ${qp.readyToAwaken ? `<div class="rs-aw-cta">
-          <button type="button" class="rs-btn-gold rs-aw-glow" data-rs-awaken-claim ${rsState.busy || !qp.canAffordStone ? 'disabled' : ''}>
-            <img src="${RS_MEGA_STONE_IMG}" alt=""> Nhận ${qp.group === 'mega' ? 'Đá' : 'Cổ vật'} · ${fmtSamples(qp.stoneCostCent)} Tinh thể
-          </button>
-        </div>` : (!qp.awakened ? `<div class="rs-stone-cost-hint"><span>Kết tinh:</span> <img class="rs-crystal-ico" src="${RS_CRYSTAL_IMG}" alt=""> <b class="tnum">${fmtSamples(qp.stoneCostCent)} Tinh thể</b></div>` : '')}
       </div>
-    </div>
-    <div class="rs-awaken-tasks rs-cols-${qp.tasks.length >= 5 ? 3 : 2} ${qp.tasks.length % 2 === 1 ? 'is-odd' : ''}">
-      ${qp.tasks.map((tk) => {
-        const curTxt = tk.fmt === 'k' ? fmtDmgShort(tk.cur) : String(n0(tk.cur));
-        const reqTxt = tk.fmt === 'k' ? fmtDmgShort(tk.req) : String(n0(tk.req));
-        let pct = Math.min(100, (n0(tk.cur) / Math.max(1, n0(tk.req))) * 100);
-        if (!tk.ok && pct >= 100) pct = 85;
-        // Nhiệm vụ PvP có 2 vế (chuỗi thắng + KO / >50% HP): thanh chạy theo cả hai để không trông như đã xong.
-        const streakLeft = tk.id === 'pvp' && !tk.ok && n0(tk.streakReq) > 0;
-        if (streakLeft) pct = 50 * (Math.min(1, n0(tk.cur) / Math.max(1, n0(tk.req))) + Math.min(1, n0(tk.streakCur) / n0(tk.streakReq)));
-        let rightHtml = `<b class="tnum">${curTxt}/${reqTxt}</b>`;
-        if (tk.id === 'quiz') {
-          if (tk.ok) rightHtml = `<b class="rs-aw-ok">✓ ${tk.req}/${tk.req}</b>`;
-          else if (n0(tk.cooldownUntil) > now) rightHtml = `<span class="rs-pill is-gold tnum" data-rs-end="${n0(tk.cooldownUntil)}">${fmtCountdown(n0(tk.cooldownUntil) - now)}</span>`;
-          else rightHtml = `<button type="button" class="rs-btn-gold rs-btn-xs" data-rs-quiz-open>Hỏi ${tk.cur}/${tk.req}</button>`;
-        } else if (tk.ok) {
-          rightHtml = `<b class="rs-aw-ok">✓</b>`;
-        } else if (streakLeft) {
-          // Hiện đủ 2 vế theo đúng thứ tự trên nhãn (chuỗi thắng · KO), vế chưa đủ tô vàng: trước đây chỉ hiện 1 vế nên "Chuỗi 3" đứng cạnh "Chuỗi 1/3" trông như 2 chuỗi khác nhau.
-          const part = (cur, req) => `<span class="${cur >= req ? '' : 'rs-aw-warn'}">${Math.min(cur, req)}/${req}</span>`;
-          rightHtml = `<b class="tnum">${part(n0(tk.streakCur), n0(tk.streakReq))} · ${part(n0(tk.cur), n0(tk.req))}</b>`;
-        } else if (tk.id === 'train' && n0(tk.cur) >= n0(tk.req) && n0(tk.starsReq) > 0) {
-          rightHtml = `<b class="tnum">${n0(tk.starsCur)}/${n0(tk.starsReq)}★</b>`;
-        } else if (tk.id === 'lore' && n0(tk.cur) >= n0(tk.req) && !tk.bkOk) {
-          rightHtml = `<b class="rs-aw-warn">Bí kíp</b>`;
-        } else if (tk.id === 'boss' && n0(tk.cur) >= n0(tk.req) && n0(tk.dmgReq) > 0) {
-          rightHtml = `<b class="tnum">${fmtDmgShort(tk.dmgCur)}/${fmtDmgShort(tk.dmgReq)}</b>`;
-        }
-        const isSel = rsState.activeTaskHint === tk.id;
-        return `<div class="rs-aw-task ${tk.ok ? 'done' : ''} ${isSel ? 'is-selected' : ''}" role="button" tabindex="0" data-rs-task-hint="${esc(tk.id)}" aria-expanded="${isSel ? 'true' : 'false'}">
-          <div class="rs-aw-top">
-            <span>${tk.icon} ${esc(streakLeft ? String(tk.label).replace(/^Chuỗi \d+/, 'Chuỗi').replace('>50% HP', '>50%') : tk.label)}</span>
-            ${rightHtml}
-          </div>
-          <div class="rs-bar ${tk.id === 'quiz' ? 'is-gold' : ''}"><i style="width:${pct}%"></i></div>
-        </div>`;
-      }).join('')}
-    </div>
-    ${(() => {
-      const sel = qp.tasks.find((t) => t.id === rsState.activeTaskHint);
-      if (!sel) return '';
-      let actionBtn = '';
-      if (!sel.ok) {
-        if (sel.id === 'home' && sel.area) {
-          actionBtn = `<button type="button" class="rs-btn-teal rs-btn-xs" data-rs-go-home-survey="${esc(sel.area)}">Đi thám hiểm 8g ↗</button>`;
-        } else if (sel.id === 'quiz' && !(n0(sel.cooldownUntil) > now)) {
-          actionBtn = `<button type="button" class="rs-btn-gold rs-btn-xs" data-rs-quiz-open>Trả lời ngay</button>`;
-        }
-      }
-      return `<div class="rs-task-note ${sel.ok ? 'is-done' : ''}" role="note">
-        <div class="rs-task-note-head">
-          <span>${sel.icon} <b>${esc(sel.label)}</b></span>
-          <span class="rs-pill ${sel.ok ? 'is-teal' : ''}">${sel.ok ? '✓ Hoàn thành' : 'Chưa xong'}</span>
-          <button type="button" class="rs-btn-ghost rs-task-note-close" data-rs-task-note-close aria-label="Đóng ghi chú">✕</button>
+      ${qp.awakened ? `<p class="rs-use"><b>${esc(stone)}</b> là của bạn. Đưa ${esc(meta.baseName)} vào PvP hoặc Boss trên live rồi chat <kbd>${esc(qp.chatCmd || meta.chatCmd || 'mega')}</kbd>${alts ? ` hoặc ${alts}` : ''}${qp.switchable ? ', đổi qua lại được giữa các dạng đã mở' : ''}.${many ? ` ${esc(meta.baseName)} có nhiều dạng Mega: chọn dạng muốn dùng trong trang chi tiết của nó.` : ''}</p>` : ''}
+      ${qp.readyToAwaken && !qp.awakened ? `<div class="rs-claim"><button type="button" class="sid-buy" data-rs-awaken-claim ${rsState.busy || !qp.canAffordStone ? 'disabled' : ''}>${qp.canAffordStone ? `Nhận ${esc(stone)}` : `Cần ${fmtSamples(qp.stoneCostCent)} Tinh thể`}</button></div>` : ''}
+      ${qp.awakened ? '' : `<ul class="rs-tasks">${qp.tasks.map((tk) => rsTaskHtml(tk, now)).join('')}</ul>`}
+    </section>`;
+  }
+
+  const chip = (attr, on, label) => `<button type="button" class="${on ? 'on' : ''}" ${attr} aria-pressed="${on}">${label}</button>`;
+  return `<div class="rs-mega">
+    ${hero}
+    <div class="bx rs-bx">
+      <div class="bx-name"><b>Chọn Pokémon</b></div>
+      <div class="bx-tools">
+        <div class="search-wrap"><svg class="search-ico" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><circle cx="7" cy="7" r="4.8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m10.8 10.8 3 3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          <input class="tool-search" id="rsTopicSearch" type="search" placeholder="Tìm tên Pokémon" aria-label="Tìm Pokémon thức tỉnh" value="${esc(rsState.topicSearch)}"></div>
+        <div class="bx-chips" role="group" aria-label="Lọc">
+          ${chip('data-rs-toggle-owned', rsState.topicOwnedOnly, 'Đang có')}${chip('data-rs-toggle-awakened', rsState.topicAwakenedOnly, 'Đã mở')}${chip('data-rs-group="mega"', rsState.topicGroup === 'mega', 'Mega')}${chip('data-rs-group="special"', rsState.topicGroup === 'special', 'Biến hình')}
         </div>
-        <p>${esc(sel.hint || '')}</p>
-        ${actionBtn ? `<div class="rs-task-note-foot">${actionBtn}</div>` : ''}
-      </div>`;
-    })()}
-  </section>` : '<div class="rs-empty">Chọn một Pokémon Mega bên dưới để thức tỉnh</div>';
-
-  const hasMultiMega = activeMeta
-    ? (activeMeta.group || 'mega') === 'mega' && catalog.filter((x) => x.dexId === activeMeta.dexId && (x.group || 'mega') === 'mega' && x.enabled).length > 1
-    : false;
-  const activeCmd = qp?.chatCmd || activeMeta?.chatCmd || 'mega';
-  const activeAlts = Array.isArray(qp?.chatAlts) ? qp.chatAlts : (Array.isArray(activeMeta?.chatAlts) ? activeMeta.chatAlts : []);
-  const activeRelic = qp?.relicName || activeMeta?.relicName || (activeMeta ? `Đá ${activeMeta.name}` : 'Đá Mega');
-  const activeAltTxt = activeAlts.length ? ` (hoặc ${activeAlts.map((c) => `<code>${esc(c)}</code>`).join(' / ')})` : '';
-
-  return `
-    ${heroHtml}
-
-    ${activeMeta && qp && qp.awakened ? `<div class="rs-mega-guide">
-      <img class="rs-mega-guide-ico" src="${RS_MEGA_STONE_IMG}" alt="">
-      <div class="rs-mega-guide-txt">
-        <b>Đã sở hữu ${esc(activeRelic)}</b>
-        <span>${qp.switchable
-          ? `Đưa <b>${esc(activeMeta.baseName)}</b> vào trận <b>PvP</b> hoặc <b>Boss</b> trên live rồi chat <code>${esc(activeCmd)}</code>${activeAltTxt} để chuyển sang <b>${esc(activeMeta.name)}</b> (chuyển đổi linh hoạt giữa các dạng đã mở)!`
-          : `Đưa <b>${esc(activeMeta.baseName)}</b> vào trận <b>PvP</b> hoặc <b>Boss</b> trên live rồi chat <code>${esc(activeCmd)}</code>${activeAltTxt} để biến hình thành <b>${esc(activeMeta.name)}</b>!${hasMultiMega ? ' (Chọn dạng ưu tiên ở chi tiết PKM trong Túi)' : ''}`}</span>
       </div>
-    </div>` : ''}
-
-    <div class="rs-topic-tools">
-      <input class="rs-topic-search" id="rsTopicSearch" type="search" placeholder="Tìm Mega / Biến hình…" value="${esc(rsState.topicSearch)}">
-      <button type="button" class="rs-btn-ghost" data-rs-group="mega" style="${rsState.topicGroup === 'mega' ? 'border-color:var(--rs-teal-line);color:#5eead4;background:var(--rs-teal-dim)' : ''}">✦ Mega</button>
-      <button type="button" class="rs-btn-ghost" data-rs-group="special" style="${rsState.topicGroup === 'special' ? 'border-color:rgba(192,132,252,.65);color:#f3e8ff;background:rgba(126,34,206,.26)' : ''}">✧ Biến hình</button>
-      <button type="button" class="rs-btn-ghost" data-rs-toggle-owned style="${rsState.topicOwnedOnly ? 'border-color:var(--rs-teal-line);color:#5eead4' : ''}">${rsState.topicOwnedOnly ? '✓ Đang có' : 'Tất cả'}</button>
-      <button type="button" class="rs-btn-ghost" data-rs-toggle-awakened style="${rsState.topicAwakenedOnly ? 'border-color:var(--rs-gold-line);color:#fde68a;background:var(--rs-gold-dim)' : ''}">✦ Đã có</button>
+      <div class="bx-grid">${list.length ? list.map((t) => {
+        const tag = !t.enabled ? '<i class="tg">Chưa mở</i>'
+          : t.awakened ? '<i class="tg rs-on">Đã mở</i>'
+            : t.readyToAwaken ? '<i class="tg is-shiny">Nhận</i>'
+              : n0(t.doneTasks) > 0 ? `<i class="tg">${n0(t.doneTasks)}/${Math.max(1, n0(t.totalTasks || 4))}</i>` : '';
+        return `<button type="button" class="bm${t.formKey === activeKey ? ' is-src' : ''}${t.owned && t.enabled ? '' : ' is-away'}" data-rs-pick-topic="${esc(t.formKey)}" ${t.enabled && t.owned && !rsState.busy ? '' : 'disabled'}>
+          <i class="rs-tier">${['I', 'I', 'II', 'III', 'IV'][t.tier || 1] || 'I'}</i>${tag ? `<span class="bm-tags">${tag}</span>` : ''}
+          <img ${megaFormArtAttr(t.dexId, t.formKey, false)} alt="" loading="lazy"><b>${esc(isMega(t) ? t.name.replace(/^Mega\s+/i, '') : t.name)}</b>
+        </button>`;
+      }).join('') : `<p class="san-empty">${rsState.topicOwnedOnly && !q && !rsState.topicAwakenedOnly ? 'Bạn chưa có con nào thức tỉnh được. Bấm Đang có để xem cả danh sách.' : 'Không có Pokémon nào.'}</p>`}</div>
     </div>
-
-    ${filteredCatalog.length
-      ? `<div class="rs-topic-grid">
-        ${filteredCatalog.map((t) => {
-          const active = t.formKey === activeKey;
-          const canPick = t.enabled && t.owned && !rsState.busy;
-          const tot = Math.max(1, n0(t.totalTasks || 4));
-          const isSpecial = (t.group || 'mega') !== 'mega';
-          const tagHtml = !t.enabled
-            ? '<span class="rs-tag">🔒</span>'
-            : (t.awakened
-              ? `<span class="rs-tag is-stone"><img src="${RS_MEGA_STONE_IMG}" alt=""></span>`
-              : (t.readyToAwaken
-                ? '<span class="rs-tag is-ready">✦</span>'
-                : (t.doneTasks > 0 ? `<span class="rs-tag">${t.doneTasks}/${tot}</span>` : '')));
-          return `<button type="button" class="rs-topic-tile rs-tile-t${t.tier || 1} ${isSpecial ? 'rs-tile-special' : ''} ${active ? 'active' : ''} ${t.awakened ? 'is-awakened' : ''}" data-rs-pick-topic="${esc(t.formKey)}" ${canPick ? '' : 'disabled'} title="${esc(t.name)}">
-            <span class="rs-tag-tier is-t${t.tier || 1}">${ROMAN[t.tier || 1] || 'I'}</span>
-            ${tagHtml}
-            <img ${megaFormArtAttr(t.dexId, t.formKey, false)} alt="" loading="lazy">
-            <b>${esc(isSpecial ? t.name : t.name.replace(/^Mega\s+/i, ''))}</b>
-            ${t.enabled && !t.awakened && t.doneTasks > 0 ? `<div class="rs-bar"><i style="width:${(t.doneTasks / tot) * 100}%"></i></div>` : ''}
-          </button>`;
-        }).join('')}
-      </div>`
-      : '<div class="rs-empty">Trống</div>'}
-    ${renderRsDrawers(st)}`;
+  </div>`;
 }
 
 function renderRsRewardModal(st) {
   const m = rsState.rewardModal;
   if (!m) return '';
-  const mons = Array.isArray(m.mons) ? m.mons : [];
-  return `<div class="rs-reward-backdrop" data-rs-reward-backdrop role="dialog" aria-modal="true" aria-label="Phần thưởng Thám hiểm">
-    <div class="rs-reward-modal">
-      <div class="rs-reward-head" style="background-image:url('${rsAreaBg(st?.cfg, m.area)}')">
-        <div>
-          <span class="rs-reward-eyebrow">✦ THÁM HIỂM HOÀN TẤT</span>
-          <h3>${esc(m.title)}</h3>
-          ${m.sub ? `<small>${esc(m.sub)}</small>` : ''}
-        </div>
-        <button type="button" class="rs-btn-ghost rs-reward-x" data-rs-reward-close aria-label="Đóng">✕</button>
-      </div>
-      <div class="rs-reward-summary">
-        <div class="rs-reward-stat is-crystal">
-          <img class="rs-crystal-ico" src="${RS_CRYSTAL_IMG}" alt="">
-          <div>
-            <b class="tnum">+${fmtSamples(m.crystalsCent)} Tinh thể</b>
-            ${m.cappedByDay ? '<small class="rs-reward-cap">Chạm trần ngày</small>' : '<small>Đã cộng vào kho</small>'}
-          </div>
-        </div>
-        <div class="rs-reward-stat is-exp">
-          <span class="rs-reward-xp-ico" aria-hidden="true">⚡</span>
-          <div>
-            <b class="tnum">+${fmtNum(m.totalExp)} EXP</b>
-            <small>${m.totalLevels > 0 ? `+${m.totalLevels} cấp toàn đội` : 'Tích lũy kinh nghiệm'}</small>
-          </div>
-        </div>
-      </div>
-      ${m.unlockedTeam2 ? '<div class="rs-reward-unlock">🎉 Đã mở khóa <b>Đội Thám hiểm 2</b>!</div>' : ''}
-      ${rsIncItemList(m.items).length ? `<div class="rs-reward-items">
-        <span class="rs-reward-items-head">✦ Nhặt được trên đường</span>
-        <div class="rs-reward-items-row">${rsIncItemList(m.items).map((it) => `<div class="rs-reward-item">
-          <img src="${esc(it.img)}" alt=""><b>${esc(it.name)}</b><span class="tnum">×${it.qty}</span>
-        </div>`).join('')}</div>
-      </div>` : ''}
-      ${mons.length ? `<div class="rs-reward-mons">
-        ${mons.map((pm) => {
-          const evo = pm.evolved && pm.prevName && pm.prevName !== pm.name;
-          const up = n0(pm.levels) > 0;
-          return `<div class="rs-reward-mon">
-            <img ${monArt(pm)} alt="${esc(pm.name)}">
-            <div class="rs-reward-mon-info">
-              <div class="rs-reward-mon-name">
-                <b>${evo ? `${esc(pm.prevName)} → ${esc(pm.name)}` : esc(pm.name)}</b>
-                ${evo ? '<span class="rs-pill is-gold">✦ Tiến hóa</span>' : ''}
-              </div>
-              <span class="rs-reward-lv ${up ? 'is-up' : ''}">
-                ${up ? `Lv.${n0(pm.levelBefore)} → Lv.${n0(pm.levelAfter)} <em>(+${n0(pm.levels)})</em>` : `Lv.${n0(pm.levelAfter)}`}
-              </span>
-            </div>
-            <b class="rs-reward-xp tnum">+${fmtNum(pm.exp)} EXP</b>
-          </div>`;
-        }).join('')}
-      </div>` : ''}
-      <div class="rs-reward-foot">
-        <button type="button" class="rs-btn-gold rs-reward-ok" data-rs-reward-close>Tuyệt vời!</button>
-      </div>
+  const items = rsIncItemList(m.items);
+  return rsModal('data-rs-reward-backdrop', 'Phần thưởng thám hiểm', `
+    ${rsX('data-rs-reward-close')}
+    <div class="rs-ahead" style="background-image:url('${rsAreaBg(st?.cfg, m.area)}')">${m.sub ? `<small>${esc(m.sub)}</small>` : ''}<h3>${esc(m.title)}</h3></div>
+    <div class="rs-got">
+      <div>${rsCrystal}<span><b class="tnum">+${fmtSamples(m.crystalsCent)}</b><small>Tinh thể${m.cappedByDay ? ', đã đủ mức hôm nay' : ''}</small></span></div>
+      <div><span><b class="tnum">+${fmtNum(m.totalExp)}</b><small>EXP${m.totalLevels > 0 ? `, tăng ${m.totalLevels} cấp` : ''}</small></span></div>
+      ${items.map((it) => `<div><img src="${esc(it.img)}" alt=""><span><b class="tnum">×${it.qty}</b><small>${esc(it.name)}</small></span></div>`).join('')}
     </div>
-  </div>`;
+    ${m.unlockedTeam2 ? '<div class="rs-say is-right">Đã mở <b>Đội 2</b>!</div>' : ''}
+    ${m.mons?.length ? `<ul class="rs-got-mons">${m.mons.map((pm) => {
+      const evo = pm.evolved && pm.prevName && pm.prevName !== pm.name;
+      const up = n0(pm.levels) > 0;
+      return `<li><img ${monArt(pm)} alt=""><span><b>${evo ? `${esc(pm.prevName)} thành ${esc(pm.name)}` : esc(pm.name)}</b><small class="${up ? 'is-up' : ''}">${up ? `Lv.${n0(pm.levelBefore)} lên Lv.${n0(pm.levelAfter)}` : `Lv.${n0(pm.levelAfter)}`}</small></span><em class="tnum">+${fmtNum(pm.exp)} EXP</em></li>`;
+    }).join('')}</ul>` : ''}
+    <button type="button" class="sid-buy" data-rs-reward-close>Tuyệt vời!</button>`);
 }
 
 // Hộp xử lý sự cố thám hiểm. Chỉ có lời kể + nút bấm; điểm, cờ, kết quả từng nút nằm ở máy chủ.
@@ -10158,94 +9875,46 @@ function renderRsIncidentModal(st) {
   const v = inc.view;
   const cfg = st?.cfg || {};
   const area = trip?.area || inc.area || '';
-  const teamNo = trip?.teamNo || inc.teamNo || 1;
-  const mons = trip?.mons || inc.mons || [];
   const story = Array.isArray(v.story) ? v.story : [];
   const doing = v.step && !inc.say ? 1 : 0;
   const total = v.step ? n0(v.step.total) : story.length;
   const done = inc.say ? story.length : (v.step ? n0(v.step.no) - 1 : story.length);
-  const past = (inc.say ? story.slice(0, -1) : story).map((x, i) => `<div class="rs-inc-past">
-      <span class="rs-inc-past-q">Bước ${i + 1}: ${esc(x.q)}</span>
-      <span class="rs-inc-past-a">→ ${esc(x.a)}</span>
-    </div>`).join('');
+  const past = story.length ? `<ol class="rs-past">${story.map((x) => `<li>${esc(x.q)}<b>${esc(x.a)}</b></li>`).join('')}</ol>` : '';
   let body = '';
   if (inc.say) {
-    const last = story[story.length - 1];
-    body = `${last ? `<div class="rs-inc-past is-now"><span class="rs-inc-past-q">Bước ${story.length}: ${esc(last.q)}</span><span class="rs-inc-past-a">→ ${esc(last.a)}</span></div>` : ''}
-      <div class="rs-inc-say">${esc(inc.say)}</div>
-      <div class="rs-inc-actions"><button type="button" class="rs-btn-teal" data-rs-inc-cont>Tiếp tục →</button></div>`;
+    body = `<div class="rs-say">${esc(inc.say)}</div><button type="button" class="sid-buy" data-rs-inc-cont>Tiếp tục</button>`;
   } else if (v.final) {
     const abort = Boolean(v.final.abort);
-    body = `<div class="rs-inc-say ${abort ? 'is-abort' : ''}">${esc(v.final.text)}</div>
-      ${v.final.epilogue ? `<div class="rs-inc-epi">${esc(v.final.epilogue)}</div>` : ''}
-      <div class="rs-inc-actions">${abort
-        ? `<button type="button" class="rs-btn-ghost rs-btn-danger" data-rs-collect="${esc(inc.tripId)}" data-rs-inc-close ${rsState.busy ? 'disabled' : ''}>Đưa đội về</button>`
-        : '<button type="button" class="rs-btn-teal" data-rs-inc-close>Đội đi tiếp →</button>'}</div>`;
+    body = `<div class="rs-say ${abort ? 'is-wrong' : 'is-right'}">${esc(v.final.text)}</div>${v.final.epilogue ? `<p>${esc(v.final.epilogue)}</p>` : ''}
+      ${abort ? `<button type="button" class="sid-buy" data-rs-collect="${esc(inc.tripId)}" data-rs-inc-close ${rsOff()}>Đưa đội về</button>` : '<button type="button" class="sid-buy" data-rs-inc-close>Đội đi tiếp</button>'}`;
   } else if (v.step) {
-    body = `<div class="rs-inc-q">${esc(v.step.text)}</div>
-      <div class="rs-inc-choices">${(v.step.choices || []).map((c) => `<button type="button" class="rs-inc-choice ${c.helper ? 'is-type' : ''}" data-rs-inc-choose="${n0(c.i)}" ${rsState.busy ? 'disabled' : ''}>
-        ${c.helper ? `<img class="rs-inc-mini" ${monArt(c.helper)} alt="">` : '<span class="rs-inc-dot">▸</span>'}
-        <span>${esc(c.label)}${c.helper ? ` <span class="rs-inc-types">${(c.helper.types || []).map((t) => typeIcon(t)).join('')}</span>` : ''}</span>
-      </button>`).join('')}</div>`;
+    body = `<p class="rs-q">${esc(v.step.text)}</p>
+      <div class="rs-opts is-long">${(v.step.choices || []).map((c) => `<button type="button" class="rs-opt" data-rs-inc-choose="${n0(c.i)}" ${rsOff()}>${c.helper ? `<img ${monArt(c.helper)} alt="">` : ''}<span>${esc(c.label)}</span>${c.helper ? rsTypes(c.helper.types) : ''}</button>`).join('')}</div>`;
   }
-  return `<div class="rs-reward-backdrop" data-rs-inc-backdrop role="dialog" aria-modal="true" aria-label="Sự cố thám hiểm">
-    <div class="rs-reward-modal rs-inc-modal ${v.hard ? 'is-hard' : ''}">
-      <div class="rs-reward-head rs-inc-head" style="background-image:url('${rsAreaBg(cfg, area)}')">
-        <img class="rs-inc-enemy ${v.enemy?.shadow ? 'is-shadow' : ''}" ${rsIncArt(v.enemy?.img)} alt="">
-        <div class="rs-inc-head-txt">
-          <span class="rs-reward-eyebrow rs-inc-kicker">⚠ ${v.hard ? 'Sự cố khó' : 'Sự cố'} · ${esc(rsAreaShort(cfg, area))} · Đội ${n0(teamNo)}</span>
-          <h3>${esc(v.title)}</h3>
-          <small>${v.final ? (v.final.abort ? 'Chuyến phải huỷ' : 'Đã xử lý xong') : 'Chuyến đang tạm dừng tới khi xử lý xong'}</small>
-        </div>
-        <button type="button" class="rs-btn-ghost rs-reward-x" data-rs-inc-close aria-label="Để sau">✕</button>
-      </div>
-      <div class="rs-inc-body">
-        <p class="rs-inc-intro">${esc(v.intro)}</p>
-        <div class="rs-inc-team">${mons.map((m) => `<span><img ${monArt(m)} alt="">${esc(m.name)} ${(m.types || []).map((t) => typeIcon(String(t).toLowerCase())).join('')}</span>`).join('')}</div>
-        ${past}
-        ${total > 0 ? `<div class="rs-inc-progress">${Array.from({ length: total }, (_, i) => `<i class="${i < done ? 'on' : ''} ${i === done && doing ? 'cur' : ''}"></i>`).join('')}<span class="tnum">Bước ${Math.min(done + doing, total)}/${total}</span></div>` : ''}
-        ${body}
-      </div>
+  return rsModal(`data-rs-inc-backdrop${story.length ? ' data-rs-to-end' : ''}`, 'Sự cố thám hiểm', `
+    ${rsX('data-rs-inc-close', 'Để sau')}
+    <div class="rs-ahead is-foe" style="background-image:url('${rsAreaBg(cfg, area)}')">
+      <small>${v.hard ? 'Sự cố khó' : 'Sự cố'}, Đội ${n0(trip?.teamNo || inc.teamNo || 1)} ở ${esc(rsAreaShort(cfg, area))}</small><h3>${esc(v.title)}</h3>
+      <img class="${v.enemy?.shadow ? 'is-shadow' : ''}" ${rsIncArt(v.enemy?.img)} alt="">
     </div>
-  </div>`;
+    <p>${esc(v.intro)}</p>
+    ${doing ? `<div class="rs-crew">${(trip?.mons || inc.mons || []).map((m) => `<span><img ${monArt(m)} alt="">${esc(m.name)}${rsTypes(m.types)}</span>`).join('')}</div>` : ''}
+    ${total > 0 ? `<div class="rs-steps"><span class="rs-dots" aria-hidden="true">${Array.from({ length: total }, (_, i) => `<i class="${i < done ? 'is-done' : (i === done && doing ? 'is-now' : '')}"></i>`).join('')}</span><b class="tnum">Bước ${Math.min(done + doing, total)}/${total}</b></div>` : ''}
+    ${past}
+    ${body}`);
 }
 
 function renderRsAwakenModal() {
   const m = rsState.awakenModal;
   if (!m) return '';
-  const baseTxt = m.baseName ? `<b>${esc(m.baseName)}</b>` : 'Pokémon này';
-  const megaTxt = m.name ? `<b>${esc(m.name)}</b>` : 'dạng thức tỉnh';
-  const cmd = m.chatCmd || 'mega';
-  const alts = Array.isArray(m.chatAlts) ? m.chatAlts : [];
-  const altTxt = alts.length ? ` (hoặc ${alts.map((c) => `<code>${esc(c)}</code>`).join(' / ')})` : '';
-  const isSpecial = (m.group || 'mega') !== 'mega';
-  const eyebrow = isSpecial ? `✦ THỨC TỈNH ${(m.groupLabel || 'BIẾN HÌNH').toUpperCase()} THÀNH CÔNG` : '✦ THỨC TỈNH MEGA THÀNH CÔNG';
-  return `<div class="rs-reward-backdrop" data-rs-awaken-backdrop role="dialog" aria-modal="true" aria-label="Thức tỉnh thành công">
-    <div class="rs-reward-modal is-mega-awaken">
-      <div class="rs-reward-head">
-        <div>
-          <span class="rs-reward-eyebrow">${esc(eyebrow)}</span>
-          <h3>${esc(m.stoneName)}</h3>
-        </div>
-        <button type="button" class="rs-btn-ghost rs-reward-x" data-rs-awaken-close aria-label="Đóng">✕</button>
-      </div>
-      <div class="rs-awaken-visual">
-        <div class="rs-awaken-halo">
-          <img class="rs-awaken-stone" src="${RS_MEGA_STONE_IMG}" alt="${esc(m.stoneName)}">
-        </div>
-      </div>
-      <div class="rs-awaken-guide-box">
-        <b>Cách dùng trên live:</b>
-        <p>${m.switchable
-          ? `Khi đưa ${baseTxt} vào trận <b>PvP</b> hoặc đánh <b>Boss</b>, chat <code>${esc(cmd)}</code>${altTxt} để chuyển sang ${megaTxt} — có thể đổi qua lại các dạng đã mở!`
-          : `Khi đưa ${baseTxt} vào trận <b>PvP</b> hoặc đánh <b>Boss</b>, bạn chỉ cần chat <code>${esc(cmd)}</code>${altTxt} để hóa ${megaTxt}!`}</p>
-        ${m.hasMultiMega ? '<small>Loài này có nhiều dạng Mega — vào chi tiết Pokémon trong Túi để chọn dạng ưu tiên khi chat <code>mega</code>.</small>' : ''}
-      </div>
-      <div class="rs-reward-foot">
-        <button type="button" class="rs-btn-gold rs-reward-ok" data-rs-awaken-close>Đã hiểu!</button>
-      </div>
-    </div>
-  </div>`;
+  const alts = (Array.isArray(m.chatAlts) ? m.chatAlts : []).map((c) => `<kbd>${esc(c)}</kbd>`).join(' hoặc ');
+  return rsModal('data-rs-awaken-backdrop', 'Thức tỉnh thành công', `
+    ${rsX('data-rs-awaken-close')}
+    <div class="rs-stone"><img src="${RS_MEGA_STONE_IMG}" alt=""></div>
+    <h3>Nhận được ${esc(m.stoneName)}!</h3>
+    <p>Đưa <b>${esc(m.baseName || 'Pokémon này')}</b> vào PvP hoặc Boss trên live rồi chat <kbd>${esc(m.chatCmd || 'mega')}</kbd>${alts ? ` hoặc ${alts}` : ''} để thành <b>${esc(m.name || 'dạng thức tỉnh')}</b>${m.switchable ? '. Đổi qua lại được giữa các dạng đã mở' : ''}.</p>
+    ${m.hasMultiMega ? '<p>Loài này có nhiều dạng Mega: chọn dạng muốn dùng trong trang chi tiết của nó.</p>' : ''}
+    <button type="button" class="sid-buy" data-rs-awaken-close>Đã hiểu</button>`, 'is-center');
 }
 
 function renderRsTopicConfirm(st) {
@@ -10254,56 +9923,45 @@ function renderRsTopicConfirm(st) {
   const next = (st?.megaCatalog || []).find((x) => x.formKey === key);
   const current = (st?.megaCatalog || []).find((x) => x.formKey === st?.activeTopic);
   if (!next || !st?.activeTopic || next.formKey === st.activeTopic) return '';
-  return `<div class="rs-topic-confirm-backdrop" role="dialog" aria-modal="true" aria-label="Xác nhận đổi mục tiêu">
-    <section class="rs-topic-confirm-modal">
-      <div class="rs-topic-confirm-icon">↔</div>
-      <h3>Đổi mục tiêu nhiệm vụ?</h3>
-      <p>Nhiệm vụ hiện đang tính cho <strong>${esc(current?.name || 'Pokémon hiện tại')}</strong>.</p>
-      <p>Đổi sang <strong>${esc(next.name)}</strong> thì các nhiệm vụ tiếp theo sẽ tính cho con mới.</p>
-      <div class="rs-topic-confirm-actions"><button type="button" class="rs-btn-ghost" data-rs-topic-cancel>Giữ mục tiêu hiện tại</button><button type="button" class="rs-btn-gold" data-rs-topic-confirm="${esc(next.formKey)}">Xác nhận đổi</button></div>
-    </section>
-  </div>`;
+  return rsModal('', 'Xác nhận đổi Pokémon', `
+    <h3>Đổi sang ${esc(next.name)}?</h3>
+    <p>Từ giờ nhiệm vụ tính cho <b>${esc(next.name)}</b>, không tính cho <b>${esc(current?.name || 'con hiện tại')}</b> nữa.</p>
+    <div class="rs-two"><button type="button" class="sid-use" data-rs-topic-cancel>Giữ con cũ</button><button type="button" class="sid-buy" data-rs-topic-confirm="${esc(next.formKey)}">Đổi</button></div>`);
 }
 
 function renderResearch() {
   const host = $('tabResearch');
   if (!host || host.hidden) return;
   const st = rsState.data;
-  const bodyHtml = rsState.loading && !st
-    ? '<div class="rs-empty">Đang tải…</div>'
-    : (st ? (rsState.sub === 'mega' ? renderResearchMega(st) : renderResearchSurvey(st)) : '<div class="rs-empty">Lỗi tải dữ liệu</div>');
-
-  const chipsHtml = st ? `<div class="rs-chips">
-    <span class="rs-chip is-crystal tnum"><img class="rs-crystal-ico" src="${RS_CRYSTAL_IMG}" alt=""> ${fmtSamples(st.sampleCent)} <small>Tinh thể</small></span>
-    <span class="rs-chip is-gold tnum">Hôm nay ${fmtSamples(st.dailySampleCent)} <small>/ ${fmtSamples(st.dailyCapCent)}</small></span>
-    <span class="rs-chip tnum">${n0(st.tripsDone)} <small>chuyến</small></span>
-    <div class="rs-chips-right">
-      <button type="button" class="rs-chip rs-chip-btn ${rsState.showLogs ? 'on' : ''}" data-rs-toggle-logs title="Nhật ký">🕒</button>
-      <button type="button" class="rs-chip rs-chip-btn" data-rs-go-bag>Túi ↗</button>
-    </div>
-  </div>` : '';
+  const sub = rsState.sub === 'mega' ? 'mega' : 'survey';
+  const tab = (id, label) => `<button type="button" class="${sub === id ? 'on' : ''}" data-rs-sub="${id}" role="tab" aria-selected="${sub === id}">${label}</button>`;
+  const body = st ? (sub === 'mega' ? renderResearchMega(st) : renderResearchSurvey(st))
+    : rsState.loading ? '<p class="san-empty">Đang tải…</p>'
+      : '<div class="san-empty"><p>Chưa tải được Nghiên cứu.</p><button type="button" class="san-btn is-white" data-rs-refresh>Thử lại</button></div>';
+  const keep = Object.fromEntries([...host.querySelectorAll('[data-rs-scroll]')].map((x) => [x.dataset.rsScroll, x.scrollTop])); // vẽ lại thì giữ chỗ đang cuộn
 
   host.innerHTML = `
-    <div class="rs-topbar">
-      <button type="button" class="rs-back" data-rs-home aria-label="Trang chủ">
-        <svg viewBox="0 0 16 16" width="14" height="14"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      </button>
-      <h2 class="rs-title"><span class="rs-title-dot"></span>Nghiên cứu</h2>
-      ${window.PKM_RESEARCH_TEST_MODE ? '<span class="rs-test-dot">Bản thử</span>' : ''}
-      <div class="rs-mode-switch" role="tablist">
-        <button type="button" class="${rsState.sub === 'survey' ? 'on' : ''}" data-rs-sub="survey" role="tab" aria-selected="${rsState.sub === 'survey' ? 'true' : 'false'}">Thám hiểm</button>
-        <button type="button" class="${rsState.sub === 'mega' ? 'on' : ''}" data-rs-sub="mega" role="tab" aria-selected="${rsState.sub === 'mega' ? 'true' : 'false'}">Thức tỉnh</button>
-      </div>
-      <button type="button" class="rs-btn-ghost" data-rs-refresh ${rsState.loading || rsState.busy ? 'disabled' : ''}>${rsState.loading ? 'Đang tải…' : 'Làm mới'}</button>
-    </div>
-    ${chipsHtml}
-    ${rsState.msg ? `<div class="rs-toast ${esc(rsState.tone)}" role="status">${esc(rsState.msg)}</div>` : ''}
-    ${bodyHtml}
+    <header class="san-head">
+      <h2 class="san-title">Nghiên cứu${window.PKM_RESEARCH_TEST_MODE ? '<b>Bản thử</b>' : ''}</h2>
+      ${st ? `<div class="san-tools"><button type="button" class="san-btn" data-rs-toggle-logs>Nhật ký</button><button type="button" class="san-btn is-white" data-rs-refresh ${rsState.loading || rsState.busy ? 'disabled' : ''}>Làm mới</button></div>` : ''}
+    </header>
+    <div class="cx-tabs rs-tabs" role="tablist">${tab('survey', 'Thám hiểm')}${tab('mega', 'Thức tỉnh')}</div>
+    ${st ? `<div class="rs-res">
+      <div>${rsCrystal}<span><b class="tnum">${fmtSamples(st.sampleCent)}</b><small>Tinh thể</small></span></div>
+      <div><span><b class="tnum">${fmtSamples(st.dailySampleCent)}/${fmtSamples(st.dailyCapCent)}</b><small>Hôm nay</small></span></div>
+      <div><span><b class="tnum">${n0(st.tripsDone)}</b><small>Chuyến đã đi</small></span></div>
+    </div>` : ''}
+    ${rsState.msg ? `<p class="rs-toast ${esc(rsState.tone)}" role="status">${esc(rsState.msg)}</p>` : ''}
+    ${body}
+    ${renderRsDrawers(st)}
     ${renderRsTopicConfirm(st)}
     ${renderRsQuizModal(st)}
     ${renderRsRewardModal(st)}
     ${renderRsIncidentModal(st)}
     ${renderRsAwakenModal()}`;
+  for (const x of host.querySelectorAll('[data-rs-scroll]')) x.scrollTop = keep[x.dataset.rsScroll] || 0;
+  const story = host.querySelector('[data-rs-to-end] > .rs-dlg'); // sự cố: chuyện mới nhất nằm cuối hộp
+  if (story) story.scrollTop = story.scrollHeight;
 }
 
 function bindResearchEvents() {
@@ -10330,24 +9988,16 @@ function bindResearchEvents() {
     }
   });
 
-  host.addEventListener('keydown', (e) => {
-    if (e.key !== 'Enter' && e.key !== ' ') return;
-    const taskHintEl = e.target.closest?.('[data-rs-task-hint]');
-    if (!taskHintEl || e.target !== taskHintEl) return;
-    e.preventDefault();
-    const tid = taskHintEl.dataset.rsTaskHint || '';
-    rsState.activeTaskHint = rsState.activeTaskHint === tid ? '' : tid;
-    renderResearch();
-  });
-
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && document.querySelector('#tabResearch:not([hidden]) .rs-quiz-backdrop')) { askQuitQuiz(); return; }
-    if (e.key === 'Escape' && (rsState.rewardModal || rsState.awakenModal || rsState.inc)) {
-      rsState.rewardModal = null;
-      rsState.awakenModal = null;
-      rsState.inc = null;
+    if (e.key === 'Escape' && document.querySelector('#tabResearch:not([hidden]) .rs-modal')) {
+      Object.assign(rsState, { rewardModal: null, awakenModal: null, inc: null, topicConfirmKey: '', showLogs: false, builderOpen: false });
       renderResearch();
     }
+  });
+  // Tiến độ PvP, Boss đổi trong lúc xem live: quay lại trang là hỏi lại (trong 15 giây thì dùng bản vừa tải)
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && activeProfileTab === 'research') void loadResearchStatus({ silent: true });
   });
 
   host.addEventListener('click', (e) => {
@@ -10388,10 +10038,7 @@ function bindResearchEvents() {
       renderResearch();
       return;
     }
-    if (e.target.closest('[data-rs-home]')) { switchProfileTab('home'); return; }
-    if (e.target.closest('[data-rs-go-bag]')) { switchProfileTab('bag'); return; }
-    if (e.target.closest('[data-rs-toggle-passes]')) { rsState.showPasses = !rsState.showPasses; renderResearch(); return; }
-    if (e.target.closest('[data-rs-toggle-logs]')) { rsState.showLogs = !rsState.showLogs; renderResearch(); return; }
+    if (e.target.matches?.('[data-rs-logs-backdrop]') || e.target.closest('[data-rs-toggle-logs]')) { rsState.showLogs = !rsState.showLogs; renderResearch(); return; }
     if (e.target.closest('[data-rs-toggle-match]')) { rsState.onlyMatch = !rsState.onlyMatch; renderResearch(); return; }
     const grpBtn = e.target.closest('[data-rs-group]');
     if (grpBtn) {
@@ -10419,7 +10066,6 @@ function bindResearchEvents() {
     }
     if (e.target.closest('[data-rs-quiz-close]')) { closeQuizResult(); return; }
     if (e.target.closest('[data-rs-quiz-next]')) { rsState.quizFeedback = null; setRsMsg(''); renderResearch(); return; }
-    if (e.target.closest('[data-rs-task-note-close]')) { rsState.activeTaskHint = ''; renderResearch(); return; }
     const goSurvey = e.target.closest('[data-rs-go-home-survey]');
     if (goSurvey) {
       const trips = Array.isArray(rsState.data?.trips) ? rsState.data.trips : [];
@@ -10487,10 +10133,10 @@ function bindResearchEvents() {
             doneAll: ok && qDone >= qReq,
           };
           if (ok) {
-            if (qDone >= qReq) setRsMsg(`💞 Đủ ${qReq}/${qReq} liên kết!`, 'ok');
+            if (qDone >= qReq) setRsMsg(`Đủ ${qReq}/${qReq} liên kết!`, 'ok');
             else setRsMsg(`Đúng! (${qDone}/${qReq})`, 'ok');
           } else {
-            setRsMsg('Sai! Đặt lại chuỗi · hồi chiêu 1g', 'warn');
+            setRsMsg('Sai rồi: chờ 1 giờ rồi làm lại từ đầu.', 'warn');
           }
         } catch (err) {
           if (myId === account && rsState.session === session) setRsMsg(errText(err), 'err');
@@ -10529,15 +10175,23 @@ function bindResearchEvents() {
           formKey: fk,
           hasMultiMega: d?.hasMultiMega ?? multi,
         };
-        return `✦ Đã thức tỉnh ${stoneName}! Vào PvP/Boss chat "${chatCmd}" để dùng.`;
+        return `Đã nhận ${stoneName}. Vào PvP hoặc Boss chat "${chatCmd}" để dùng.`;
       });
       return;
     }
     const subBtn = e.target.closest('[data-rs-sub]');
     if (subBtn) { rsState.sub = subBtn.dataset.rsSub; setRsMsg(''); renderResearch(); return; }
     const openB = e.target.closest('[data-rs-open-builder]');
-    if (openB) { rsState.builderOpen = true; rsState.builderTeam = Number(openB.dataset.rsOpenBuilder) || 1; rsState.uids = []; setRsMsg(''); renderResearch(); return; }
-    if (e.target.closest('[data-rs-close-builder]')) { rsState.builderOpen = false; renderResearch(); return; }
+    if (openB) {
+      if (openB.dataset.rsArea) rsState.area = openB.dataset.rsArea; // bấm thẳng vào 1 khu
+      rsState.builderOpen = true;
+      rsState.builderTeam = Number(openB.dataset.rsOpenBuilder) || 1;
+      rsState.uids = [];
+      setRsMsg('');
+      renderResearch();
+      return;
+    }
+    if (e.target.matches?.('[data-rs-build-backdrop]') || e.target.closest('[data-rs-close-builder]')) { rsState.builderOpen = false; renderResearch(); return; }
     if (e.target.closest('[data-rs-autopick]')) {
       const areaDef = rsState.data?.cfg?.areas?.[rsState.area];
       const areaSet = new Set(areaDef?.types || []);
@@ -10552,7 +10206,6 @@ function bindResearchEvents() {
       renderResearch();
       return;
     }
-    if (e.target.closest('[data-rs-clear-picks]')) { rsState.uids = []; renderResearch(); return; }
     const unpick = e.target.closest('[data-rs-unpick-uid]');
     if (unpick) {
       const uid = unpick.dataset.rsUnpickUid;
@@ -10570,7 +10223,7 @@ function bindResearchEvents() {
       const idx = rsState.uids.indexOf(uid);
       if (idx >= 0) rsState.uids.splice(idx, 1);
       else if (rsState.uids.length < 3) rsState.uids.push(uid);
-      else setRsMsg('Tối đa 3 PKM', 'warn');
+      else setRsMsg('Mỗi đội tối đa 3 Pokémon.', 'warn');
       renderResearch();
       return;
     }
@@ -10596,7 +10249,7 @@ function bindResearchEvents() {
         const lvTxt = d?.totalLevelsGained ? ` (+${d.totalLevelsGained} cấp)` : '';
         rsState.rewardModal = {
           title: `Đội ${d?.teamNo || 1} hoàn thành!`,
-          sub: `${d?.areaName || ''} · ${d?.hours || 0} giờ`,
+          sub: `${d?.areaName || ''}, ${d?.hours || 0} giờ`,
           area: d?.area || '',
           crystalsCent: n0(d?.grantedCent),
           cappedByDay: Boolean(d?.cappedByDay),
@@ -10615,7 +10268,7 @@ function bindResearchEvents() {
         if (n0(d?.collected) > n0(d?.abortedTrips)) {
           rsState.rewardModal = {
             title: `Hoàn thành ${n0(d?.collected)} chuyến!`,
-            sub: (d?.tripsSummary || []).map((x) => `Đội ${x.teamNo} · ${x.areaName} (${x.hours}g)`).join(' / '),
+            sub: (d?.tripsSummary || []).map((x) => `Đội ${x.teamNo}: ${x.areaName}`).join(', '),
             area: d?.tripsSummary?.[0]?.area || '',
             crystalsCent: n0(d?.totalCent),
             cappedByDay: Boolean(d?.cappedByDay),
@@ -10642,11 +10295,11 @@ function bindResearchEvents() {
           // Tăng tốc tới giữa đường thì gặp sự cố: mở luôn hộp xử lý.
           const trip = (d.status?.trips || []).find((t) => t.id === speedTrip);
           if (trip?.incident) rsState.inc = { tripId: trip.id, teamNo: trip.teamNo, area: trip.area, mons: trip.mons, view: trip.incident, say: '' };
-          return `⚡ −${n0(d?.spentCoins)} xu · Đội ${d?.teamNo || 1} gặp sự cố giữa đường!`;
+          return `−${n0(d?.spentCoins)} xu. Đội ${d?.teamNo || 1} gặp sự cố giữa đường!`;
         }
         rsState.rewardModal = {
           title: `Đội ${d?.teamNo || 1} hoàn thành!`,
-          sub: `${d?.areaName || ''} · ${d?.hours || 0} giờ · Tăng tốc −${n0(d?.spentCoins)} xu`,
+          sub: `${d?.areaName || ''}, ${d?.hours || 0} giờ, tăng tốc ${n0(d?.spentCoins)} xu`,
           area: d?.area || '',
           crystalsCent: n0(d?.grantedCent),
           cappedByDay: Boolean(d?.cappedByDay),
@@ -10656,7 +10309,7 @@ function bindResearchEvents() {
           items: d?.incidentItems || null,
           mons: Array.isArray(d?.expGrants) ? d.expGrants : [],
         };
-        return `⚡ Xong nhanh (−${n0(d?.spentCoins)} xu) · +${fmtSamples(d?.grantedCent)} Tinh thể${d?.totalExpGained ? ` · +${fmtNum(d.totalExpGained)} EXP` : ''}`;
+        return `Về ngay (−${n0(d?.spentCoins)} xu): +${fmtSamples(d?.grantedCent)} Tinh thể${d?.totalExpGained ? ` · +${fmtNum(d.totalExpGained)} EXP` : ''}`;
       });
       return;
     }

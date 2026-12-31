@@ -18,7 +18,7 @@
   <script>
     // Phiên bản cổng web & tự động tải lại khi có bản mới (tránh người chơi giữ tab/cache cũ).
     (function () {
-      const CUR = '20261231r18';
+      const CUR = '20261231r19';
       window.PKM_PORTAL_VERSION = CUR;
       if (location.protocol !== 'http:' && location.protocol !== 'https:') return;
       const RELOAD_KEY = 'pkm_portal_reloaded_v';
@@ -187,15 +187,15 @@
       };
     }
   </script>
-  <link rel="stylesheet" href="style.css?v=20261231r18">
-  <link rel="stylesheet" href="lobby-v2.css?v=20261231r18">
-  <link rel="stylesheet" href="christmas-event.css?v=20261231r18">
-  <link rel="stylesheet" href="rocket-event.css?v=20261231r18">
-  <link rel="stylesheet" href="cup-bracket.css?v=20261231r18">
-  <link rel="stylesheet" href="research.css?v=20261231r18">
-  <link rel="stylesheet" href="notices.css?v=20261231r18">
-  <link rel="stylesheet" href="home.css?v=20261231r18">
-  <link rel="stylesheet" href="pages.css?v=20261231r18">
+  <link rel="stylesheet" href="style.css?v=20261231r19">
+  <link rel="stylesheet" href="lobby-v2.css?v=20261231r19">
+  <link rel="stylesheet" href="christmas-event.css?v=20261231r19">
+  <link rel="stylesheet" href="rocket-event.css?v=20261231r19">
+  <link rel="stylesheet" href="cup-bracket.css?v=20261231r19">
+  <link rel="stylesheet" href="research.css?v=20261231r19">
+  <link rel="stylesheet" href="notices.css?v=20261231r19">
+  <link rel="stylesheet" href="home.css?v=20261231r19">
+  <link rel="stylesheet" href="pages.css?v=20261231r19">
 </head>
 <body>
   <div class="bg-grid" aria-hidden="true"></div>
@@ -449,7 +449,7 @@
             <button type="button" data-open-checkin data-event-only style="--i:0"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3 7.2h12v8H3zM2.2 4.6h13.6v2.6H2.2zM9 4.6v10.6M9 4.6C7.6 1.4 4 2 5 4.6M9 4.6c1.4-3.2 5-2.6 4 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>Điểm danh<em class="home-dot" data-ck-dot hidden></em></button>
             <button type="button" data-open-challenge data-gym-on style="--i:1"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M2.8 2.8h2.4l7 7M2.8 2.8v2.4l7 7M15.2 2.8h-2.4l-7 7M15.2 2.8v2.4l-7 7M9.6 13.4l3.8-3.8M8.4 13.4 4.6 9.6M12.4 12.4l2.8 2.8M5.6 12.4l-2.8 2.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Thách đấu<small class="tnum" data-chl-count hidden></small><em class="home-dot" data-chl-dot hidden></em></button>
             <button type="button" data-go-tab="bikip" style="--i:2"><svg aria-hidden="true" viewBox="0 0 22 22"><path d="M5.2 3.2h10a2.2 2.2 0 0 1 2.2 2.2v13.2H7.2a2 2 0 0 1-2-2V3.2ZM5.2 16.6a2 2 0 0 1 2-2h10.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Bí kíp<small class="tnum" id="hubBadgeBikip"></small></button>
-            <button type="button" data-go-tab="topup" style="--i:3"><svg aria-hidden="true" viewBox="0 0 22 22"><rect x="2.8" y="5.2" width="16.4" height="11.6" rx="2.4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M2.8 9.2h16.4M6.8 13.2h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Quyên góp<small class="tnum" id="hubTopupBadge">50 xu · 20k</small></button>
+            <button type="button" data-go-tab="topup" style="--i:3"><svg aria-hidden="true" viewBox="0 0 22 22"><rect x="2.8" y="5.2" width="16.4" height="11.6" rx="2.4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M2.8 9.2h16.4M6.8 13.2h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Quyên góp<small class="tnum" id="hubTopupBadge">50 xu · 50k</small></button>
             <button type="button" data-go-tab="codex" data-go-cx="guide" style="--i:4"><svg aria-hidden="true" viewBox="0 0 18 18"><circle cx="9" cy="9" r="7" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M6.9 6.9a2.2 2.2 0 1 1 3.2 1.9c-.7.4-1.1.8-1.1 1.6v.3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="9" cy="13.2" r="0.9" fill="currentColor"/></svg>Hướng dẫn</button>
             <button type="button" data-open-settings aria-haspopup="dialog" aria-controls="settingsDialog" style="--i:5"><svg aria-hidden="true" viewBox="0 0 22 22"><path d="M4 6.6h7.2M15.8 6.6H18M4 15.4h2.2M10.8 15.4H18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="13.5" cy="6.6" r="2.3" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8.5" cy="15.4" r="2.3" fill="none" stroke="currentColor" stroke-width="2"/></svg>Cài đặt</button>
             <button type="button" class="is-quiet" data-home-logout style="--i:6"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M7 2.8H4.2a1.4 1.4 0 0 0-1.4 1.4v9.6a1.4 1.4 0 0 0 1.4 1.4H7M11.6 5.6 15 9l-3.4 3.4M15 9H7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>Đăng xuất</button>
@@ -562,28 +562,19 @@
       </div>
 
       <!-- 3. Bí kíp -->
-      <div id="tabBikip" hidden>
-        <div class="page-back-bar">
-          <button type="button" class="ghost btn-sm" data-go-tab="home">← Trang chủ</button>
-          <span class="page-crumb">Bí kíp <b id="meBadgeBikip"></b></span>
+      <div id="tabBikip" class="san" hidden>
+        <header class="san-head"><h2 class="san-title">Bí kíp<b id="bikipCount" class="tnum"></b></h2></header>
+        <div id="bkTools" class="cx-tabs bk-tabs" role="group" aria-label="Lọc bí kíp" hidden>
+          <button type="button" class="on" data-bk-filter="all">Tất cả</button>
+          <button type="button" data-bk-filter="open">Đã mở</button>
+          <button type="button" data-bk-filter="locked">Đang ghép</button>
+          <button type="button" data-bk-filter="legend">Huyền thoại</button>
         </div>
-
-        <section class="panel-sec">
-          <div class="sec-bar">
-            <div class="sec-title-wrap">
-              <h2 class="sec">Bí kíp <span id="bikipCount" class="count-pill"></span></h2>
-            </div>
-            <div id="bkTools" class="sec-tools" hidden>
-              <div class="chip-group" role="group" aria-label="Lọc bí kíp">
-                <button type="button" class="fchip on" data-bk-filter="all">Tất cả</button>
-                <button type="button" class="fchip" data-bk-filter="open">Đã mở</button>
-                <button type="button" class="fchip" data-bk-filter="locked">Đang ghép</button>
-                <button type="button" class="fchip" data-bk-filter="legend">Huyền thoại</button>
-              </div>
-            </div>
-          </div>
-          <div id="pBikip" class="bikips"></div>
-        </section>
+        <div id="pBikip" class="bk-grid"></div>
+        <div id="bkEmpty" class="san-empty" hidden>
+          <p><b>Bạn chưa có mảnh bí kíp nào.</b><br>Gom đủ 5 mảnh (bí kíp huyền thoại 10 mảnh) là mở được chiêu thứ 5, mạnh nhất của Pokémon. Mảnh có khi bắt Boss, mua ở Cửa hàng hoặc Chợ.</p>
+          <button type="button" class="san-btn is-white" data-go-tab="shop" data-go-shop-cat="items">Mua Rương Mảnh Bí Kíp</button>
+        </div>
       </div>
 
       <!-- Túi đồ: vật phẩm đã mua / nhận quà + bóng bắt Boss -->
@@ -648,34 +639,19 @@
       </div>
 
       <!-- 4b. Trung tâm nghiên cứu (Khảo sát & Mega) -->
-      <div id="tabResearch" class="shop-page rs-page" hidden></div>
+      <div id="tabResearch" class="san rs-page" hidden></div>
 
       <!-- 5. Xếp hạng -->
-      <div id="tabBoard" hidden>
-        <div class="page-back-bar">
-          <button type="button" class="ghost btn-sm" data-go-tab="home">← Trang chủ</button>
-          <span class="page-crumb">Xếp hạng tuần</span>
+      <div id="tabBoard" class="san" hidden>
+        <header class="san-head">
+          <h2 class="san-title">Xếp hạng<b id="bCount" class="tnum"></b></h2>
+          <div class="san-tools"><button type="button" class="san-btn is-white" data-go-tab="me">Hạng của tôi</button></div>
+        </header>
+        <p id="bReset" class="san-note" hidden></p>
+        <div class="bd">
+          <div id="bPrizes" class="bd-top"></div>
+          <div id="bTop" class="bd-list"></div>
         </div>
-        <section class="panel-sec">
-          <div class="sec-bar">
-            <div class="sec-title-wrap">
-              <h2 class="sec">Phần thưởng tuần này <span id="bWeek" class="muted"></span></h2>
-            </div>
-          </div>
-          <div id="bPrizes" class="prizes"></div>
-          <div id="bReset" class="board-note" hidden></div>
-        </section>
-
-        <section class="panel-sec">
-          <div class="sec-bar">
-            <div class="sec-title-wrap">
-              <h2 class="sec">Xếp hạng tuần <span id="bCount" class="muted"></span></h2>
-              <span class="sec-sub">Bấm vào người chơi để xem hồ sơ</span>
-            </div>
-          </div>
-          <div id="bTop" class="board-card"></div>
-        </section>
-
         <div id="bLast"></div>
       </div>
 
@@ -689,93 +665,51 @@
       </div>
 
       <!-- 6. Quyên góp (VietQR TPBank) -->
-      <div id="tabTopup" hidden>
-        <div class="page-back-bar">
-          <button type="button" class="ghost btn-sm" data-go-tab="home">← Trang chủ</button>
-          <span class="page-crumb">Quyên góp</span>
-        </div>
-
-        <section class="tp-hero">
-          <div class="tp-hero-text">
-            <span class="tp-kicker">Ủng hộ Poke3D</span>
-            <h2 class="tp-title">Quyên góp</h2>
-            <p class="tp-sub">Quét VietQR bằng app ngân hàng — số tiền và nội dung ủng hộ đã điền sẵn.</p>
-            <div class="tp-balance">
-              <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="#f59e0b" stroke="#b45309" stroke-width="1.5"/><circle cx="10" cy="10" r="4.8" fill="none" stroke="#fef3c7" stroke-width="1.3"/></svg>
-              Số dư <b id="topupBalance" class="tnum">0</b> xu
-            </div>
-          </div>
-          <div id="topupHeroArt" class="tp-hero-art" aria-hidden="true"></div>
-        </section>
-
-        <div id="topupPackages" class="tp-packs"></div>
-        <p id="topupMsg" class="msg" role="status"></p>
-
-        <ul class="tp-trust">
-          <li><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM15 15h2v2h-2zM18 18h2v2h-2zM18 14h2v2h-2zM14 18h2v2h-2z" fill="currentColor"/></svg><span><b>VietQR</b> mọi ngân hàng</span></li>
-          <li><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M3 10 12 4l9 6M5 10v8m4-8v8m6-8v8m4-8v8M3 20h18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span><b>TPBank</b> · 13324092000<br>PHAM VAN TRUONG</span></li>
-          <li><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 7.5v9M9.5 10a2.5 2 0 0 1 5 0c0 2.5-5 1.5-5 4a2.5 2 0 0 0 5 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span><b>1 xu</b> = 1.000đ</span></li>
-        </ul>
-
-        <section class="panel-sec">
-          <div class="sec-bar">
-            <div class="sec-title-wrap">
-              <h2 class="sec">Lịch sử ủng hộ</h2>
-            </div>
-          </div>
-          <div id="topupHistory" class="topup-history">
-            <p class="muted" style="margin:0;">Chưa có lượt ủng hộ thành công nào.</p>
-          </div>
-        </section>
+      <div id="tabTopup" class="san" hidden>
+        <header class="san-head"><h2 class="san-title">Quyên góp</h2></header>
+        <p class="san-note"><b>1 xu = 1.000đ.</b> Bấm một mức để lấy mã riêng của bạn, rồi quét bằng app ngân hàng bất kỳ. Tiền về là xu tự cộng.</p>
+        <div id="topupPackages" class="sh-grid is-tall"></div>
+        <p id="topupMsg" class="msg shop-msg" role="status"></p>
+        <h3 class="gh-cat">Tài khoản nhận</h3>
+        <div class="tp-bank"><b>TPBank</b><strong class="tnum">13324092000</strong><span>PHAM VAN TRUONG</span></div>
+        <h3 class="gh-cat">Lịch sử ủng hộ</h3>
+        <div id="topupHistory"></div>
       </div>
 
       <!-- 6b. Thông tin ủng hộ (trang riêng, mở sau khi bấm Ủng hộ) -->
-      <div id="tabInvoice" hidden>
-        <div class="page-back-bar">
-          <button type="button" class="ghost btn-sm" data-go-tab="topup">← Chọn mức khác</button>
-          <span class="page-crumb">Thông tin ủng hộ</span>
-        </div>
+      <div id="tabInvoice" class="san" hidden>
+        <header class="san-head">
+          <h2 class="san-title">Chuyển khoản</h2>
+          <div class="san-tools"><button type="button" class="san-btn is-white" data-go-tab="topup">Chọn mức khác</button></div>
+        </header>
 
-        <section id="topupInvoiceWrap" class="panel-sec">
-          <div class="sec-bar">
-            <div class="sec-title-wrap">
-              <h2 class="sec">Thông tin ủng hộ <span id="invCodeTitle" class="count-pill"></span></h2>
-              <span class="sec-sub">Quét bằng app ngân hàng — số tiền và nội dung đã điền sẵn</span>
-            </div>
+        <section id="topupInvoiceWrap" class="iv">
+          <div class="iv-qr">
+            <img id="invQrImg" src="" alt="Mã VietQR ủng hộ" width="300" height="300">
+            <p>Quét bằng app ngân hàng: số tiền và nội dung đã điền sẵn.</p>
+            <p class="iv-time"><span>Mã còn hạn</span> <b id="invTimer" class="tnum">15:00</b></p>
           </div>
-          <div class="topup-invoice">
-            <div class="topup-qr-box">
-              <img id="invQrImg" src="" alt="Mã VietQR ủng hộ">
-              <p>Mở app ngân hàng quét mã trên.<br><b>Số tiền &amp; nội dung đã điền sẵn!</b></p>
-            </div>
-            <div class="topup-info">
-              <div class="inv-row"><span>Mức ủng hộ</span><strong id="invPkgName">—</strong></div>
-              <div class="inv-row"><span>Số tiền cần chuyển</span><span class="inv-val"><strong id="invAmount" class="inv-amount">—</strong><button type="button" class="copy-chip" data-copy-target="amount">Copy</button></span></div>
-              <div class="inv-row"><span>Ngân hàng</span><strong>TPBank (TPB)</strong></div>
-              <div class="inv-row"><span>Số tài khoản</span><span class="inv-val"><code>13324092000</code><button type="button" class="copy-chip" data-copy-text="13324092000">Copy</button></span></div>
-              <div class="inv-row"><span>Chủ tài khoản</span><strong>PHAM VAN TRUONG</strong></div>
-              <div class="inv-row"><span>Nội dung chuyển khoản</span><span class="inv-val"><code id="invContent" class="inv-code">—</code><button type="button" class="copy-chip" data-copy-target="content">Copy</button></span></div>
-              <div class="inv-row"><span>Thời gian còn lại</span><strong id="invTimer" class="inv-timer">15:00</strong></div>
-              <div class="inv-security-note">
-                <b>An toàn:</b> Mọi bước nhập PIN / FaceID / OTP đều diễn ra trong app ngân hàng của bạn. Khi chuyển đúng số tiền và nội dung, xu quà cảm ơn sẽ tự cộng ngay khi tiền về tài khoản.
-              </div>
-              <p id="invCopyMsg" class="msg ok" role="status"></p>
-              <div id="invStatus" class="inv-status" aria-live="polite"></div>
-            </div>
+          <div class="iv-info">
+            <div class="inv-row"><span>Mức ủng hộ</span><strong id="invPkgName">—</strong></div>
+            <div class="inv-row"><span>Số tiền</span><strong id="invAmount" class="tnum">—</strong><button type="button" class="copy-chip" data-copy-target="amount">Copy</button></div>
+            <div class="inv-row"><span>Nội dung</span><strong id="invContent">—</strong><button type="button" class="copy-chip" data-copy-target="content">Copy</button></div>
+            <div class="inv-row"><span>Số tài khoản</span><strong class="tnum">13324092000</strong><button type="button" class="copy-chip" data-copy-text="13324092000">Copy</button></div>
+            <div class="inv-row"><span>Ngân hàng</span><strong>TPBank (TPB)</strong></div>
+            <div class="inv-row"><span>Chủ tài khoản</span><strong>PHAM VAN TRUONG</strong></div>
+            <p id="invCopyMsg" class="msg ok" role="status"></p>
+            <div id="invStatus" class="inv-status" aria-live="polite"></div>
+            <p class="iv-note">Ghi đúng nội dung thì xu mới tự cộng. Mã PIN, FaceID, OTP chỉ nhập trong app ngân hàng của bạn.</p>
           </div>
         </section>
 
-        <section id="invSuccess" class="panel-sec inv-success" hidden aria-live="polite">
-          <div class="inv-success-ico" aria-hidden="true">
-            <svg viewBox="0 0 48 48" width="56" height="56"><circle cx="24" cy="24" r="21" fill="rgba(52,211,153,.16)" stroke="#34d399" stroke-width="2.5"/><path d="M14.5 24.5l6.5 6.5 13-14" fill="none" stroke="#6ee7b7" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          </div>
-          <h2 class="inv-success-title">Ủng hộ thành công!</h2>
-          <div class="inv-success-coins tnum">+<span id="invOkCoins">0</span> xu</div>
-          <p class="inv-success-sub">Mã <b id="invOkCode">—</b> · <span id="invOkAmount">—</span></p>
-          <div class="inv-success-bal">Số dư hiện tại: <b id="invOkBalance" class="tnum">0</b> xu</div>
-          <div class="inv-success-actions">
-            <button type="button" class="primary" data-go-tab="shop">Vào cửa hàng</button>
-            <button type="button" class="ghost" data-go-tab="topup">Ủng hộ thêm</button>
+        <section id="invSuccess" class="iv-ok" hidden aria-live="polite">
+          <svg viewBox="0 0 48 48" width="64" height="64" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="#1f9a43"/><path d="M14 24.8l6.8 6.8 13.4-14.4" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <h2>Cảm ơn bạn đã ủng hộ!</h2>
+          <b class="iv-coins tnum">+<span id="invOkCoins">0</span> xu</b>
+          <p><span id="invOkAmount">—</span>, mã <span id="invOkCode">—</span>.<br>Bạn đang có <b id="invOkBalance" class="tnum">0</b> xu.</p>
+          <div class="iv-acts">
+            <button type="button" class="sid-buy" data-go-tab="shop">Vào Cửa hàng</button>
+            <button type="button" class="sid-use" data-go-tab="topup">Ủng hộ thêm</button>
           </div>
         </section>
       </div>
@@ -938,22 +872,23 @@
   </main>
   </div>
 
-  <script src="config.js?v=20261231r18"></script>
-  <link rel="stylesheet" href="maintenance.css?v=20261231r18">
-  <script src="maintenance.js?v=20261231r18"></script>
-  <script src="thumbs-3d/index.js?v=20261231r18"></script>
-  <script src="rank-medals.js?v=20261231r18"></script>
-  <script src="pvp-abilities.js?v=20261231r18"></script>
-  <script src="move-effects-catalog.js?v=20261231r18"></script>
-  <script src="bikip-catalog.js?v=20261231r18"></script>
-  <script src="mega-forms-catalog.js?v=20261231r18"></script>
-  <script src="type-chart.js?v=20261231r18"></script>
-  <script src="exp-rules.js?v=20261231r18"></script>
-  <script src="cup-bracket.js?v=20261231r18"></script>
-  <script src="rocket-shadow-catalog.js?v=20261231r18"></script>
-  <script src="christmas-catalog.js?v=20261231r18"></script>
-  <script src="game-guide.js?v=20261231r18"></script>
-  <script src="tips.js?v=20261231r18"></script>
-  <script type="module" src="app.js?v=20261231r18"></script>
+  <script src="config.js?v=20261231r19"></script>
+  <link rel="stylesheet" href="maintenance.css?v=20261231r19">
+  <script src="maintenance.js?v=20261231r19"></script>
+  <script src="thumbs-3d/index.js?v=20261231r19"></script>
+  <script src="rank-medals.js?v=20261231r19"></script>
+  <script src="pvp-abilities.js?v=20261231r19"></script>
+  <script src="move-effects-catalog.js?v=20261231r19"></script>
+  <script src="bikip-catalog.js?v=20261231r19"></script>
+  <script src="mega-forms-catalog.js?v=20261231r19"></script>
+  <script src="type-chart.js?v=20261231r19"></script>
+  <script src="exp-rules.js?v=20261231r19"></script>
+  <script src="species-catalog.js?v=20261231r19"></script>
+  <script src="cup-bracket.js?v=20261231r19"></script>
+  <script src="rocket-shadow-catalog.js?v=20261231r19"></script>
+  <script src="christmas-catalog.js?v=20261231r19"></script>
+  <script src="game-guide.js?v=20261231r19"></script>
+  <script src="tips.js?v=20261231r19"></script>
+  <script type="module" src="app.js?v=20261231r19"></script>
 </body>
 </html>
