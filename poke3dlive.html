@@ -18,7 +18,7 @@
   <script>
     // Phiên bản cổng web & tự động tải lại khi có bản mới (tránh người chơi giữ tab/cache cũ).
     (function () {
-      const CUR = '20261231r16';
+      const CUR = '20261231r17';
       window.PKM_PORTAL_VERSION = CUR;
       if (location.protocol !== 'http:' && location.protocol !== 'https:') return;
       const RELOAD_KEY = 'pkm_portal_reloaded_v';
@@ -186,14 +186,15 @@
       };
     }
   </script>
-  <link rel="stylesheet" href="style.css?v=20261231r16">
-  <link rel="stylesheet" href="lobby-v2.css?v=20261231r16">
-  <link rel="stylesheet" href="christmas-event.css?v=20261231r16">
-  <link rel="stylesheet" href="rocket-event.css?v=20261231r16">
-  <link rel="stylesheet" href="cup-bracket.css?v=20261231r16">
-  <link rel="stylesheet" href="research.css?v=20261231r16">
-  <link rel="stylesheet" href="notices.css?v=20261231r16">
-  <link rel="stylesheet" href="home.css?v=20261231r16">
+  <link rel="stylesheet" href="style.css?v=20261231r17">
+  <link rel="stylesheet" href="lobby-v2.css?v=20261231r17">
+  <link rel="stylesheet" href="christmas-event.css?v=20261231r17">
+  <link rel="stylesheet" href="rocket-event.css?v=20261231r17">
+  <link rel="stylesheet" href="cup-bracket.css?v=20261231r17">
+  <link rel="stylesheet" href="research.css?v=20261231r17">
+  <link rel="stylesheet" href="notices.css?v=20261231r17">
+  <link rel="stylesheet" href="home.css?v=20261231r17">
+  <link rel="stylesheet" href="pages.css?v=20261231r17">
 </head>
 <body>
   <div class="bg-grid" aria-hidden="true"></div>
@@ -323,6 +324,7 @@
             </label>
             <button type="submit" class="primary btn-block">Đăng nhập</button>
             <p class="hint">Quên mật khẩu? <b>Tạo tài khoản → Lấy lại ID</b> qua bình luận live.</p>
+            <button type="button" class="ghost btn-block" data-guest-guide>Xem hướng dẫn chơi</button>
           </form>
 
           <form id="formRegister" class="form" hidden>
@@ -396,7 +398,7 @@
           <span class="home-scene" aria-hidden="true"></span>
           <button type="button" class="home-mon" id="homeMon" data-home-pick aria-label="Chọn Pokémon đứng ở trang chủ"><img id="homeMonImg" alt="" draggable="false"></button>
           <span class="home-new" id="homeNew" hidden>Vào live để nhận Pokémon</span>
-          <button type="button" class="home-go" id="homeGo" data-go-tab="team"><span id="homeGoText">Đội hình</span><i id="homeBalls" aria-hidden="true"></i></button>
+          <button type="button" class="home-go" id="homeGo" data-go-tab="team" data-me-tab="team"><span id="homeGoText">Đội hình</span><i id="homeBalls" aria-hidden="true"></i></button>
           <button type="button" class="home-go is-pick" id="homePickOpen" data-home-pick>Chọn Pokémon</button>
         </div>
 
@@ -515,77 +517,60 @@
       </div>
 
       <!-- 2. Đội hình (Đội hình chính & Hộp chứa Box) -->
-      <div id="tabTeam" hidden>
-        <div class="page-back-bar">
-          <button type="button" class="ghost btn-sm" data-go-tab="home">← Trang chủ</button>
-          <span class="page-crumb">Đội hình &amp; Hộp chứa</span>
-        </div>
-
-        <div class="team-top-bar">
-          <div class="me-subtabs" role="tablist" aria-label="Mục đội hình">
-            <button type="button" class="me-subtab on" data-me-tab="team" role="tab" aria-selected="true"><span>Đội hình chính</span><b id="meBadgeTeam"></b></button>
-            <button type="button" class="me-subtab" data-me-tab="box" role="tab" aria-selected="false"><span>Hộp chứa (Box)</span><b id="meBadgeBox"></b></button>
+      <div id="tabTeam" class="san" hidden>
+        <header class="san-head">
+          <h2 class="san-title" data-me-title="team">Đội hình<b id="teamCount" class="tnum"></b></h2>
+          <h2 class="san-title" data-me-title="box" hidden>Box<b id="boxCount" class="tnum"></b></h2>
+          <div id="teamManageBar" class="san-tools" hidden>
+            <button type="button" id="btnSwapMode" class="san-btn">Xếp PKM</button>
+            <button type="button" id="btnReleaseMode" class="san-btn is-red">Bỏ PKM</button>
           </div>
-          <div id="teamManageBar" class="team-manage-bar" hidden>
-            <button type="button" id="btnSwapMode" class="swap-btn">⇄ Xếp PKM</button>
-            <button type="button" id="btnReleaseMode" class="swap-btn is-danger">Bỏ PKM</button>
-          </div>
-        </div>
+        </header>
 
         <div id="storageWarn" class="storage-warn" role="alert" hidden></div>
 
         <div id="swapBar" class="swap-bar" hidden>
           <div class="swap-bar-main">
-            <span id="swapBarText">Bấm chọn Pokémon ở Túi hoặc Box, rồi chọn ô đích để đổi vị trí.</span>
+            <span id="swapBarText"></span>
             <span id="swapMsg" class="swap-msg"></span>
           </div>
           <div class="swap-bar-actions">
-            <button type="button" id="btnSwapClear" class="fchip" hidden>Bỏ chọn</button>
-            <button type="button" id="btnSwapDone" class="fchip on">Xong</button>
+            <button type="button" id="btnSwapClear" class="san-btn" hidden>Bỏ chọn</button>
+            <button type="button" id="btnSwapDone" class="san-btn is-white">Xong</button>
           </div>
         </div>
 
-        <section class="panel-sec" data-me-panel="team">
-          <div class="sec-bar">
-            <div class="sec-title-wrap">
-              <h2 class="sec">Đội hình chính <span id="teamCount" class="count-pill"></span></h2>
-              <span id="teamSummary" class="sec-sub"></span>
-            </div>
-          </div>
-          <div id="pTeam" class="squad-grid"></div>
+        <section data-me-panel="team">
+          <p id="teamSummary" class="san-note" hidden></p>
+          <div id="pTeam" class="tm-list"></div>
         </section>
 
-        <section class="panel-sec" data-me-panel="box" hidden>
-          <div class="sec-bar box-sec-bar">
-            <div class="box-head-row">
-              <div class="sec-title-wrap">
-                <h2 class="sec">Hộp chứa <span id="boxCount" class="count-pill"></span></h2>
-                <span id="boxSummary" class="sec-sub"></span>
-              </div>
-            </div>
-            <div id="boxTools" class="sec-tools" hidden>
+        <section data-me-panel="box" hidden>
+          <div id="boxTabs" class="bx-tabs" role="tablist" aria-label="Chọn Box" hidden></div>
+          <div class="bx">
+            <div class="bx-name"><button type="button" data-box-step="-1" aria-label="Box trước"></button><b id="boxName">Box 1</b><button type="button" data-box-step="1" aria-label="Box sau"></button></div>
+            <div id="boxTools" class="bx-tools" hidden>
               <div class="search-wrap">
-                <svg class="search-ico" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><circle cx="7" cy="7" r="4.8" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="m10.8 10.8 3 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-                <input id="boxSearch" class="tool-search" type="search" placeholder="Tìm tên hoặc #dex…" aria-label="Tìm Pokémon trong hộp chứa">
+                <svg class="search-ico" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><circle cx="7" cy="7" r="4.8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m10.8 10.8 3 3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                <input id="boxSearch" class="tool-search" type="search" placeholder="Tìm tên hoặc số Pokédex" aria-label="Tìm Pokémon trong Box">
               </div>
               <select id="boxType" class="tool-select" aria-label="Lọc theo hệ">
-                <option value="all">Tất cả hệ</option>
+                <option value="all">Mọi hệ</option>
               </select>
-              <select id="boxSort" class="tool-select" aria-label="Sắp xếp hộp chứa">
-                <option value="default">Mặc định</option>
+              <select id="boxSort" class="tool-select" aria-label="Sắp xếp Box">
+                <option value="default">Theo ô</option>
                 <option value="level">Cấp cao nhất</option>
                 <option value="stats">Tổng chỉ số</option>
                 <option value="name">Tên A → Z</option>
               </select>
-              <div class="chip-group" role="group" aria-label="Lọc hộp chứa">
-                <button type="button" class="fchip on" data-box-filter="all">Tất cả</button>
-                <button type="button" class="fchip" data-box-filter="shiny">Shiny</button>
-                <button type="button" class="fchip" data-box-filter="reborn">Trùng sinh</button>
+              <div class="bx-chips" role="group" aria-label="Lọc Box">
+                <button type="button" class="on" data-box-filter="all">Tất cả</button>
+                <button type="button" data-box-filter="shiny">Shiny</button>
+                <button type="button" data-box-filter="reborn">Có sao</button>
               </div>
             </div>
+            <div id="pBox" class="bx-grid"></div>
           </div>
-          <div id="boxTabs" class="box-tabs" role="tablist" aria-label="Chọn Box" hidden></div>
-          <div id="pBox" class="mons"></div>
         </section>
       </div>
 
@@ -615,26 +600,16 @@
       </div>
 
       <!-- Túi đồ: vật phẩm đã mua / nhận quà + bóng bắt Boss -->
-      <div id="tabBag" class="shop-page" hidden>
-        <nav class="shop-crumb" aria-label="Đường dẫn">
-          <button type="button" class="shop-crumb-back" data-go-tab="home">
-            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            Trang chủ
-          </button>
-          <span class="shop-crumb-sep" aria-hidden="true"></span>
-          <span class="shop-crumb-cur">Túi đồ</span>
-        </nav>
-        <header class="bag-head">
-          <h2>Túi đồ</h2>
-        </header>
-        <div class="me-subtabs" role="tablist" aria-label="Ngăn túi đồ">
-          <button type="button" class="me-subtab on" data-bag-view="ball" role="tab" aria-selected="true"><span>Bóng</span><b id="bagBallCount" class="tnum">0</b></button>
-          <button type="button" class="me-subtab" data-bag-view="item" role="tab" aria-selected="false"><span>Vật phẩm</span><b id="bagItemCount" class="tnum">0</b></button>
-          <button type="button" class="me-subtab" data-bag-view="rocket" role="tab" aria-selected="false"><span>Huyết thanh</span><b id="bagRocketCount" class="tnum">0</b></button>
+      <div id="tabBag" class="san" hidden>
+        <header class="san-head"><h2 class="san-title">Túi đồ</h2></header>
+        <div class="bag-tabs" role="tablist" aria-label="Ngăn túi đồ">
+          <button type="button" class="on" data-bag-view="ball" role="tab" aria-selected="true"><img src="assets/shop/ultra-ball.svg" alt="" width="34" height="34"><span>Bóng<b id="bagBallCount" class="tnum">0</b></span></button>
+          <button type="button" data-bag-view="item" role="tab" aria-selected="false"><img src="assets/shop/exp-candy.webp" alt="" width="34" height="34"><span>Vật phẩm<b id="bagItemCount" class="tnum">0</b></span></button>
+          <button type="button" data-bag-view="rocket" role="tab" aria-selected="false"><img src="assets/rocket-shadow/serum-vial.png" alt="" width="34" height="34"><span>Huyết thanh<b id="bagRocketCount" class="tnum">0</b></span></button>
         </div>
         <div id="bagBalls"></div>
-        <div id="bagGrid" class="shop-grid" hidden></div>
-        <div id="bagRocket" class="rx-bag" hidden></div>
+        <div id="bagGrid" class="it-list" hidden></div>
+        <div id="bagRocket" hidden></div>
       </div>
 
       <!-- 4. Cửa hàng -->
@@ -879,27 +854,19 @@
         </section>
       </div>
 
-      <div id="tabCodex" hidden>
-        <div class="page-back-bar">
-          <button type="button" class="ghost btn-sm" data-go-tab="home">← Trang chủ</button>
-          <span class="page-crumb">Tra cứu</span>
-        </div>
-        <section class="panel-sec">
-          <div class="sec-bar codex-sec-bar">
-            <div class="sec-title-wrap">
-              <h2 class="sec">Tra cứu Pokémon <span id="codexTotalPill" class="count-pill"></span></h2>
-            </div>
-            <div class="codex-subtabs" role="tablist" aria-label="Chọn mục tra cứu">
-              <button type="button" class="fchip on" data-cx-tab="abilities">Đặc tính</button>
-              <button type="button" class="fchip" data-cx-tab="moves">Chiêu thức</button>
-              <button type="button" class="fchip" data-cx-tab="types">Khắc hệ</button>
-              <button type="button" class="fchip" data-cx-tab="pokedex">Pokédex</button>
-              <button type="button" class="fchip" data-cx-tab="guide">Hướng dẫn</button>
-            </div>
+      <div id="tabCodex" class="san" hidden>
+        <section class="cx">
+          <header class="san-head"><h2 class="san-title"><span id="codexTitle">Tra cứu</span><b id="codexTotalPill" class="tnum"></b></h2></header>
+          <div class="cx-tabs" role="tablist" aria-label="Chọn mục tra cứu">
+            <button type="button" data-cx-tab="guide">Hướng dẫn</button>
+            <button type="button" data-cx-tab="types">Khắc hệ</button>
+            <button type="button" data-cx-tab="moves">Chiêu thức</button>
+            <button type="button" class="on" data-cx-tab="abilities">Đặc tính</button>
+            <button type="button" data-cx-tab="pokedex">Pokédex</button>
           </div>
-          <div id="codexTools" class="sec-tools codex-tools">
+          <div id="codexTools" class="cx-tools">
             <div id="cxSearchWrap" class="search-wrap">
-              <svg class="search-ico" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><circle cx="7" cy="7" r="4.8" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="m10.8 10.8 3 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+              <svg class="search-ico" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><circle cx="7" cy="7" r="4.8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m10.8 10.8 3 3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
               <input id="cxSearch" class="tool-search" type="search" placeholder="Tìm trong mục này…" aria-label="Tìm trong mục tra cứu">
             </div>
             <select id="cxAbCat" class="tool-select" aria-label="Nhóm đặc tính">
@@ -935,31 +902,36 @@
             </select>
             <select id="cxAtkType" class="tool-select" aria-label="Hệ tấn công" hidden></select>
             <select id="cxDefType" class="tool-select" aria-label="Hệ phòng thủ" hidden></select>
-            <select id="cxGuideCat" class="tool-select" aria-label="Chủ đề hướng dẫn" hidden>
-              <option value="all">Mọi chủ đề</option>
-            </select>
           </div>
           <div id="codexSummary" class="codex-summary"></div>
           <div id="codexList" class="codex-grid"></div>
+          <div id="codexGuide" class="gd-home" hidden></div>
           <div id="codexMoreWrap" class="codex-more-wrap" hidden>
-            <button type="button" id="btnCodexMore" class="ghost btn-sm">Xem thêm</button>
+            <button type="button" id="btnCodexMore" class="san-btn is-white">Xem thêm</button>
           </div>
         </section>
       </div>
+
+      <!-- Đội hình, Box, Túi đồ, Tra cứu: thanh Poké Ball như trang chủ. Kiểu dáng: pages.css; bật tắt: syncSan trong app.js -->
+      <nav id="pageDock" class="home-dock page-dock" aria-label="Chuyển mục" hidden>
+        <button type="button" data-go-tab="team" data-me-tab="team"><svg viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="7.2" r="3.7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 18.6c.5-3.8 3.3-5.6 7-5.6s6.5 1.8 7 5.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Đội hình</button>
+        <button type="button" data-go-tab="team" data-me-tab="box"><svg viewBox="0 0 22 22" aria-hidden="true"><path d="M3.4 7.6 11 3.4l7.6 4.2v7.8L11 19.6l-7.6-4.2V7.6ZM3.4 7.6 11 11.8l7.6-4.2M11 11.8v7.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Box</button>
+        <button type="button" class="home-ball" data-go-tab="home"><i aria-hidden="true"></i>Trang chủ</button>
+        <button type="button" data-go-tab="bag"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M4 7.4A4 4 0 0 1 8 3.6h2a4 4 0 0 1 4 3.8v6.4a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 13.8V7.4ZM6.8 3.6V2.4h4.4v1.2M6.4 10.4h5.2v5.2H6.4zM7.4 7h3.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>Túi đồ</button>
+        <button type="button" data-go-tab="codex" data-go-cx="guide"><svg aria-hidden="true" viewBox="0 0 18 18"><circle cx="9" cy="9" r="7" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M6.9 6.9a2.2 2.2 0 1 1 3.2 1.9c-.7.4-1.1.8-1.1 1.6v.3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="9" cy="13.2" r="0.9" fill="currentColor"/></svg>Hướng dẫn</button>
+      </nav>
     </section>
 
     <section id="viewCodexGuest" hidden>
-      <div class="codex-guest-bar">
-        <button type="button" id="btnCodexBack" class="ghost btn-sm">← Quay lại đăng nhập</button>
-        <span class="sec-sub">Từ điển Đặc tính, Chiêu thức, Khắc hệ, Pokédex &amp; Hướng dẫn</span>
-      </div>
-      <div id="codexGuestHost"></div>
+      <button type="button" id="btnCodexBack" class="san-btn is-white">Đăng nhập</button>
+      <div id="codexGuestHost" class="san"></div>
     </section>
 
     <dialog id="monDialog" class="detail"><div id="monDetail"></div></dialog>
     <dialog id="monItemDialog" class="detail confirm-dialog" aria-label="Dùng vật phẩm cho Pokémon"></dialog>
     <dialog id="bkDialog" class="detail"><div id="bkDetail"></div></dialog>
     <dialog id="codexDialog" class="detail"><div id="codexDetail"></div></dialog>
+    <dialog id="guideDialog" class="gd" aria-label="Hướng dẫn"></dialog>
     <dialog id="marketDialog" class="detail"><div id="marketDetail"></div></dialog>
     <dialog id="chestDialog" class="detail"><div id="chestDetail"></div></dialog>
     <dialog id="shopItemDialog" class="detail shop-item-dialog" aria-label="Chi tiết vật phẩm"><div id="shopItemDetail"></div></dialog>
@@ -1033,22 +1005,22 @@
   </main>
   </div>
 
-  <script src="config.js?v=20261231r16"></script>
-  <link rel="stylesheet" href="maintenance.css?v=20261231r16">
-  <script src="maintenance.js?v=20261231r16"></script>
-  <script src="thumbs-3d/index.js?v=20261231r16"></script>
-  <script src="rank-medals.js?v=20261231r16"></script>
-  <script src="pvp-abilities.js?v=20261231r16"></script>
-  <script src="move-effects-catalog.js?v=20261231r16"></script>
-  <script src="bikip-catalog.js?v=20261231r16"></script>
-  <script src="mega-forms-catalog.js?v=20261231r16"></script>
-  <script src="type-chart.js?v=20261231r16"></script>
-  <script src="exp-rules.js?v=20261231r16"></script>
-  <script src="cup-bracket.js?v=20261231r16"></script>
-  <script src="rocket-shadow-catalog.js?v=20261231r16"></script>
-  <script src="christmas-catalog.js?v=20261231r16"></script>
-  <script src="game-guide.js?v=20261231r16"></script>
-  <script src="tips.js?v=20261231r16"></script>
-  <script type="module" src="app.js?v=20261231r16"></script>
+  <script src="config.js?v=20261231r17"></script>
+  <link rel="stylesheet" href="maintenance.css?v=20261231r17">
+  <script src="maintenance.js?v=20261231r17"></script>
+  <script src="thumbs-3d/index.js?v=20261231r17"></script>
+  <script src="rank-medals.js?v=20261231r17"></script>
+  <script src="pvp-abilities.js?v=20261231r17"></script>
+  <script src="move-effects-catalog.js?v=20261231r17"></script>
+  <script src="bikip-catalog.js?v=20261231r17"></script>
+  <script src="mega-forms-catalog.js?v=20261231r17"></script>
+  <script src="type-chart.js?v=20261231r17"></script>
+  <script src="exp-rules.js?v=20261231r17"></script>
+  <script src="cup-bracket.js?v=20261231r17"></script>
+  <script src="rocket-shadow-catalog.js?v=20261231r17"></script>
+  <script src="christmas-catalog.js?v=20261231r17"></script>
+  <script src="game-guide.js?v=20261231r17"></script>
+  <script src="tips.js?v=20261231r17"></script>
+  <script type="module" src="app.js?v=20261231r17"></script>
 </body>
 </html>

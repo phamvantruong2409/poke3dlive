@@ -1,6 +1,6 @@
 // Cổng người chơi Poke3D Live — đăng ký bằng ID TikTok + mật khẩu, xác minh bằng mã bình luận, xem hồ sơ realtime.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261231r16';
+import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261231r17';
 
 const CFG = window.PKM_PORTAL_CONFIG || {};
 const $ = (id) => document.getElementById(id);
@@ -27,7 +27,7 @@ function isMaintenanceActive() {
 }
 let codexPanelEl = null;
 function mountCodexPanel(toGuest = false) {
-  if (!codexPanelEl) codexPanelEl = $('tabCodex')?.querySelector('section.panel-sec') || null;
+  if (!codexPanelEl) codexPanelEl = $('tabCodex')?.querySelector('section') || null;
   if (!codexPanelEl) return;
   const target = toGuest ? $('codexGuestHost') : $('tabCodex');
   if (target && codexPanelEl.parentElement !== target) {
@@ -461,8 +461,24 @@ function show(view) {
   }
   document.documentElement.classList.remove('is-boot');
   document.body.classList.toggle('is-hub-home', view === 'viewProfile' && activeProfileTab === 'home');
+  syncSan();
   if ($('coinBadge')) $('coinBadge').hidden = view !== 'viewProfile';
   if ($('noticeWrap')) $('noticeWrap').hidden = view !== 'viewProfile' || !$('noticeWrap').dataset.ready;
+}
+// Đội hình, Box, Túi đồ, Tra cứu: cùng sân nền và thanh Poké Ball với trang chủ (pages.css).
+const SAN_TABS = new Set(['team', 'bag', 'codex']);
+function syncSan() {
+  const guest = !$('viewCodexGuest').hidden;
+  const on = guest || (!$('viewProfile').hidden && SAN_TABS.has(activeProfileTab));
+  document.body.classList.toggle('is-san', on);
+  document.body.classList.toggle('is-guest', guest);
+  if (guest) setHomeTone('water');
+  $('pageDock').hidden = !on || guest;
+  const now = activeProfileTab === 'team' ? activeMeTab : activeProfileTab;
+  for (const b of $('pageDock').children) {
+    if ((b.dataset.meTab || b.dataset.goTab) === now) b.setAttribute('aria-current', 'page');
+    else b.removeAttribute('aria-current');
+  }
 }
 function setMsg(el, text, ok = false) {
   el.textContent = text || '';
@@ -760,8 +776,8 @@ function renderStorageWarn(d) {
       ${away ? `<span>${esc(away)}</span>` : ''}
     </div>
     <div class="storage-warn-actions">
-      <button type="button" class="fchip" data-storage-release>Bỏ bớt PKM</button>
-      ${canExpand ? '<button type="button" class="fchip on" data-open-shop-item="expand_box">Mở thêm Box</button>' : ''}
+      <button type="button" class="san-btn is-white" data-storage-release>Bỏ bớt PKM</button>
+      ${canExpand ? '<button type="button" class="san-btn" data-open-shop-item="expand_box">Mở thêm Box</button>' : ''}
     </div>`;
 }
 let activeBoxTab = 1; // 1..8 hoặc 'all'
@@ -791,6 +807,13 @@ function homeMon(d) {
   const picked = storeGet(homeMonKey());
   return (picked && all.find((m) => m.uid === picked)) || (d?.team || []).find((m) => m && n0(m.slot) - 1 === n0(d.activeSlot)) || all[0];
 }
+const toneType = (types) => { const t = String(types?.[0] || '').toLowerCase(); return HOME_TONES[t] ? t : ''; };
+const toneCss = (type) => { const [c, d, e] = HOME_TONES[type] || HOME_TONES.normal; return `--c:${c};--d:${d};--e:${e}`; }; // màu thẻ theo hệ
+function setHomeTone(type) {
+  const [sang, vua, dam] = HOME_TONES[type];
+  const san = new URL(`assets/home/san/${type}.webp`, document.baseURI).href;
+  for (const [k, v] of Object.entries({ sang, vua, dam, san: `url("${san}")` })) document.body.style.setProperty(`--h-${k}`, v);
+}
 let homeSeq = 0;
 function renderHome(d) {
   const st = storageOf(d);
@@ -804,10 +827,7 @@ function renderHome(d) {
   home.dataset.mon = key;
   home.classList.remove('is-in');
   const seq = ++homeSeq;
-  const type = HOME_TONES[String(mon?.types?.[0] || '').toLowerCase()] ? String(mon.types[0]).toLowerCase() : 'water';
-  const [sang, vua, dam] = HOME_TONES[type];
-  const san = new URL(`assets/home/san/${type}.webp`, document.baseURI).href;
-  for (const [k, v] of Object.entries({ sang, vua, dam, san: `url("${san}")` })) document.body.style.setProperty(`--h-${k}`, v);
+  setHomeTone(toneType(mon?.types) || 'water');
   $('homeMon').classList.toggle('is-none', !mon);
   $('homeMon').disabled = $('homePickOpen').hidden = !mon;
   $('homeNew').hidden = Boolean(mon);
@@ -1463,14 +1483,10 @@ function stopLive() {
 
 function switchMeTab(name, { save = true } = {}) {
   activeMeTab = name || 'team';
-  document.querySelectorAll('[data-me-tab]').forEach((btn) => {
-    const on = btn.dataset.meTab === activeMeTab;
-    btn.classList.toggle('on', on);
-    btn.setAttribute('aria-selected', on ? 'true' : 'false');
+  document.querySelectorAll('#tabTeam [data-me-panel], #tabTeam [data-me-title]').forEach((el) => {
+    el.hidden = (el.dataset.mePanel || el.dataset.meTitle) !== activeMeTab;
   });
-  document.querySelectorAll('#tabTeam [data-me-panel]').forEach((panel) => {
-    panel.hidden = panel.dataset.mePanel !== activeMeTab;
-  });
+  syncSan();
   if (save) saveNavState();
   if (lastProfile && boxInView()) void loadMyStalls(lastProfile);
 }
@@ -1813,11 +1829,11 @@ function updateSwapUi(msgText = undefined, msgTone = '') {
   const pvpLocked = Boolean(lastProfile?.pvpLocked);
   if (btn) {
     btn.classList.toggle('on', swapMode);
-    btn.textContent = swapMode ? '✕ Đang xếp' : '⇄ Xếp PKM';
+    btn.setAttribute('aria-pressed', String(swapMode));
   }
   if (relBtn) {
     relBtn.classList.toggle('on', releaseMode);
-    relBtn.textContent = releaseMode ? '✕ Đang bỏ' : 'Bỏ PKM';
+    relBtn.setAttribute('aria-pressed', String(releaseMode));
   }
   document.body.classList.toggle('is-swap-mode', swapMode);
   document.body.classList.toggle('is-release-mode', releaseMode);
@@ -1831,19 +1847,19 @@ function updateSwapUi(msgText = undefined, msgTone = '') {
   if (textEl) {
     if (releaseMode) {
       textEl.textContent = releaseBusy
-        ? '⏳ Đang bỏ Pokémon…'
+        ? 'Đang bỏ Pokémon…'
         : (pvpLocked
-          ? 'Chế độ bỏ vĩnh viễn: đang khóa PvP — chỉ bỏ được Pokémon trong Box (luôn hỏi xác nhận).'
-          : 'Chế độ bỏ vĩnh viễn: bấm Pokémon ở Túi hoặc Box để bỏ (Túi giữ tối thiểu 2 con, luôn hỏi xác nhận).');
+          ? 'Bấm Pokémon muốn bỏ hẳn. Đang khóa PvP nên chỉ bỏ được con trong Box.'
+          : 'Bấm Pokémon muốn bỏ hẳn. Bạn sẽ được hỏi lại trước khi bỏ.');
     } else if (swapMode) {
       if (swapBusy) {
-        textEl.textContent = '⏳ Đang gửi lệnh đổi vị trí về live…';
+        textEl.textContent = 'Đang đổi chỗ…';
       } else if (swapSource) {
-        textEl.innerHTML = `Đã chọn <b>${esc(swapSource.label)}</b> — bấm vào ô đích (có thể chuyển qua lại tab Đội hình chính và Box) để đổi.`;
+        textEl.innerHTML = `Đã chọn <b>${esc(swapSource.label)}</b>. Bấm ô muốn đặt, ở Đội hình hay Box đều được.`;
       } else {
         textEl.textContent = pvpLocked
-          ? 'Đang khóa PvP — tạm thời chỉ đổi được giữa các Box.'
-          : 'Chọn Pokémon nguồn ở Túi hoặc Box, rồi bấm ô đích để đổi chỗ (hỗ trợ Túi ↔ Túi, Túi ↔ Box, Box ↔ Box).';
+          ? 'Bấm con muốn chuyển. Đang khóa PvP nên chỉ xếp được trong Box.'
+          : 'Bấm con muốn chuyển, rồi bấm ô muốn đặt.';
       }
     } else {
       textEl.textContent = '';
@@ -1853,35 +1869,26 @@ function updateSwapUi(msgText = undefined, msgTone = '') {
 }
 
 function renderBoxTabs(box, away) {
-  const tabsEl = $('boxTabs');
-  if (!tabsEl) return;
-  tabsEl.hidden = false;
+  $('boxTabs').hidden = false;
   const counts = Array(BOX_COUNT).fill(0);
   for (const slot of [...box.map((m) => Number(m?.slot)), ...away.keys()]) {
     const idx = slot - BOX_START;
-    if (idx >= 0 && idx < BOX_COUNT * BOX_SIZE) {
-      counts[Math.floor(idx / BOX_SIZE)] += 1;
-    }
+    if (idx >= 0 && idx < BOX_COUNT * BOX_SIZE) counts[Math.floor(idx / BOX_SIZE)] += 1;
   }
-  const btns = [];
-  for (let b = 1; b <= BOX_COUNT; b++) {
-    const on = activeBoxTab === b;
-    const tag = b === 1 ? 'Box 1 · Live' : `Box ${b}`;
-    const locked = b > boxUnlockedNow;
-    btns.push(locked
-      ? `<button type="button" class="box-tab is-locked${on ? ' on' : ''}" data-box-tab="${b}" role="tab" aria-selected="${on}" title="Box ${b} đang khóa — mua Mở rộng +1 Box"><span><svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.6" fill="currentColor"/><path d="M5.2 7V5.2a2.8 2.8 0 0 1 5.6 0V7" fill="none" stroke="currentColor" stroke-width="1.6"/></svg> ${tag}</span><b>Khóa</b></button>`
-      : `<button type="button" class="box-tab${on ? ' on' : ''}" data-box-tab="${b}" role="tab" aria-selected="${on}"><span>${tag}</span><b>${counts[b - 1]}/${BOX_SIZE}</b></button>`);
-  }
-  const allOn = activeBoxTab === 'all';
-  btns.push(`<button type="button" class="box-tab${allOn ? ' on' : ''}" data-box-tab="all" role="tab" aria-selected="${allOn}"><span>Tất cả</span><b>${box.length + away.size}/${boxUnlockedNow * BOX_SIZE}</b></button>`);
-  tabsEl.innerHTML = btns.join('');
+  const on = (id) => ` data-box-tab="${id}" role="tab" aria-selected="${activeBoxTab === id}"`;
+  $('boxTabs').innerHTML = counts.map((n, i) => (i + 1 > boxUnlockedNow
+    ? `<button type="button" class="is-locked"${on(i + 1)} aria-label="Box ${i + 1}, đang khóa"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.6" fill="currentColor"/><path d="M5.2 7V5.2a2.8 2.8 0 0 1 5.6 0V7" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button>`
+    : `<button type="button"${on(i + 1)} aria-label="Box ${i + 1}, ${n}/${BOX_SIZE} ô" style="--n:${n / BOX_SIZE}">${i + 1}</button>`)).join('')
+    + `<button type="button" class="is-all"${on('all')}>Tất cả</button>`;
+  const name = activeBoxTab === 'all' ? 'Tất cả' : `Box ${activeBoxTab}`;
+  $('boxName').innerHTML = activeBoxTab === 'all' || activeBoxTab > boxUnlockedNow ? name : `${name} <small class="tnum">${counts[activeBoxTab - 1]}/${BOX_SIZE}</small>`;
 }
 
 function renderBoxList(box, prev = new Map()) {
   const away = awaySlots(lastProfile);
   renderBoxTabs(box, away);
-  const showTools = box.length >= 4 || activeBoxTab === 'all';
-  if ($('boxTools')) $('boxTools').hidden = !showTools;
+  $('boxTools').hidden = activeBoxTab !== 'all'; // tìm và lọc trên mọi Box cùng lúc
+  $('pBox').classList.toggle('is-lock', activeBoxTab !== 'all' && activeBoxTab > boxUnlockedNow);
   const q = normSearch(boxQuery);
   const hasFilter = boxFilter !== 'all' || boxType !== 'all' || Boolean(q) || boxSort !== 'default';
 
@@ -1890,15 +1897,15 @@ function renderBoxList(box, prev = new Map()) {
     renderedBoxUids = [];
     $('pBox').innerHTML = `
       <div class="box-locked">
-        <svg class="box-locked-ico" viewBox="0 0 48 48" width="46" height="46" aria-hidden="true"><rect x="9" y="21" width="30" height="21" rx="5" fill="url(#bxLockG)"/><path d="M15.5 21v-5a8.5 8.5 0 0 1 17 0v5" fill="none" stroke="#fbbf24" stroke-width="4" stroke-linecap="round"/><circle cx="24" cy="30" r="3" fill="#1a1206"/><rect x="22.6" y="31" width="2.8" height="6" rx="1.4" fill="#1a1206"/><defs><linearGradient id="bxLockG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fde68a"/><stop offset="1" stop-color="#d97706"/></linearGradient></defs></svg>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.6" fill="currentColor"/><path d="M5.2 7V5.2a2.8 2.8 0 0 1 5.6 0V7" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
         <strong>Box ${bNum} đang khóa</strong>
-        <p>Bạn đang mở <b>${boxUnlockedNow}/${BOX_COUNT}</b> Box. Mỗi lần mua <b>Mở rộng +1 Box</b> mở thêm 1 Box (16 ô) vĩnh viễn.</p>
-        <button type="button" class="primary btn-sm" data-open-shop-item="expand_box">Mở khóa · ${fmtNum(SHOP_ITEMS.find((x) => x.id === 'expand_box')?.cost || 150)} xu</button>
+        <p>Mở thêm 16 ô, dùng mãi mãi.</p>
+        <button type="button" class="san-btn is-white" data-open-shop-item="expand_box">Mở Box · ${fmtNum(SHOP_ITEMS.find((x) => x.id === 'expand_box')?.cost || 150)} xu</button>
       </div>`;
     return;
   }
 
-  if (activeBoxTab !== 'all' && !hasFilter) {
+  if (activeBoxTab !== 'all') {
     const bNum = Number(activeBoxTab) || 1;
     const startSlot = BOX_START + (bNum - 1) * BOX_SIZE;
     const bySlot = new Map(box.map((m) => [Number(m.slot), m]));
@@ -1911,7 +1918,7 @@ function renderBoxList(box, prev = new Map()) {
         uids.push(mon.uid);
         html.push(boxCard(mon, prev, false));
       } else if (away.has(globalSlot)) {
-        html.push(awayBoxCard(globalSlot, away.get(globalSlot), `#${i + 1}`));
+        html.push(awayBoxCard(globalSlot, away.get(globalSlot)));
       } else {
         html.push(emptyBoxSlotCard(bNum, i + 1, globalSlot));
       }
@@ -1923,7 +1930,7 @@ function renderBoxList(box, prev = new Map()) {
 
   if (!box.length && !away.size) {
     renderedBoxUids = [];
-    $('pBox').innerHTML = '<p class="hint">Hộp trống.</p>';
+    $('pBox').innerHTML = '<p class="san-empty">Box chưa có Pokémon nào.</p>';
     return;
   }
   let filtered = box.filter((m) => {
@@ -1941,13 +1948,10 @@ function renderBoxList(box, prev = new Map()) {
     filtered = filtered.slice().sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'vi'));
   }
   renderedBoxUids = filtered.map((m) => m.uid);
-  const awayHtml = hasFilter ? '' : [...away].map(([slot, x]) => {
-    const idx = slot - BOX_START;
-    return awayBoxCard(slot, x, `B${Math.floor(idx / BOX_SIZE) + 1}·${(idx % BOX_SIZE) + 1}`);
-  }).join('');
+  const awayHtml = hasFilter ? '' : [...away].map(([slot, x]) => awayBoxCard(slot, x)).join('');
   $('pBox').innerHTML = filtered.length || awayHtml
     ? filtered.map((m) => boxCard(m, prev, true)).join('') + awayHtml
-    : '<div class="empty-filter">Không có Pokémon nào khớp bộ lọc hiện tại.</div>';
+    : '<p class="san-empty">Không tìm thấy Pokémon nào.</p>';
 }
 
 function renderBikipList(bikips) {
@@ -2167,20 +2171,13 @@ function renderTeamTab(d, prev = new Map()) {
   const team = d.team || [];
   const box = d.box || [];
   if ($('teamManageBar')) $('teamManageBar').hidden = false;
-  if ($('meBadgeTeam')) $('meBadgeTeam').textContent = `${team.length}/6`;
   boxUnlockedNow = computeBoxUnlocked(d);
   const boxUsed = box.length + awaySlots(d).size;
-  if ($('meBadgeBox')) $('meBadgeBox').textContent = `${boxUsed}`;
 
   const pvpLocked = Boolean(d.pvpLocked);
-  $('teamCount').textContent = team.length ? `${team.length}/6` : '';
-  if ($('teamSummary')) {
-    const teamBst = team.reduce((s, m) => s + statTotal(m), 0);
-    const tParts = [];
-    if (team.length && teamBst) tParts.push(`Tổng chỉ số đội ${fmtNum(teamBst)}`);
-    if (pvpLocked) tParts.push('Đang khóa PvP');
-    $('teamSummary').textContent = tParts.join(' · ');
-  }
+  $('teamCount').textContent = `${team.length}/6`;
+  $('teamSummary').hidden = !pvpLocked;
+  $('teamSummary').textContent = 'Đang trong vòng PvP: tạm khóa đổi chỗ trong Đội hình.';
   if (swapMode) {
     const byTeamSlot = new Map(team.map((m) => [Number(m.slot), m]));
     const slotsHtml = [];
@@ -2194,23 +2191,10 @@ function renderTeamTab(d, prev = new Map()) {
   } else {
     $('pTeam').innerHTML = team.length
       ? team.map((m, idx) => squadCard(m, idx, m.slot - 1 === d.activeSlot, prev, { pvpLocked, teamCount: team.length })).join('')
-      : '<p class="hint">Chưa có Pokémon trong đội hình.</p>';
+      : '<p class="san-empty">Vào live chat <kbd>vao</kbd> để nhận 3 Pokémon đầu tiên.</p>';
   }
 
   $('boxCount').textContent = `${boxUsed}/${boxUnlockedNow * BOX_SIZE}`;
-  if ($('boxSummary')) {
-    const bShiny = box.filter((m) => m.isShiny).length;
-    const bReborn = box.filter((m) => m.stars > 0).length;
-    const parts = [`Đang mở ${boxUnlockedNow}/${BOX_COUNT} Box × 16 ô · Box 1 hiện trên Live`];
-    if (bShiny) parts.push(`${bShiny} Shiny`);
-    if (bReborn) parts.push(`${bReborn} Trùng sinh`);
-    if (d.cup?.mons?.length) parts.push(d.cup.out ? `${d.cup.mons.length} con từ giải đang chờ về` : `${d.cup.mons.length} con đang ở giải Champions`);
-    const st = storageOf(d);
-    if (st.market > st.expired) parts.push(`${st.market - st.expired} con trên chợ`);
-    if (st.research) parts.push(`${st.research} con đi khảo sát`);
-    if (d.gym?.mons?.length) parts.push(`${d.gym.mons.length} con đang giữ Gym`);
-    $('boxSummary').textContent = parts.join(' · ');
-  }
   renderStorageWarn(d);
   syncBoxTypeOptions(box);
   renderBoxList(box, prev);
@@ -2260,7 +2244,7 @@ function renderProfile(tiktokId, row) {
     renderStorageWarn(null);
     renderHome(null);
     refreshBag();
-    for (const id of ['pKpis', 'pBalls', 'pBikip', 'bikipCount', 'teamCount', 'teamSummary', 'boxCount', 'boxSummary', 'pRank', 'pTeam', 'pBox', 'pRankNow', 'boxTabs', 'meBadgeTeam', 'meBadgeBox', 'meBadgeBikip', 'meBadgeRank']) {
+    for (const id of ['pKpis', 'pBalls', 'pBikip', 'bikipCount', 'teamCount', 'teamSummary', 'boxCount', 'pRank', 'pTeam', 'pBox', 'pRankNow', 'boxTabs', 'boxName', 'meBadgeBikip', 'meBadgeRank']) {
       if ($(id)) $(id).innerHTML = '';
     }
     if ($('boxTabs')) $('boxTabs').hidden = true;
@@ -2327,6 +2311,13 @@ $('boxTabs')?.addEventListener('click', (e) => {
   saveNavState();
   if (lastProfile) renderBoxList(lastProfile.box || []);
 });
+document.querySelectorAll('[data-box-step]').forEach((b) => b.addEventListener('click', () => {
+  const step = Number(b.dataset.boxStep);
+  const at = activeBoxTab === 'all' ? (step > 0 ? 0 : BOX_COUNT + 1) : activeBoxTab;
+  activeBoxTab = ((at - 1 + step + BOX_COUNT) % BOX_COUNT) + 1;
+  saveNavState();
+  if (lastProfile) renderBoxList(lastProfile.box || []);
+}));
 // Box đang khóa → mở thẳng vật phẩm "Mở rộng +1 Box" trong cửa hàng
 document.addEventListener('click', (e) => {
   const btn = e.target.closest('[data-open-shop-item]');
@@ -2483,108 +2474,70 @@ function getRebirthEligibility(m) {
   return { showTag: true, ok: true, stars, nextStars, nextPct, reason: '' };
 }
 
+// Nhãn trên thẻ Pokémon ở Đội hình và Box. Trong Box chỉ hiện dấu gọn.
+function monTags(m, small = false) {
+  return [
+    m.isShiny ? `<em class="tg is-shiny" title="Shiny">${small ? '✦' : 'Shiny'}</em>` : '',
+    m.stars ? `<em class="tg is-star" title="Trùng sinh ${m.stars} lần">★${m.stars}</em>` : '',
+    getAvailableFusions(m).length ? '<em class="tg is-fuse">Dung hợp</em>' : '',
+    getRebirthEligibility(m).showTag ? '<em class="tg is-reb">Trùng sinh</em>' : '',
+  ].join('');
+}
+const monTypes = (m) => `<span class="mt">${(m.types || []).map((t) => typeIcon(t)).join('')}</span>`;
+
 function squadCard(m, idx, active, prev, { pvpLocked = false, teamCount = 0 } = {}) {
   const changed = prev.size && prev.get(m.uid) !== JSON.stringify(m);
-  const canFuse = getAvailableFusions(m).length > 0;
-  const canRebirth = getRebirthEligibility(m).showTag;
-  const typesHtml = (m.types || []).length
-    ? `<span class="mon-types">${m.types.map((t) => typeIcon(t)).join('')}</span>`
-    : '';
   const xpPct = Math.max(0, Math.min(100, (n0(m.xp) / Math.max(1, n0(m.xpNeeded))) * 100));
-  const bst = statTotal(m);
-  const reward = m.reward || (m.rewardMove ? { id: m.rewardMove, name: BIKIP[m.rewardMove]?.n || titleMove(m.rewardMove) } : null);
-  const ab = resolveMonAbility(m.dexId, m.formKey, m.ability, m.abilitySlot);
-  const rawSlot = Number(m.slot) || idx + 1;
-  const slotNum = String(rawSlot).padStart(2, '0');
-  const isSrc = swapMode && swapSource?.slot === rawSlot;
+  const reward = m.reward || (m.rewardMove ? { name: BIKIP[m.rewardMove]?.n || titleMove(m.rewardMove) } : null);
+  const slot = Number(m.slot) || idx + 1;
+  const isSrc = swapMode && swapSource?.slot === slot;
   const isLocked = (swapMode && pvpLocked) || (releaseMode && (pvpLocked || teamCount <= 2));
   return `
-  <button type="button" class="squad-card${active ? ' active' : ''}${changed ? ' flash' : ''}${canFuse ? ' has-fuse' : ''}${canRebirth ? ' has-rebirth' : ''}${isSrc ? ' is-swap-src' : ''}${isLocked ? ' is-locked-slot' : ''}" data-uid="${esc(m.uid)}" data-slot="${rawSlot}" data-name="${esc(m.name)}" data-group="team">
-    <div class="sq-head">
-      ${active ? '<span class="sq-active-badge">★ Ra sân</span>' : `<span class="sq-slot">#${slotNum}</span>`}
-      <span class="sq-badges">
-        ${canFuse ? '<span class="fuse-ready-badge" title="Đủ điều kiện dung hợp">✦ Dung hợp</span>' : ''}
-        ${canRebirth ? '<span class="rebirth-ready-badge" title="Đủ điều kiện Trùng sinh (Lv.100 → Lv.1, +1★)">🔱 Trùng sinh</span>' : ''}
-        ${m.isShiny ? '<span class="shiny-tag" title="Shiny">✦<span class="tag-txt"> Shiny</span></span>' : ''}
-        ${m.stars ? `<span class="star-tag" title="Trùng sinh ${m.stars} lần">★${m.stars}</span>` : ''}
-      </span>
-    </div>
-    <div class="sq-body">
-      <div class="sq-stage"><img class="sq-img" decoding="async" fetchpriority="high" alt="" ${monArt(m)}></div>
-      <div class="sq-info">
-        <div class="sq-name">${esc(m.name)}</div>
-        <div class="sq-meta"><span class="sq-lv">Lv.${m.level}</span>${typesHtml}</div>
-        <div class="sq-xp"><div class="sbar"><i style="width:${xpPct.toFixed(1)}%"></i></div></div>
-        ${ab ? `<div class="sq-ab" title="${esc(ab.nameVi)}: ${esc(ab.desc)}">${esc(ab.icon)} ${esc(ab.nameVi)}</div>` : ''}
-      </div>
-    </div>
-    <div class="sq-foot">
-      <span class="sq-stat-sum">${bst ? `Chỉ số <b>${fmtNum(bst)}</b>` : `#${m.dexId}`}</span>
-      ${reward ? `<span class="sq-ult" title="Bí kíp đang gắn: ${esc(reward.name)}">★ ${esc(reward.name)}</span>` : '<span>4 chiêu</span>'}
-    </div>
+  <button type="button" class="tm${changed ? ' flash' : ''}${isSrc ? ' is-src' : ''}${isLocked ? ' is-lock' : ''}" style="${toneCss(toneType(m.types))}" data-uid="${esc(m.uid)}" data-slot="${slot}" data-name="${esc(m.name)}" data-group="team">
+    <img class="tm-img" decoding="async" fetchpriority="high" alt="" ${monArt(m)}>
+    <span class="tm-info">
+      <b class="tm-name">${esc(m.name)}</b>
+      <span class="tm-lv"><b class="tnum">Lv.${m.level}</b>${monTypes(m)}</span>
+      <span class="tm-xp" title="EXP ${fmtNum(m.xp)}/${fmtNum(m.xpNeeded)}"><i style="width:${xpPct.toFixed(1)}%"></i></span>
+      ${reward ? `<small class="tm-bk">Bí kíp ${esc(reward.name)}</small>` : ''}
+    </span>
+    <span class="tm-tags">${active ? '<em class="tg is-out">Ra sân</em>' : ''}${monTags(m)}</span>
   </button>`;
 }
 
 function emptySquadSlotCard(slotNum, { pvpLocked = false } = {}) {
-  const sn = String(slotNum).padStart(2, '0');
-  const isSrc = swapMode && swapSource?.slot === slotNum;
   return `
-  <button type="button" class="squad-card is-empty-slot${isSrc ? ' is-swap-src' : ''}${pvpLocked ? ' is-locked-slot' : ''}" data-slot="${slotNum}" data-empty="1" data-group="team" title="Đội hình · ô ${slotNum} (trống)">
-    <div class="sq-head"><span class="sq-slot">#${sn}</span></div>
-    <div class="sq-body is-empty">
-      <span class="empty-slot-dot"></span>
-      <span class="muted">Ô trống</span>
-    </div>
-  </button>`;
+  <button type="button" class="tm is-empty${pvpLocked ? ' is-lock' : ''}" data-slot="${slotNum}" data-empty="1" data-group="team">Ô ${slotNum} đang trống</button>`;
 }
 
 function boxCard(m, prev, showBoxPrefix = false) {
   const changed = prev.size && prev.get(m.uid) !== JSON.stringify(m);
-  const canFuse = getAvailableFusions(m).length > 0;
-  const canRebirth = getRebirthEligibility(m).showTag;
-  const typesHtml = (m.types || []).length
-    ? `<span class="mon-types">${m.types.map((t) => typeIcon(t)).join('')}</span>`
-    : '';
-  const bst = statTotal(m);
   const globalSlot = Number(m.slot) || 0;
   const idx = globalSlot - BOX_START;
-  const bNum = idx >= 0 ? Math.floor(idx / BOX_SIZE) + 1 : 1;
-  const localNum = idx >= 0 ? (idx % BOX_SIZE) + 1 : globalSlot;
-  const slotBadge = showBoxPrefix ? `B${bNum}·${localNum}` : `#${localNum}`;
   const isSrc = swapMode && swapSource?.slot === globalSlot;
   return `
-  <button type="button" class="mon${changed ? ' flash' : ''}${isSrc ? ' is-swap-src' : ''}${canFuse ? ' has-fuse' : ''}${canRebirth ? ' has-rebirth' : ''}" data-uid="${esc(m.uid)}" data-slot="${globalSlot}" data-name="${esc(m.name)}" data-group="box">
-    <span class="mon-slot-badge" title="${esc(slotPlaceLabel(globalSlot))} (ô tổng #${globalSlot})">${slotBadge}</span>
-    ${canFuse ? '<span class="fuse-ready-badge box-pos" title="Có thể dung hợp">✦ Dung hợp</span>' : ''}
-    ${m.isShiny ? '<span class="shiny-tag" title="Shiny">✦<span class="tag-txt"> Shiny</span></span>' : ''}${m.stars ? `<span class="star-tag" title="Trùng sinh ${m.stars} lần">★${m.stars}</span>` : ''}
-    <div class="mon-stage"><img class="mon-img" decoding="async"${showBoxPrefix && idx >= 16 ? ' loading="lazy"' : ''} alt="" ${monArt(m)}></div>
-    <span class="mon-name">${esc(m.name)}</span>
-    <span class="mon-meta"><span class="mon-sub">Lv.${m.level}</span>${typesHtml}</span>
-    ${bst ? `<span class="mon-bst">Tổng ${fmtNum(bst)}</span>` : ''}
-    ${canRebirth ? '<span class="rebirth-ready-badge box-pos" title="Đủ điều kiện Trùng sinh (Lv.100 → Lv.1, +1★)">🔱 Trùng sinh</span>' : ''}
+  <button type="button" class="bm${changed ? ' flash' : ''}${isSrc ? ' is-src' : ''}" data-uid="${esc(m.uid)}" data-slot="${globalSlot}" data-name="${esc(m.name)}" data-group="box" title="${esc(m.name)} · ${esc(slotPlaceLabel(globalSlot))}">
+    <img decoding="async"${showBoxPrefix && idx >= 16 ? ' loading="lazy"' : ''} alt="" ${monArt(m)}>
+    ${monTypes(m)}<span class="bm-tags">${monTags(m, true)}</span>
+    <b>${esc(m.name)}</b>
+    <small class="tnum">Lv.${m.level}${showBoxPrefix && idx >= 0 ? ` · Box ${Math.floor(idx / BOX_SIZE) + 1}` : ''}</small>
   </button>`;
 }
 
 function emptyBoxSlotCard(boxNum, localIdx, globalSlot) {
-  const isSrc = swapMode && swapSource?.slot === globalSlot;
   return `
-  <button type="button" class="mon is-empty-slot${isSrc ? ' is-swap-src' : ''}" data-slot="${globalSlot}" data-empty="1" data-group="box" title="Box ${boxNum} · ô ${localIdx} (trống)">
-    <span class="mon-slot-badge">#${localIdx}</span>
-    <div class="mon-stage"><span class="empty-slot-dot"></span></div>
-    <span class="mon-name muted">Trống</span>
-  </button>`;
+  <button type="button" class="bm is-empty" data-slot="${globalSlot}" data-empty="1" data-group="box" aria-label="Box ${boxNum}, ô ${localIdx} đang trống"></button>`;
 }
 
 // Ô đang giữ cho một con ở nơi khác. Với chế độ Xếp PKM đây vẫn là ô trống: xếp con khác vào được, dấu tự dời sang ô trống kế tiếp.
-function awayBoxCard(globalSlot, { m, kind }, slotBadge) {
+function awayBoxCard(globalSlot, { m, kind }) {
   const [tag, text] = AWAY_TAGS[kind];
   const name = m.name || 'Pokémon';
   return `
-  <button type="button" class="mon is-empty-slot is-away is-away-${kind}" data-slot="${globalSlot}" data-empty="1" data-group="box" title="${esc(slotPlaceLabel(globalSlot))}: giữ chỗ cho ${esc(name)} ${text}">
-    <span class="mon-slot-badge">${slotBadge}</span>
-    <div class="mon-stage"><img class="mon-img" decoding="async" loading="lazy" alt="" ${monArt(m)}></div>
-    <span class="mon-name">${esc(name)}</span>
-    <span class="away-tag">${tag}</span>
+  <button type="button" class="bm is-empty is-away is-away-${kind}" data-slot="${globalSlot}" data-empty="1" data-group="box" title="${esc(slotPlaceLabel(globalSlot))}: giữ chỗ cho ${esc(name)} ${text}">
+    <img decoding="async" loading="lazy" alt="" ${monArt(m)}>
+    <b>${esc(name)}</b>
+    <small>${tag}</small>
   </button>`;
 }
 
@@ -4190,6 +4143,7 @@ function switchProfileTab(name, { restoreScrollY = null } = {}) {
   if (navRow) navRow.hidden = target === 'home';
   document.body.classList.toggle('is-hub-home', target === 'home' && !$('viewProfile').hidden);
   document.body.classList.toggle('is-rs-wide', target === 'research');
+  syncSan();
   flushDirtyTab(target);
   if (lastProfile && boxInView()) void loadMyStalls(lastProfile);
   if (target === 'board') { renderBoard(lastBoard); pollBoard(); }
@@ -4255,6 +4209,7 @@ $('btnTopCodex')?.addEventListener('click', () => {
   renderCodex();
 });
 
+document.querySelector('[data-guest-guide]').addEventListener('click', () => { pickCodexTab('guide'); $('btnTopCodex').click(); });
 $('btnCodexBack')?.addEventListener('click', () => {
   mountCodexPanel(false);
   clearSavedNav();
@@ -4981,7 +4936,7 @@ function getOwnedFormCounts() {
 
 function loadPokedex() {
   if (cxDexEntries || cxDexLoading) return cxDexLoading;
-  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261231r16').trim());
+  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261231r17').trim());
   cxDexLoading = fetch(`assets/pokedex.json?v=${dexVer}`)
     .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
     .then((rows) => {
@@ -5041,7 +4996,7 @@ function renderTypeChart() {
   if ($('codexMoreWrap')) $('codexMoreWrap').hidden = true;
   const listEl = $('codexList');
   if (!listEl) return;
-  listEl.classList.remove('compact-grid', 'dex-grid', 'guide-grid');
+  listEl.classList.remove('compact-grid', 'dex-grid');
   listEl.classList.add('is-types');
   listEl.innerHTML = `<div class="type-chart-scroll"><table class="type-chart" aria-label="Bảng khắc hệ: hàng tấn công, cột phòng thủ"><thead><tr><th>Đánh ↓ / Thủ →</th>${types.map((t) => `<th title="${esc(TYPE_VI[t])}">${typeIcon(t)}</th>`).join('')}</tr></thead><tbody>${types.map((atk) => `<tr><th>${typeIcon(atk)}<span>${esc(TYPE_VI[atk])}</span></th>${types.map((def) => {
     const n = typeMultiplier(atk, def);
@@ -5053,7 +5008,7 @@ function renderTypeChart() {
       atk === attack && def === defense ? 'is-selected' : '',
     ].filter(Boolean).join(' ');
     return `<td class="${cls}" data-atk="${esc(atk)}" data-def="${esc(def)}" title="${esc(TYPE_VI[atk])} → ${esc(TYPE_VI[def])}: ×${n}">${n === 1 ? '·' : `×${n}`}</td>`;
-  }).join('')}</tr>`).join('')}</tbody></table></div><p class="type-legend"><b>×2</b> rất hiệu quả · <b>×0.5</b> giảm sát thương · <b>×0</b> vô hiệu. Hai hệ phòng thủ nhân hai hệ số với nhau.</p>`;
+  }).join('')}</tr>`).join('')}</tbody></table></div><p class="type-legend"><b>×2</b> khắc hệ · <b>×0.5</b> đánh yếu đi · <b>×0</b> không có tác dụng. Đối thủ 2 hệ thì nhân 2 số với nhau. Vào trận, khắc 1 hệ mạnh thêm 40% ở PvP, khắc cả 2 hệ thêm 72%; đánh Boss thêm 35% đến 65%.</p>`;
 }
 
 function initCodexData() {
@@ -5133,33 +5088,23 @@ function initCodexData() {
     $('cxMvType').innerHTML = '<option value="all">Mọi hệ</option>'
       + types.map((t) => `<option value="${esc(t)}">${esc(TYPE_VI[t])}</option>`).join('');
   }
-  const typeOptions = Object.entries(TYPE_VI).map(([id, name]) => `<option value="${id}">${esc(name)}</option>`).join('');
-  $('cxAtkType').innerHTML = typeOptions;
-  $('cxDefType').innerHTML = typeOptions;
+  const typeOptions = (label) => Object.entries(TYPE_VI).map(([id, name]) => `<option value="${id}">${label} ${esc(name)}</option>`).join('');
+  $('cxAtkType').innerHTML = typeOptions('Chiêu');
+  $('cxDefType').innerHTML = typeOptions('Đánh vào');
 
   const guideData = window.PKM_GAME_GUIDE || { categories: [], entries: [] };
   cxGuideCatMap = new Map((guideData.categories || []).map((c) => [c.id, c]));
-  const flattenGuideText = (g) => {
-    const parts = [g.title, g.short, cxGuideCatMap.get(g.cat)?.name || '', g.intro || '', g.note || '', ...(g.tags || [])];
-    for (const sec of (g.sections || [])) {
-      if (sec.heading) parts.push(sec.heading);
-      if (sec.text) parts.push(sec.text);
-      for (const b of (sec.bullets || [])) parts.push(b);
-      for (const st of (sec.steps || [])) { parts.push(st.label || '', st.text || ''); }
-      for (const row of (sec.table?.rows || [])) parts.push(...row);
-      if (sec.dynamic === 'shop') {
-        for (const it of SHOP_ITEMS) parts.push(it.name, it.tag, it.desc);
-      } else if (sec.dynamic === 'rocket') {
-        for (const rx of (ROCKET_SHADOW?.ITEMS || [])) parts.push(rx.code, rx.nameVi, rx.trainerName, rx.serumName, rx.machineName);
-      }
-    }
-    return normSearch(parts.join(' '));
+  // Chữ để tìm: mọi chuỗi trong chủ đề, cộng tên hàng và tên 10 Boss Rocket ở các khối vẽ sẵn
+  const words = (x) => (typeof x === 'string' ? x : x && typeof x === 'object' ? Object.values(x).map(words).join(' ') : '');
+  const shown = {
+    shop: () => SHOP_ITEMS.map((it) => `${it.name} ${it.tag} ${it.desc}`).join(' '),
+    rocket: () => (ROCKET_SHADOW?.ITEMS || []).map((rx) => `${rx.nameVi} ${rx.trainerName} ${rx.serumName}`).join(' '),
+    map: () => GUIDE_REGIONS.map(([name, types]) => `${name} ${types.map((t) => TYPE_VI[t]).join(' ')}`).join(' '),
+    gyms: () => GUIDE_GYMS.map(([name, type]) => `${name} ${TYPE_VI[type]}`).join(' '),
   };
-  cxGuideEntries = (guideData.entries || []).map((g) => ({ ...g, searchBlob: flattenGuideText(g) }));
-  if ($('cxGuideCat')) {
-    $('cxGuideCat').innerHTML = '<option value="all">Mọi chủ đề</option>'
-      + (guideData.categories || []).map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
-  }
+  cxGuideEntries = (guideData.entries || []).filter((g) => !g.need || window[g.need]).map((g) => ({
+    ...g, searchBlob: normSearch(`${words([g.title, g.short, g.tags, g.sections, g.note, cxGuideCatMap.get(g.cat)?.name])} ${(g.sections || []).map((x) => shown[x.show]?.() || '').join(' ')}`.replace(/[`*]/g, '')),
+  }));
 }
 
 function renderCodex() {
@@ -5174,8 +5119,11 @@ function renderCodex() {
   const hasProfile = Boolean(lastProfile);
   $('cxSearchWrap').hidden = cxTab === 'types';
   if ($('cxSearch')) {
-    $('cxSearch').placeholder = cxTab === 'guide' ? 'Tìm hướng dẫn, lệnh, vật phẩm…' : 'Tìm trong mục này…';
+    $('cxSearch').placeholder = cxTab === 'guide' ? 'Tìm lệnh, vật phẩm, luật chơi…' : 'Tìm trong mục này…';
   }
+  $('codexTitle').textContent = cxTab === 'guide' ? 'Hướng dẫn' : 'Tra cứu';
+  $('codexGuide').hidden = cxTab !== 'guide';
+  listEl.hidden = sumEl.hidden = cxTab === 'guide';
   if ($('cxAbCat')) $('cxAbCat').hidden = cxTab !== 'abilities';
   if ($('cxMvType')) $('cxMvType').hidden = cxTab !== 'moves';
   if ($('cxMvRole')) $('cxMvRole').hidden = cxTab !== 'moves';
@@ -5183,11 +5131,11 @@ function renderCodex() {
   if ($('cxDexRegion')) $('cxDexRegion').hidden = cxTab !== 'pokedex';
   $('cxAtkType').hidden = cxTab !== 'types';
   $('cxDefType').hidden = cxTab !== 'types';
-  if ($('cxGuideCat')) $('cxGuideCat').hidden = cxTab !== 'guide';
 
+  if (cxTab === 'guide') { pillEl.textContent = ''; moreWrap.hidden = true; renderGuideHome(q); return; }
   if (cxTab === 'types') return renderTypeChart();
   if (cxTab === 'pokedex' && !cxDexEntries) {
-    listEl.classList.remove('compact-grid', 'dex-grid', 'is-types', 'guide-grid');
+    listEl.classList.remove('compact-grid', 'dex-grid', 'is-types');
     listEl.innerHTML = '<div class="empty-filter">Đang tải Pokédex…</div>';
     sumEl.textContent = '';
     moreWrap.hidden = true;
@@ -5244,17 +5192,13 @@ function renderCodex() {
       });
       if (pillEl) pillEl.textContent = `${caughtCount}/${cxDexEntries.length} đã bắt`;
     }
-  } else if (cxTab === 'guide') {
-    const cat = $('cxGuideCat')?.value || 'all';
-    items = cxGuideEntries.filter((g) => (cat === 'all' || g.cat === cat) && (!q || g.searchBlob.includes(q)));
-    if (pillEl) pillEl.textContent = `${cxGuideEntries.length} mục`;
   }
 
   const shown = items.slice(0, cxLimit);
   if (sumEl) {
     const guestHint = cxTab === 'pokedex' && !hasProfile ? ' Đăng nhập để theo dõi tiến độ đã bắt.' : '';
     // Không lọc thì khỏi ghi số lượng: nhãn cạnh tiêu đề và nút "Xem thêm" đã có.
-    const total = { abilities: cxAbEntries, moves: cxMvEntries, pokedex: cxDexEntries, guide: cxGuideEntries }[cxTab].length;
+    const total = { abilities: cxAbEntries, moves: cxMvEntries, pokedex: cxDexEntries }[cxTab].length;
     sumEl.textContent = (items.length && items.length < total ? `${items.length} kết quả.` : '') + guestHint;
   }
   if (moreWrap) {
@@ -5265,10 +5209,9 @@ function renderCodex() {
   listEl.classList.remove('is-types');
   listEl.classList.toggle('compact-grid', cxTab === 'abilities' || cxTab === 'moves');
   listEl.classList.toggle('dex-grid', cxTab === 'pokedex');
-  listEl.classList.toggle('guide-grid', cxTab === 'guide');
   if (!shown.length) {
-    listEl.classList.remove('compact-grid', 'dex-grid', 'guide-grid');
-    listEl.innerHTML = '<div class="empty-filter">Không có dữ liệu khớp bộ lọc hiện tại.</div>';
+    listEl.classList.remove('compact-grid', 'dex-grid');
+    listEl.innerHTML = '<p class="san-empty">Không tìm thấy gì. Thử từ khác nhé.</p>';
     return;
   }
 
@@ -5303,118 +5246,122 @@ function renderCodex() {
         <span class="dex-types">${isUnlocked ? (sp.types || []).map(typeIcon).join('') : 'Chưa bắt'}</span>
       </button>`;
     }).join('');
-  } else if (cxTab === 'guide') {
-    listEl.innerHTML = shown.map((g) => {
-      const cat = cxGuideCatMap.get(g.cat);
-      const art = g.img
-        ? `<img src="${esc(g.img)}" alt="" loading="lazy" decoding="async">`
-        : `<span aria-hidden="true">${esc(g.icon || '📘')}</span>`;
-      return `<button type="button" class="guide-card tone-${esc(cat?.tone || 'cyan')}" data-cx-guide="${esc(g.id)}" aria-label="Xem hướng dẫn ${esc(g.title)}">
-        <span class="guide-card-art">${art}</span>
-        <span class="guide-card-body">
-          <span class="guide-card-cat">${esc(cat?.name || 'Hướng dẫn')}</span>
-          <b>${esc(g.title)}</b>
-          <small>${esc(g.short)}</small>
-        </span>
-        <span class="guide-card-chev" aria-hidden="true">›</span>
-      </button>`;
-    }).join('');
   }
 }
 
-function renderGuideDynamic(kind) {
-  if (kind === 'shop') {
-    const rows = SHOP_ITEMS.map((it) => {
-      const price = it.locked
-        ? 'Sắp mở'
-        : `${fmtNum(it.cost)} xu${it.badge ? ` (${it.badge})` : ''}`;
-      return `<tr>
-        <td><b>${esc(it.name)}</b></td>
-        <td class="tnum gd-nowrap">${esc(price)}</td>
-        <td>${esc(it.desc)}</td>
-      </tr>`;
-    }).join('');
-    return `<div class="gd-table-wrap"><table class="gd-table"><thead><tr><th>Vật phẩm</th><th>Giá</th><th>Công dụng</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+// ---- Hướng dẫn: trang chủ đề và hộp đọc. Nội dung: game-guide.js; kiểu dáng: pages.css
+const GUIDE_REGIONS = [ // hệ hay gặp ở 9 vùng của bản đồ hành trình trên live
+  ['Tây Bắc', ['ice', 'flying']], ['Đông Bắc', ['rock', 'fairy']], ['Đồng Bằng Sông Hồng', ['dragon', 'normal']],
+  ['Bắc Trung Bộ', ['psychic', 'dark']], ['Nam Trung Bộ', ['ground', 'fighting']], ['Tây Nguyên', ['fire', 'grass']],
+  ['Đông Nam Bộ', ['electric', 'steel']], ['Tây Nam Bộ', ['bug', 'poison', 'ghost']], ['Biển Đảo', ['water']],
+];
+const GUIDE_GYMS = [ // tên vùng, hệ, ảnh huy hiệu
+  ['Tây Bắc', 'ice', 'bang'], ['Đông Bắc', 'water', 'nuoc'], ['Đồng Bằng Sông Hồng', 'dragon', 'rong'], ['Bắc Trung Bộ', 'ghost', 'ma'],
+  ['Nam Trung Bộ', 'fighting', 'giac-dau'], ['Tây Nguyên', 'fire', 'lua'], ['Đông Nam Bộ', 'electric', 'dien'], ['Tây Nam Bộ', 'grass', 'co'],
+];
+// Nút mở thẳng một chỗ khác trên web: bấm hộ nút có sẵn
+const GUIDE_OPEN = {
+  gym: () => document.querySelector('[data-open-gym]').click(),
+  champions: () => document.querySelector(NOTICE_LINKS.champions[1]).click(),
+  challenge: () => document.querySelector(NOTICE_LINKS.challenge[1]).click(),
+  research: () => $('hubLab').click(),
+  market: () => document.querySelector(NOTICE_LINKS.market[1]).click(),
+  bell: () => $('noticeBell').click(),
+  serum: () => { bagView = 'rocket'; switchProfileTab('bag'); },
+};
+const guideText = (t) => esc(t).replace(/`([^`]+)`/g, '<kbd>$1</kbd>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+const guideArt = (g) => (g.img ? `src="${esc(g.img)}"` : monArt({ dexId: Number(String(g.mon).split(':')[0]), formKey: String(g.mon).includes(':') ? g.mon : null }));
+
+function renderGuideHome(q) {
+  const tile = (g) => `<button type="button" class="gt" style="${toneCss(g.type)}" data-cx-guide="${esc(g.id)}"><img alt="" loading="lazy" decoding="async" ${guideArt(g)}><b>${esc(g.title)}</b></button>`;
+  if (q) {
+    const hit = cxGuideEntries.filter((g) => g.searchBlob.includes(q));
+    $('codexGuide').innerHTML = hit.length ? `<div class="gt-grid">${hit.map(tile).join('')}</div>` : '<p class="san-empty">Không tìm thấy gì. Thử từ khác nhé.</p>';
+    return;
   }
-  if (kind === 'rocket') {
-    const list = ROCKET_SHADOW?.ITEMS || [];
-    if (!list.length) return '';
-    return `<div class="gd-rx-grid">${list.map((rx) => `
-      <div class="gd-rx-item">
-        <img src="${esc(rx.thumb)}" alt="" loading="lazy" decoding="async">
-        <div class="gd-rx-info">
-          <span class="gd-rx-code">${esc(rx.code)} · ${esc(rx.trainerName)}</span>
-          <b>${esc(rx.nameVi)}</b>
-          <small>${esc(rx.serumName)}</small>
-        </div>
-      </div>`).join('')}</div>`;
-  }
-  return '';
+  const step = (n, say, name, text) => `<li><i>${n}</i><span class="gh-say">${say}</span><span><b>${name}</b><small>${text}</small></span></li>`;
+  $('codexGuide').innerHTML = `
+    <ol class="gh">
+      ${step(1, '<kbd>vao</kbd>', 'Ra sân đánh Boss', 'Lần đầu được tặng 3 Pokémon')}
+      ${step(2, '<kbd>bat</kbd>', 'Bắt Boss vừa gục', 'Mỗi Boss 1 lần miễn phí')}
+      ${step(3, '<img src="assets/shop/poke-ball.svg" alt="">', 'Lên web xếp đội', 'Mua đồ, đổi chiêu, đi Chợ')}
+    </ol>
+    ${[...cxGuideCatMap.values()].map((c) => `<h3 class="gh-cat">${esc(c.name)}</h3><div class="gt-grid">${cxGuideEntries.filter((g) => g.cat === c.id).map(tile).join('')}</div>`).join('')}`;
+}
+
+function guideShow(kind) {
+  const rows = (list) => `<ul class="gd-rows">${list.map(([img, name, text, extra = '']) => `<li><img src="${esc(img)}" alt="" loading="lazy" decoding="async"><span><b>${esc(name)}</b><small>${guideText(text)}</small></span>${extra}</li>`).join('')}</ul>`;
+  if (kind === 'shop') return rows(SHOP_ITEMS.filter((it) => !it.locked && (!it.researchOnly || window.PKM_RESEARCH_ON)).map((it) => [it.img || 'assets/shop/poke-ball.svg', it.name, it.desc.split(/[.:]\s| — | \(/)[0], `<em class="tnum">${fmtNum(it.cost)} xu</em>`]));
+  if (kind === 'rocket') return rows((ROCKET_SHADOW?.ITEMS || []).map((rx) => [rx.thumb, rx.nameVi, `Rơi ${rx.serumName}`]));
+  if (kind === 'tiers') return `<ul class="gd-tiers">${(RANK?.TIERS || []).map((t) => `<li>${RANK.medalSvg(t.id)}<b>${esc(t.name)}</b><small>${t.minPoints} điểm</small></li>`).join('')}</ul>`;
+  if (kind === 'gyms') return `<ul class="gd-gyms">${GUIDE_GYMS.map(([name, type, img]) => `<li><img src="assets/gym/huy-hieu/${img}.webp" alt="" loading="lazy" decoding="async"><b>${TYPE_VI[type]}</b><small>${name}</small></li>`).join('')}</ul>`;
+  if (kind !== 'map') return '';
+  return `<div class="gd-map"><div class="gm"></div><ol>${GUIDE_REGIONS.map(([name, types], i) => `<li style="${toneCss(types[0])}"><i>${i + 1}</i><b>${name}</b><small>${types.map((t) => TYPE_VI[t]).join(', ')}</small></li>`).join('')}</ol></div>`;
+}
+// Bản đồ dùng chung ảnh với Hội Quán, chỉ tải khi mở chủ đề Hành trình. Quần đảo Hoàng Sa, Trường Sa luôn có tên.
+async function drawGuideMap(host) {
+  const { GYM_MAP: map } = await import(`./gym-map.js?v=${encodeURIComponent(window.PKM_PORTAL_VERSION || '')}`);
+  const at = ([x, y]) => `left:${x}%;top:${y}%`;
+  host.innerHTML = `<img src="${map.img}" srcset="${map.srcset}" sizes="(max-width: 699px) 92vw, 380px" width="${map.w}" height="${map.h}" alt="Bản đồ Việt Nam chia 9 vùng">
+    <svg viewBox="${map.viewBox}" aria-hidden="true">${Object.entries(map.regions).map(([n, d]) => `<path d="${d}" fill="${HOME_TONES[GUIDE_REGIONS[n - 1][1][0]][0]}"/>`).join('')}</svg>
+    ${Object.entries(map.spots).map(([n, xy]) => `<b style="${at(xy)};${toneCss(GUIDE_REGIONS[n - 1][1][0])}">${n}</b>`).join('')}
+    ${[['Hoàng Sa', map.seas.hoangSa], ['Trường Sa', map.seas.truongSa]].map(([name, xy]) => `<span style="${at(xy)}">Quần đảo<br>${name}</span>`).join('')}`;
+}
+
+function guideSection(sec) {
+  const t = guideText;
+  return `<section>${[
+    sec.h && `<h3>${t(sec.h)}</h3>`,
+    sec.text && `<p>${t(sec.text)}</p>`,
+    sec.steps && `<ol class="gd-steps">${sec.steps.map(([name, text]) => `<li><b>${t(name)}</b><span>${t(text)}</span></li>`).join('')}</ol>`,
+    sec.chat && `<ul class="gd-chat">${sec.chat.map(([say, text]) => `<li><kbd>${esc(say)}</kbd><span>${t(text)}</span></li>`).join('')}</ul>`,
+    sec.nums && `<ul class="gd-nums">${sec.nums.map(([n, text]) => `<li><b class="tnum">${esc(n)}</b><span>${t(text)}</span></li>`).join('')}</ul>`,
+    sec.list && `<ul class="gd-list">${sec.list.map((x) => `<li>${t(x)}</li>`).join('')}</ul>`,
+    sec.rows && `<ul class="gd-rows">${sec.rows.map(([img, name, text]) => `<li><img src="${esc(img)}" alt="" decoding="async"><span><b>${t(name)}</b><small>${t(text)}</small></span></li>`).join('')}</ul>`,
+    sec.table && `<table class="gd-table"><thead><tr>${sec.table.head.map((x) => `<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${sec.table.rows.map((r) => `<tr>${r.map((x) => `<td>${t(x)}</td>`).join('')}</tr>`).join('')}</tbody></table>`,
+    sec.show && guideShow(sec.show),
+  ].filter(Boolean).join('')}</section>`;
 }
 
 function openCodexGuide(guideId) {
   initCodexData();
-  const g = cxGuideEntries.find((x) => x.id === guideId);
+  const at = cxGuideEntries.findIndex((x) => x.id === guideId);
+  const g = cxGuideEntries[at];
   if (!g) return;
-  openCxAbilityId = null;
-  const cat = cxGuideCatMap.get(g.cat);
-  const isGuest = !lastProfile;
-  const headArt = g.img
-    ? `<img src="${esc(g.img)}" alt="" style="width:44px;height:44px;object-fit:contain">`
-    : `<span class="tile-icon" style="font-size:32px" aria-hidden="true">${esc(g.icon || '📘')}</span>`;
-
-  const secHtml = (g.sections || []).map((sec) => {
-    const parts = [];
-    if (sec.heading) parts.push(`<h3>${esc(sec.heading)}</h3>`);
-    if (sec.text) parts.push(`<p class="gd-text">${esc(sec.text)}</p>`);
-    if (sec.steps?.length) {
-      parts.push(`<ol class="gd-steps">${sec.steps.map((st, i) => `<li><span class="gd-step-n">${i + 1}</span><div><b>${esc(st.label)}</b><p>${esc(st.text)}</p></div></li>`).join('')}</ol>`);
-    }
-    if (sec.bullets?.length) {
-      parts.push(`<ul class="gd-list">${sec.bullets.map((b) => `<li>${esc(b)}</li>`).join('')}</ul>`);
-    }
-    if (sec.table?.rows?.length) {
-      parts.push(`<div class="gd-table-wrap"><table class="gd-table"><thead><tr>${(sec.table.head || []).map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${sec.table.rows.map((r) => `<tr>${r.map((c, ci) => `<td${ci === 0 ? ' class="gd-key"' : ''}>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`);
-    }
-    if (sec.dynamic) parts.push(renderGuideDynamic(sec.dynamic));
-    return `<div class="gd-sec">${parts.join('')}</div>`;
-  }).join('');
-
-  const visibleActions = (g.actions || []).filter((a) => !a.tab || !isGuest);
-  const actHtml = visibleActions.length
-    ? `<div class="gd-actions">${visibleActions.map((a) => {
-        if (a.guide) return `<button type="button" class="ghost btn-sm" data-cx-guide="${esc(a.guide)}">${esc(a.label)}</button>`;
-        if (a.cx) return `<button type="button" class="ghost btn-sm" data-cx-go-sub="${esc(a.cx)}">${esc(a.label)}</button>`;
-        return `<button type="button" class="primary btn-sm" data-cx-go-tab="${esc(a.tab)}">${esc(a.label)}</button>`;
-      }).join('')}</div>`
-    : '';
-
-  $('codexDetail').innerHTML = `
-    <div class="d-toolbar">
-      <span class="ab-cat">${esc(cat?.name || 'Hướng dẫn')}</span>
-      <button type="button" class="close-inline" aria-label="Đóng" data-close>×</button>
-    </div>
-    <div class="d-body">
-      <div class="d-head">
-        <div class="d-art-wrap">${headArt}</div>
-        <div class="d-head-main">
-          <h2>${esc(g.title)}</h2>
-          <div class="mon-sub">${esc(g.short)}</div>
-        </div>
+  const go = (g.go || []).filter((a) => a.guide ? cxGuideEntries.some((x) => x.id === a.guide) : a.cx || lastProfile);
+  const near = (step, cls) => {
+    const x = cxGuideEntries[at + step];
+    return x ? `<button type="button" class="gd-near ${cls}" data-cx-guide="${esc(x.id)}">${esc(x.title)}</button>` : '<span></span>';
+  };
+  const dlg = $('guideDialog');
+  dlg.innerHTML = `
+    <div class="gd-page" style="${toneCss(g.type)}">
+      <header class="gd-top"><img alt="" decoding="async" ${guideArt(g)}><h2>${esc(g.title)}</h2><p>${guideText(g.short)}</p></header>
+      <button type="button" class="gd-x" data-close aria-label="Đóng"></button>
+      <div class="gd-body">
+        ${g.sections.map(guideSection).join('')}
+        ${g.note ? `<p class="gd-note">${guideText(g.note)}</p>` : ''}
+        ${go.length ? `<div class="gd-go">${go.map((a) => `<button type="button" class="san-btn" ${['guide', 'cx', 'tab', 'open'].filter((k) => a[k]).map((k) => `data-${k === 'guide' ? 'cx-guide' : `gd-${k}`}="${esc(a[k])}"`)}>${esc(a.label)}</button>`).join('')}</div>` : ''}
+        <nav class="gd-nav" aria-label="Chủ đề khác">${near(-1, 'is-back')}${near(1, 'is-next')}</nav>
       </div>
-      ${g.intro ? `<div class="bk-effect-box"><div class="mdesc-main">${esc(g.intro)}</div></div>` : ''}
-      ${secHtml}
-      ${g.note ? `<div class="gd-note"><b>Lưu ý:</b> ${esc(g.note)}</div>` : ''}
-      ${actHtml}
     </div>`;
-  const dlg = $('codexDialog');
-  if (dlg) {
-    if (!dlg.open) dlg.showModal();
-    dlg.scrollTop = 0;
-    const db = dlg.querySelector('.d-body');
-    if (db) db.scrollTop = 0;
-  }
+  const map = dlg.querySelector('.gm');
+  if (map) void drawGuideMap(map).catch(() => map.remove());
+  if (!dlg.open) dlg.showModal();
+  dlg.querySelector('.gd-body').scrollTop = 0;
 }
+$('guideDialog').addEventListener('click', (e) => {
+  const dlg = $('guideDialog');
+  const b = e.target.closest('button');
+  if (e.target === dlg || b?.dataset.close != null) { dlg.close(); return; }
+  if (b?.dataset.cxGuide) { openCodexGuide(b.dataset.cxGuide); return; }
+  const { gdCx, gdTab, gdOpen } = b?.dataset || {};
+  if (!gdCx && !gdTab && !gdOpen) return;
+  dlg.close();
+  if (gdCx) { pickCodexTab(gdCx); if ($('viewCodexGuest').hidden) switchProfileTab('codex'); else renderCodex(); }
+  else if (gdTab) switchProfileTab(gdTab);
+  else GUIDE_OPEN[gdOpen]();
+});
 
 function openCodexAbility(abId) {
   initCodexData();
@@ -5681,13 +5628,15 @@ $('cxSearch')?.addEventListener('input', () => {
   clearTimeout(cxTimer);
   cxTimer = setTimeout(() => { cxLimit = 60; renderCodex(); }, 120);
 });
-for (const selId of ['cxAbCat', 'cxMvType', 'cxMvRole', 'cxDexFilter', 'cxDexRegion', 'cxAtkType', 'cxDefType', 'cxGuideCat']) {
+for (const selId of ['cxAbCat', 'cxMvType', 'cxMvRole', 'cxDexFilter', 'cxDexRegion', 'cxAtkType', 'cxDefType']) {
   $(selId)?.addEventListener('change', () => { cxLimit = 60; renderCodex(); });
 }
 $('btnCodexMore')?.addEventListener('click', () => { cxLimit += 80; renderCodex(); });
+$('codexGuide').addEventListener('click', (e) => {
+  const id = e.target.closest('[data-cx-guide]')?.dataset.cxGuide;
+  if (id) openCodexGuide(id);
+});
 $('codexList')?.addEventListener('click', (e) => {
-  const gdEl = e.target.closest('[data-cx-guide]');
-  if (gdEl && gdEl.dataset.cxGuide) { openCodexGuide(gdEl.dataset.cxGuide); return; }
   const abEl = e.target.closest('[data-cx-ability]');
   if (abEl && abEl.dataset.cxAbility) { openCodexAbility(abEl.dataset.cxAbility); return; }
   const mvEl = e.target.closest('[data-cx-move]');
@@ -5725,23 +5674,6 @@ $('codexDialog')?.addEventListener('click', (e) => {
   }
   const abBtn = e.target.closest('[data-cx-open-ability]');
   if (abBtn) { openCodexAbility(abBtn.dataset.cxOpenAbility); return; }
-  const gdBtn = e.target.closest('[data-cx-guide]');
-  if (gdBtn) { openCodexGuide(gdBtn.dataset.cxGuide); return; }
-  const subBtn = e.target.closest('[data-cx-go-sub]');
-  if (subBtn && PERSIST_CX_TABS.has(subBtn.dataset.cxGoSub)) {
-    $('codexDialog').close();
-    cxTab = subBtn.dataset.cxGoSub;
-    cxLimit = 60;
-    document.querySelectorAll('[data-cx-tab]').forEach((x) => x.classList.toggle('on', x.dataset.cxTab === cxTab));
-    saveNavState({ guestCodex: !$('viewCodexGuest')?.hidden });
-    renderCodex();
-    return;
-  }
-  const tabBtn = e.target.closest('[data-cx-go-tab]');
-  if (tabBtn && lastProfile) {
-    $('codexDialog').close();
-    switchProfileTab(tabBtn.dataset.cxGoTab);
-  }
 });
 $('codexDialog')?.addEventListener('close', () => { openCxAbilityId = null; });
 
@@ -7719,7 +7651,7 @@ const BAG_ITEMS = [
   { id: 'exp_candy_5', img: 'assets/shop/exp-candy.webp', tone: 'cyan', tag: 'Nâng cấp', name: 'Kẹo EXP Vừa', desc: 'Cộng 5.000 EXP cho 1 Pokémon.' },
   { id: 'exp_candy_1', img: 'assets/shop/exp-candy-s.webp', tone: 'cyan', tag: 'Nâng cấp', name: 'Kẹo EXP Nhỏ', desc: 'Cộng 1.000 EXP cho 1 Pokémon.' },
   { id: 'nature_stone', img: 'assets/shop/nature-stone.webp', tone: 'emerald', tag: 'Tính cách', name: 'Đá Đổi Tính Cách', desc: 'Đổi ngẫu nhiên sang 1 tính cách khác.' },
-  { id: 'move_relearn', img: 'assets/shop/move-card.webp', tone: 'blue', tag: 'Chiến thuật', name: 'Thẻ Đổi Chiêu Thức', desc: 'Thay 1 trong 4 chiêu bằng chiêu khác trong bộ skill của loài.' },
+  { id: 'move_relearn', img: 'assets/shop/move-card.webp', tone: 'blue', tag: 'Chiến thuật', name: 'Thẻ Đổi Chiêu Thức', desc: 'Thay 1 trong 4 chiêu bằng chiêu khác của loài đó.' },
   { id: 'bikip_chest', img: 'assets/shop/bikip-chest.webp', tone: 'gold', tag: 'Bí kíp', name: 'Rương Mảnh Bí Kíp', desc: 'Mở ra 3 mảnh bí kíp ngẫu nhiên. Đủ mảnh thì bí kíp tự mở khóa.' },
 ];
 const bagCount = (it) => walletItemCount(it.id);
@@ -7778,39 +7710,29 @@ async function saveBallPick(pick) {
   refreshBag();
 }
 
+const BALL_NOTE = { master: 'Luôn bắt được', premier: 'Dễ bắt hơn nhiều', ultra: 'Dễ bắt hơn Bóng thường', poke: 'Miễn phí, mỗi Boss 1 lần' };
 function renderBallList() {
   const pick = ballPick();
-  const rndOn = pick === 'random';
+  const row = (id, art, name, note, qty, empty = false) => {
+    const on = id === pick;
+    return `
+      <button type="button" class="it${on ? ' is-on' : ''}${empty ? ' is-none' : ''}" data-ball-pick="${id}" aria-pressed="${on}"${on || empty ? ' disabled' : ''}>
+        <span class="it-art">${art}</span>
+        <span class="it-text"><b>${name}</b><small>${note}</small></span>
+        <span class="it-n tnum">${qty}</span>
+        <em class="it-go">${on ? 'Đang chọn' : empty ? 'Đã hết' : 'Chọn'}</em>
+      </button>`;
+  };
   $('bagBalls').innerHTML = `
-    <p class="ball-help">Chọn 1 loại bóng hoặc <b>Bóng ngẫu nhiên</b>. Mỗi lần chat <b>bat</b>, <b>nem</b> hoặc <b>quang</b> lúc bắt Boss, game ném 1 quả và số bóng ở đây tự trừ. Hết bóng cố định đã chọn thì game ném Bóng thường, muốn ném loại khác hãy vào đây chọn lại.${pick ? '' : ' <b>Bạn chưa chọn: game đang tự ném bóng mạnh nhất trước.</b>'}</p>
-    <ul class="ball-list">
+    <p class="san-note">Chọn bóng sẽ ném khi chat <kbd>bat</kbd>. Hết loại đã chọn thì game ném Bóng thường.${pick ? '' : ' <b>Bạn chưa chọn, nên game đang ném quả mạnh nhất trước.</b>'}</p>
+    <div class="it-list">
       ${BALLS.map((b) => {
-        const poke = b.id === 'poke';
         const have = ballCount(b.id);
-        const on = b.id === pick;
-        const empty = !poke && !have;
-        return `
-      <li class="ball-row${on ? ' is-on' : ''}${empty ? ' is-empty' : ''}">
-        <img src="${b.img}" alt="" width="46" height="46">
-        <span class="ball-info">
-          <b>${esc(b.name)}</b>
-          <span>${poke ? 'Vĩnh viễn · mỗi Boss 1 lượt' : empty ? 'Đã hết' : 'Ném 1 quả mất 1 quả'}</span>
-        </span>
-        <span class="ball-qty tnum"${poke ? ' aria-label="Vĩnh viễn"' : ''}>${poke ? '∞' : `×${fmtNum(have)}`}</span>
-        <button type="button" class="ball-pick" data-ball-pick="${b.id}" aria-pressed="${on}"${on || empty ? ' disabled' : ''}>${on ? 'Đang chọn' : empty ? 'Đã hết' : 'Chọn'}</button>
-      </li>`;
+        return row(b.id, `<img src="${b.img}" alt="">`, esc(b.name), BALL_NOTE[b.id], b.id === 'poke' ? '∞' : `×${fmtNum(have)}`, b.id !== 'poke' && !have);
       }).join('')}
-      <li class="ball-row${rndOn ? ' is-on' : ''}">
-        <span class="ball-rnd-ico" aria-hidden="true">🎲</span>
-        <span class="ball-info">
-          <b>Bóng ngẫu nhiên</b>
-          <span>Tự ném ngẫu nhiên từ các loại bóng bạn đang có</span>
-        </span>
-        <span class="ball-qty tnum" aria-label="Ngẫu nhiên">?</span>
-        <button type="button" class="ball-pick" data-ball-pick="random" aria-pressed="${rndOn}"${rndOn ? ' disabled' : ''}>${rndOn ? 'Đang chọn' : 'Chọn'}</button>
-      </li>
-    </ul>
-    <p class="ball-msg${ballSave.ok ? ' is-ok' : ''}" role="status">${esc(ballSave.draft ? 'Đang lưu…' : ballSave.msg)}</p>`;
+      ${row('random', '<span class="it-mix"><img src="assets/shop/ultra-ball.svg" alt=""><img src="assets/shop/premier-ball.svg" alt=""><img src="assets/shop/poke-ball.svg" alt=""></span>', 'Bóng ngẫu nhiên', 'Ném bất kỳ quả nào bạn đang có', '')}
+    </div>
+    <p class="it-msg${ballSave.ok ? ' is-ok' : ''}" role="status">${esc(ballSave.draft ? 'Đang lưu…' : ballSave.msg)}</p>`;
 }
 
 async function craftRocketMachine(serumId) {
@@ -7893,77 +7815,34 @@ async function useRocketMachineOnMon(serumId, monUid) {
 }
 
 function renderRocketBag() {
-  const host = $('bagRocket');
-  if (!host) return;
   const list = ROCKET_SHADOW?.ITEMS || [];
   const need = Number(ROCKET_SHADOW?.SERUMS_PER_MACHINE) || 10;
-  const machinesOwned = list.filter((rx) => rocketMachineCount(rx.serumId) > 0);
-  host.innerHTML = `
-    <p class="rx-bag-msg${rocketUi.ok ? ' is-ok' : ''}" role="status">${esc(rocketUi.msg || '')}</p>
-    <section>
-      <div class="rx-bag-sec-head">
-        <h3>⚙️ Cỗ máy huyết thanh</h3>
-        <small>Tiêu hao · 1 máy biến 1 Pokémon thường thành Rocket</small>
-      </div>
-      ${machinesOwned.length ? `
-        <div class="rx-bag-grid">
-          ${machinesOwned.map((rx) => {
-            const cnt = rocketMachineCount(rx.serumId);
-            return `
-              <article class="rx-card is-ready">
-                <div class="rx-card-top">
-                  <span class="rx-card-art">
-                    <img class="rx-main-ico" src="${esc(rx.machineIcon)}" alt="">
-                    <img class="rx-mini-mon" src="${esc(rx.thumb)}" alt="">
-                  </span>
-                  <div class="rx-card-info">
-                    <span class="rx-card-code">${esc(rx.code)} · ×${fmtNum(cnt)}</span>
-                    <strong class="rx-card-name">${esc(rx.machineName)}</strong>
-                    <span class="rx-card-sub">Dành cho ${esc(rx.baseName)} thường</span>
-                  </div>
-                </div>
-                <div class="rx-card-actions">
-                  <button type="button" class="rx-btn-use" data-rx-use="${esc(rx.serumId)}"${rocketUi.busy ? ' disabled' : ''}>Sử dụng</button>
-                </div>
-              </article>`;
-          }).join('')}
-        </div>` : '<p class="rx-empty-note">Chưa có Cỗ máy huyết thanh nào. Sưu tầm đủ <b>10 ống cùng loài</b> bên dưới rồi bấm <b>Ghép Cỗ Máy</b>.</p>'}
-    </section>
-    <section>
-      <div class="rx-bag-sec-head">
-        <h3>🧪 Mảnh ống huyết thanh</h3>
-        <small>Giữ dư thoải mái · Có thể đăng bán lẻ trên Chợ</small>
-      </div>
-      <div class="rx-bag-grid">
-        ${list.map((rx) => {
-          const cnt = rocketSerumCount(rx.serumId);
-          const pct = Math.min(100, (cnt / need) * 100);
-          const ready = cnt >= need;
-          return `
-            <article class="rx-card${ready ? ' is-ready' : (cnt === 0 ? ' is-empty' : '')}">
-              <div class="rx-card-top">
-                <span class="rx-card-art">
-                  <img class="rx-main-ico" src="${esc(rx.serumIcon)}" alt="">
-                  <img class="rx-mini-mon" src="${esc(rx.thumb)}" alt="">
-                </span>
-                <div class="rx-card-info">
-                  <span class="rx-card-code">${esc(rx.code)} · ${esc(rx.baseName)}</span>
-                  <strong class="rx-card-name">${esc(rx.serumName)}</strong>
-                  <span class="rx-card-sub">${esc(rx.trainerName)}</span>
-                </div>
-              </div>
-              <div class="rx-card-prog">
-                <span class="rx-card-bar"><i style="width:${pct.toFixed(1)}%"></i></span>
-                <span class="rx-card-qty tnum">${fmtNum(cnt)} / ${need}</span>
-              </div>
-              <div class="rx-card-actions">
-                <button type="button" class="rx-btn-craft" data-rx-craft="${esc(rx.serumId)}"${!ready || rocketUi.busy ? ' disabled' : ''}>Ghép máy (${need})</button>
-                <button type="button" class="rx-btn-sell" data-rx-sell="${esc(rx.serumId)}"${cnt < 1 || rocketUi.busy ? ' disabled' : ''}>Bán</button>
-              </div>
-            </article>`;
-        }).join('')}
-      </div>
-    </section>`;
+  const off = rocketUi.busy ? ' disabled' : '';
+  const art = (icon, thumb) => `<span class="it-art is-rx"><img src="${esc(icon)}" alt=""><img src="${esc(thumb)}" alt=""></span>`;
+  const machines = list.filter((rx) => rocketMachineCount(rx.serumId) > 0).map((rx) => `
+      <div class="it is-on">
+        ${art(rx.machineIcon, rx.thumb)}
+        <span class="it-text"><b>${esc(rx.machineName)}</b><small>Biến 1 ${esc(rx.baseName)} thường thành dạng Rocket</small></span>
+        <span class="it-n tnum">×${fmtNum(rocketMachineCount(rx.serumId))}</span>
+        <button type="button" class="it-go" data-rx-use="${esc(rx.serumId)}"${off}>Dùng</button>
+      </div>`);
+  const serums = [...list].sort((a, b) => rocketSerumCount(b.serumId) - rocketSerumCount(a.serumId)).map((rx) => {
+    const cnt = rocketSerumCount(rx.serumId);
+    return `
+      <div class="it${cnt ? '' : ' is-none'}">
+        ${art(rx.serumIcon, rx.thumb)}
+        <span class="it-text"><b>${esc(rx.serumName)}</b><span class="it-bar" style="--p:${Math.min(100, (cnt / need) * 100).toFixed(0)}%"></span></span>
+        <span class="it-n tnum">${fmtNum(cnt)}/${need}</span>
+        ${cnt ? `<span class="it-acts">
+          ${cnt >= need ? `<button type="button" class="it-go is-main" data-rx-craft="${esc(rx.serumId)}"${off}>Ghép máy</button>` : ''}
+          <button type="button" class="it-go" data-rx-sell="${esc(rx.serumId)}"${off}>Bán</button>
+        </span>` : ''}
+      </div>`;
+  });
+  $('bagRocket').innerHTML = `
+    <p class="san-note">Ra đòn cuối hạ Boss Rocket để nhận ống. Đủ ${need} ống cùng loài thì ghép được 1 cỗ máy.</p>
+    <p class="it-msg${rocketUi.ok ? ' is-ok' : ''}" role="status">${esc(rocketUi.msg || '')}</p>
+    <div class="it-list">${machines.join('')}${serums.join('')}</div>`;
 }
 
 function renderRocketEvent(profile = lastProfile) {
@@ -8076,18 +7955,16 @@ function refreshBag() {
     if ($('bagRocket')) $('bagRocket').hidden = bagView !== 'rocket';
     renderBallList();
     if (bagView === 'rocket') renderRocketBag();
-    grid.classList.toggle('is-empty', !owned.length);
     grid.innerHTML = owned.length ? owned.map((it) => `
-      <button type="button" class="shop-card tone-${it.tone}" data-bag-item="${it.id}" aria-haspopup="dialog">
-        <span class="shop-tag">${esc(it.tag)}</span>
-        <span class="shop-art" aria-hidden="true"><span class="shop-art-halo"></span><span class="shop-art-ring"></span>${shopArtHtml(it)}</span>
-        <span class="shop-name">${esc(it.name)}</span>
-        <span class="bag-count tnum">×${fmtNum(bagCount(it))}</span>
+      <button type="button" class="it" data-bag-item="${it.id}" aria-haspopup="dialog">
+        <span class="it-art"><img src="${it.img}" alt=""></span>
+        <span class="it-text"><b>${esc(it.name)}</b><small>${esc(it.desc)}</small></span>
+        <span class="it-n tnum">×${fmtNum(bagCount(it))}</span>
+        <em class="it-go">Dùng</em>
       </button>`).join('') : `
-      <div class="bag-empty">
-        <strong>Chưa có vật phẩm nào</strong>
-        <p>Đồ mua ở Cửa hàng và quà bạn nhận được sẽ nằm ở đây.</p>
-        <button type="button" class="primary" data-bag-shop>Vào Cửa hàng</button>
+      <div class="san-empty">
+        <p>Chưa có vật phẩm nào. Đồ mua ở Cửa hàng và quà nhận được sẽ nằm ở đây.</p>
+        <button type="button" class="san-btn is-white" data-bag-shop>Vào Cửa hàng</button>
       </div>`;
   }
   if ($('bagDialog')?.open) renderBagDialog();

@@ -10,26 +10,26 @@ body.is-hub-home #app, body.is-hub-home #viewProfile { flex: 1; min-height: 0; d
 /* ---- Thanh trên: thẻ huấn luyện viên bên trái, xu và chuông bên phải, nổi thẳng trên sân */
 .top-name { display: none; }
 body.is-hub-home .topbar { position: absolute; inset: 0 0 auto; margin: 0; padding: 8px 10px; border: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; pointer-events: none; }
-body.is-hub-home .topbar .top { padding: 0; gap: 8px; }
-body.is-hub-home .brand { flex: 0 1 auto; min-width: 0; }
+body:is(.is-hub-home, .is-san) .topbar .top { padding: 0; gap: 8px; }
+body:is(.is-hub-home, .is-san) .brand { flex: 0 1 auto; min-width: 0; }
 body.is-hub-home .topbar button { pointer-events: auto; }
 body.is-hub-home .brand-badge, body.is-hub-home .brand-name, body.is-hub-home #who, body.is-hub-home #onlineBadge { display: none; }
-body.is-hub-home .top-avatar { position: relative; isolation: isolate; flex: 0 1 auto; gap: 8px; min-width: 0; margin: 0; padding: 0 18px 0 0; border-radius: 6px; }
-body.is-hub-home .top-avatar-slot { flex: none; }
-body.is-hub-home .top-avatar::before { content: ''; position: absolute; inset: 6px 0 6px 26px; z-index: -1; border-radius: 6px; background: #fff; box-shadow: 0 3px 0 rgba(4, 12, 28, 0.6); transform: skewX(-10deg); }
-body.is-hub-home .top-avatar .rank-avatar-wrap { width: 64px; height: 64px; margin: -6px 0 -8px -4px; }
-body.is-hub-home .top-name { display: grid; flex: 0 1 auto; min-width: 0; max-width: 128px; text-align: left; }
+body:is(.is-hub-home, .is-san) .top-avatar { position: relative; isolation: isolate; flex: 0 1 auto; gap: 8px; min-width: 0; margin: 0; padding: 0 18px 0 0; border-radius: 6px; }
+body:is(.is-hub-home, .is-san) .top-avatar-slot { flex: none; }
+body:is(.is-hub-home, .is-san) .top-avatar::before { content: ''; position: absolute; inset: 6px 0 6px 26px; z-index: -1; border-radius: 6px; background: #fff; box-shadow: 0 3px 0 rgba(4, 12, 28, 0.6); transform: skewX(-10deg); }
+body:is(.is-hub-home, .is-san) .top-avatar .rank-avatar-wrap { width: 64px; height: 64px; margin: -6px 0 -8px -4px; }
+body:is(.is-hub-home, .is-san) .top-name { display: grid; flex: 0 1 auto; min-width: 0; max-width: 128px; text-align: left; }
 .top-name > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .top-name b { color: #0b1a33; font: 800 15px/1.3 var(--font-display); }
 .top-name small { color: #45556f; font-size: 11.5px; font-weight: 600; line-height: 1.25; }
-body.is-hub-home .top-right { gap: 9px; }
-body.is-hub-home .coin-badge { position: relative; isolation: isolate; min-height: 38px; padding: 0 13px; border: 0; background: none; box-shadow: none; color: #fff; font: 800 15px/1 var(--font-display); }
-body.is-hub-home .coin-badge::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 6px; background: rgba(6, 14, 30, 0.84); transform: skewX(-10deg); }
-body.is-hub-home .coin-badge .coin-svg { width: 18px; height: 18px; }
-body.is-hub-home .coin-label { display: none; }
-body.is-hub-home .nt-bell { width: 40px; height: 40px; }
-body.is-hub-home .nt-pop { right: 0; }
-body.is-hub-home .nt-pop::before { right: 14px; }
+body:is(.is-hub-home, .is-san) .top-right { gap: 9px; }
+body:is(.is-hub-home, .is-san) .coin-badge { position: relative; isolation: isolate; min-height: 38px; padding: 0 13px; border: 0; background: none; box-shadow: none; color: #fff; font: 800 15px/1 var(--font-display); }
+body:is(.is-hub-home, .is-san) .coin-badge::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 6px; background: rgba(6, 14, 30, 0.84); transform: skewX(-10deg); }
+body:is(.is-hub-home, .is-san) .coin-badge .coin-svg { width: 18px; height: 18px; }
+body:is(.is-hub-home, .is-san) .coin-label { display: none; }
+body:is(.is-hub-home, .is-san) .nt-bell { width: 40px; height: 40px; }
+body:is(.is-hub-home, .is-san) .nt-pop { right: 0; }
+body:is(.is-hub-home, .is-san) .nt-pop::before { right: 14px; }
 
 body.is-hub-home #profileLoadStatus { position: absolute; inset: 78px 12px auto; z-index: 20; margin: 0; } /* báo lỗi tải hồ sơ: nổi trên sân, dưới thanh trên */
 
@@ -163,10 +163,10 @@ dialog.home-menu::backdrop { background: rgba(4, 10, 24, 0.88); }
   .vs.is-lab, .vs.is-lab:hover:not(:disabled) { padding: 0 24px 6px 16px; font-size: 19px; }
 }
 @media (max-width: 380px) {
-  body.is-hub-home .top-avatar .rank-avatar-wrap { width: 58px; height: 58px; }
-  body.is-hub-home .top-avatar::before { left: 22px; }
-  body.is-hub-home .top-avatar { gap: 5px; padding-right: 13px; }
-  body.is-hub-home .coin-badge { padding: 0 10px; font-size: 14px; }
+  body:is(.is-hub-home, .is-san) .top-avatar .rank-avatar-wrap { width: 58px; height: 58px; }
+  body:is(.is-hub-home, .is-san) .top-avatar::before { left: 22px; }
+  body:is(.is-hub-home, .is-san) .top-avatar { gap: 5px; padding-right: 13px; }
+  body:is(.is-hub-home, .is-san) .coin-badge { padding: 0 10px; font-size: 14px; }
   .top-name b { font-size: 14px; }
   .vs, .vs:hover:not(:disabled) { gap: 7px; padding-left: 24px; font-size: 18.5px; }
   .vs.is-lab, .vs.is-lab:hover:not(:disabled) { gap: 5px; padding-left: 14px; font-size: 16.5px; }
@@ -175,7 +175,7 @@ dialog.home-menu::backdrop { background: rgba(4, 10, 24, 0.88); }
   .home-dock > button, .home-dock > button:hover:not(:disabled) { font-size: 12.5px; }
 }
 @media (max-width: 335px) {
-  body.is-hub-home .top-name, body.is-hub-home .top-avatar::before { display: none; }
+  body:is(.is-hub-home, .is-san) .top-name, body:is(.is-hub-home, .is-san) .top-avatar::before { display: none; }
   .vs > svg { display: none; }
 }
 
@@ -234,11 +234,11 @@ dialog.home-menu::backdrop { background: rgba(4, 10, 24, 0.88); }
 /* Máy tính, máy tính bảng xoay ngang */
 @media (min-width: 600px) and (min-aspect-ratio: 11/10) and (min-height: 481px) {
   body.is-hub-home .topbar { padding: 14px 26px; }
-  body.is-hub-home .top-avatar .rank-avatar-wrap { width: 78px; height: 78px; }
-  body.is-hub-home .top-name { max-width: 240px; padding-right: 8px; }
+  body:is(.is-hub-home, .is-san) .top-avatar .rank-avatar-wrap { width: 78px; height: 78px; }
+  body:is(.is-hub-home, .is-san) .top-name { max-width: 240px; padding-right: 8px; }
   .top-name b { font-size: 19px; } .top-name small { font-size: 13.5px; }
-  body.is-hub-home .coin-badge { min-height: 44px; padding: 0 18px; font-size: 18px; }
-  body.is-hub-home .nt-bell { width: 46px; height: 46px; }
+  body:is(.is-hub-home, .is-san) .coin-badge { min-height: 44px; padding: 0 18px; font-size: 18px; }
+  body:is(.is-hub-home, .is-san) .nt-bell { width: 46px; height: 46px; }
 
   .home-stage { --be: clamp(96px, 12vh, 150px); --chan: 112px; --dinh: 40px; }
   .home-mon, .home-mon:hover:not(:disabled), .home-mon:active:not(:disabled) { width: min(48%, 1000px); }
