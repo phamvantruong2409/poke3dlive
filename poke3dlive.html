@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi">
+<html lang="vi" class="is-boot">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -18,7 +18,7 @@
   <script>
     // Phiên bản cổng web & tự động tải lại khi có bản mới (tránh người chơi giữ tab/cache cũ).
     (function () {
-      const CUR = '20261231r7';
+      const CUR = '20261231r8';
       window.PKM_PORTAL_VERSION = CUR;
       if (location.protocol !== 'http:' && location.protocol !== 'https:') return;
       const RELOAD_KEY = 'pkm_portal_reloaded_v';
@@ -184,13 +184,14 @@
       };
     }
   </script>
-  <link rel="stylesheet" href="style.css?v=20261231r7">
-  <link rel="stylesheet" href="lobby-v2.css?v=20261231r7">
-  <link rel="stylesheet" href="christmas-event.css?v=20261231r7">
-  <link rel="stylesheet" href="rocket-event.css?v=20261231r7">
-  <link rel="stylesheet" href="cup-bracket.css?v=20261231r7">
-  <link rel="stylesheet" href="research.css?v=20261231r7">
-  <link rel="stylesheet" href="notices.css?v=20261231r7">
+  <link rel="stylesheet" href="style.css?v=20261231r8">
+  <link rel="stylesheet" href="lobby-v2.css?v=20261231r8">
+  <link rel="stylesheet" href="christmas-event.css?v=20261231r8">
+  <link rel="stylesheet" href="rocket-event.css?v=20261231r8">
+  <link rel="stylesheet" href="cup-bracket.css?v=20261231r8">
+  <link rel="stylesheet" href="research.css?v=20261231r8">
+  <link rel="stylesheet" href="notices.css?v=20261231r8">
+  <link rel="stylesheet" href="home.css?v=20261231r8">
 </head>
 <body>
   <div class="bg-grid" aria-hidden="true"></div>
@@ -211,6 +212,7 @@
           <span class="brand-tag">Cổng hồ sơ</span>
           <button id="topAvatar" class="top-avatar" type="button" data-go-tab="me" title="Hồ sơ của bạn" aria-label="Mở hồ sơ của bạn" hidden>
             <span id="topAvatarAv" class="top-avatar-slot"></span>
+            <span class="top-name" id="topName"></span>
           </button>
         </div>
         <div class="top-right">
@@ -386,181 +388,73 @@
         <button id="btnRetryProfile" type="button" class="primary">Thử tải hồ sơ lại</button>
       </div>
 
-      <!-- 0. Trang chủ Hub (Banner Sự Kiện + 6 ô Công Cụ + Tra cứu, vừa khít 1 màn hình) -->
-      <div id="tabHome" class="hub-screen">
-        <!-- Phần 1: Banner Hình Ảnh Sự Kiện -->
-        <div class="hub-event-banner" id="hubEventBanner">
-          <div class="hub-ev-slides" id="hubEvSlides">
-            <button type="button" class="hub-ev-slide is-champions" data-open-champions data-champions-only>
-              <span class="ch-art" aria-hidden="true"></span>
-              <span class="ch-title"><small>Pokémon</small><b>Champions</b></span>
-              <span class="ch-foot">
-                <span class="ch-date"><span class="ch-wd">Chủ Nhật </span>03/01/2027, 20:00</span>
-                <span class="ch-cta" id="championCta">Đăng ký thi đấu</span>
-              </span>
-            </button>
-            <button type="button" class="hub-ev-slide is-christmas-raid" data-open-christmas aria-haspopup="dialog" aria-controls="christmasDialog" aria-label="Sự kiện Giáng Sinh — Đêm Noel 2026: Những món quà đêm đông, 10 Pokémon độc quyền">
-              <picture class="noel-banner-art" aria-hidden="true">
-                <source media="(max-width: 640px), (orientation: portrait)" srcset="assets/christmas/banner-noel-mobile.webp?v=20261220notext1">
-                <img src="assets/christmas/banner-noel-desktop.webp?v=20261220notext1" alt="" decoding="async" fetchpriority="high">
-              </picture>
-              <span class="noel-banner-copy" aria-hidden="true">
-                <span class="noel-ov-pill">SỰ KIỆN GIÁNG SINH<span class="noel-ov-pill-mob">&nbsp;·&nbsp;10 POKÉMON ĐỘC QUYỀN</span></span>
-                <strong class="noel-ov-title">ĐÊM NOEL 2026</strong>
-                <span class="noel-ov-rule"><i></i><b>◆</b><i></i></span>
-                <span class="noel-ov-sub">Những món quà đêm đông</span>
-                <span class="noel-ov-meta">10 Pokémon độc quyền · Phiên bản Noel</span>
-              </span>
-              <span class="noel-banner-bar">
-                <span class="noel-banner-progress" id="noelBannerProgress">Mốc đầu tiên: 23.000 sát thương</span>
-                <span class="noel-banner-cta">Khám phá <span aria-hidden="true">↗</span></span>
-              </span>
-            </button>
-            <button type="button" class="hub-ev-slide is-rocket-raid" data-open-rocket aria-haspopup="dialog" aria-controls="rocketDialog" aria-label="Project RX — Biệt Đội Rocket: 10 Pokémon Rocket Shadow và ghép Cỗ máy huyết thanh">
-              <picture class="rx-banner-art" aria-hidden="true">
-                <source media="(max-width: 640px), (orientation: portrait)" srcset="assets/rocket-shadow/banner-rocket-mobile.webp?v=20261220rx1">
-                <img src="assets/rocket-shadow/banner-rocket-desktop.webp?v=20261220rx1" alt="" decoding="async" fetchpriority="high">
-              </picture>
-              <span class="rx-banner-copy" aria-hidden="true">
-                <span class="rx-ov-pill">PROJECT RX<span class="rx-ov-pill-mob">&nbsp;·&nbsp;10 MẪU VẬT HẮC ÁM</span></span>
-                <strong class="rx-ov-title">ROCKET SHADOW</strong>
-                <span class="rx-ov-rule"><i></i><b>◆</b><i></i></span>
-                <span class="rx-ov-sub">10 Pokémon Hắc Ám · Huyết Thanh Đột Biến</span>
-                <span class="rx-ov-meta">Thu thập 10 ống cùng loài để ghép Cỗ máy huyết thanh</span>
-              </span>
-              <span class="rx-banner-bar">
-                <span class="rx-banner-progress" id="rocketBannerProgress">10 mẫu vật · Đủ 10 ống ghép 1 máy</span>
-                <span class="rx-banner-cta">Khám phá <span aria-hidden="true">↗</span></span>
-              </span>
-            </button>
-            <button type="button" class="hub-ev-slide is-noel" data-open-checkin data-event-only data-checkin-ev="noel">
-              <div class="hub-ev-info">
-                <span class="hub-ev-tag is-noel">16/12 – 25/12</span>
-                <strong class="hub-ev-title">Điểm Danh Giáng Sinh</strong>
-                <span class="hub-ev-sub">Mỗi ngày 1 món quà, ngày cuối nhận Rương Mảnh Bí Kíp</span>
-              </div>
-            </button>
-            <button type="button" class="hub-ev-slide is-newyear" data-open-checkin data-event-only data-checkin-ev="newyear">
-              <div class="hub-ev-info">
-                <span class="hub-ev-tag is-newyear">26/12 – 05/01</span>
-                <strong class="hub-ev-title" id="newyearBannerTitle">Chào Năm Mới 2027</strong>
-                <span class="hub-ev-sub">Điểm danh 11 ngày: Rương Bí Kíp mùng 1, Kẹo EXP Lớn ngày cuối</span>
-              </div>
-            </button>
+      <!-- 0. Trang chủ: 1 Pokémon người chơi chọn đứng trên sân, sự kiện, sàn đấu, thanh Poké Ball. Kiểu dáng: home.css; vẽ: renderHome trong app.js -->
+      <div id="tabHome" class="home">
+        <div class="home-stage">
+          <span class="home-scene" aria-hidden="true"></span>
+          <button type="button" class="home-mon" id="homeMon" data-home-pick aria-label="Chọn Pokémon đứng ở trang chủ"><img id="homeMonImg" alt="" draggable="false"></button>
+          <span class="home-new" id="homeNew" hidden>Vào live để nhận Pokémon</span>
+          <button type="button" class="home-go" id="homeGo" data-go-tab="team"><span id="homeGoText">Đội hình</span><i id="homeBalls" aria-hidden="true"></i></button>
+          <button type="button" class="home-go is-pick" id="homePickOpen" data-home-pick>Chọn Pokémon</button>
+        </div>
 
-            <button type="button" class="hub-ev-slide is-honor" id="hubHonor">
-              <span class="hn-head"><b>Vinh danh tuần trước</b><small id="hubHonorWeek" class="tnum"></small></span>
-              <span class="hn-body" id="hubHonorBody"></span>
-            </button>
+        <div class="home-low">
+          <div class="home-ev" id="hubEventBanner">
+            <div class="ev-slides" id="hubEvSlides">
+              <button type="button" class="ev-slide is-checkin" data-open-checkin data-event-only data-checkin-ev="newyear" style="--c1:#c81e2d;--c2:#6d0f1c">
+                <picture class="ev-art" aria-hidden="true"><source media="(min-width: 600px) and (min-aspect-ratio: 11/10) and (min-height: 481px)" srcset="assets/home/ev-newyear-l.webp"><img src="assets/home/ev-newyear.webp" alt="" decoding="async" draggable="false"></picture>
+                <span class="ev-t">Điểm danh</span><span class="ev-s"><span id="newyearBannerTitle">Chào 2027</span></span><b class="ev-go" data-ck-go hidden><span>Nhận quà</span></b>
+              </button>
+              <button type="button" class="ev-slide is-champions" data-open-champions data-champions-only style="--c1:#1c2f7a;--c2:#0d1740">
+                <picture class="ev-art" aria-hidden="true"><source media="(min-width: 600px) and (min-aspect-ratio: 11/10) and (min-height: 481px)" srcset="assets/home/ev-champions-l.webp"><img src="assets/home/ev-champions.webp" alt="" decoding="async" draggable="false"></picture>
+                <span class="ev-t">Champions</span><span class="ev-s">03/01 · 20:00</span><b class="ev-go" id="championCta"><span>Đăng ký</span></b>
+              </button>
+              <button type="button" class="ev-slide is-raid" data-open-christmas aria-haspopup="dialog" aria-controls="christmasDialog" style="--c1:#0c6b45;--c2:#063a28">
+                <picture class="ev-art" aria-hidden="true"><source media="(min-width: 600px) and (min-aspect-ratio: 11/10) and (min-height: 481px)" srcset="assets/home/ev-noel-raid-l.webp"><img src="assets/home/ev-noel-raid.webp" alt="" decoding="async" draggable="false"></picture>
+                <span class="ev-t">Đêm Noel</span><span class="ev-s"><span id="noelBannerProgress">10 quà</span></span>
+              </button>
+              <button type="button" class="ev-slide is-rocket" data-open-rocket aria-haspopup="dialog" aria-controls="rocketDialog" style="--c1:#7a1fb8;--c2:#2f0a4d">
+                <picture class="ev-art" aria-hidden="true"><source media="(min-width: 600px) and (min-aspect-ratio: 11/10) and (min-height: 481px)" srcset="assets/home/ev-rocket-l.webp"><img src="assets/home/ev-rocket.webp" alt="" decoding="async" draggable="false"></picture>
+                <span class="ev-t">Rocket</span><span class="ev-s"><span id="rocketBannerProgress">10 mẫu vật</span></span>
+              </button>
+              <button type="button" class="ev-slide is-honor" id="hubHonor" style="--c1:#4b2a9c;--c2:#1c1250">
+                <span class="ev-t">Vinh danh</span><span class="ev-s tnum" id="hubHonorWeek">Tuần trước</span><span class="ev-podium" id="hubHonorBody"></span>
+              </button>
+            </div>
+            <div class="ev-dots" id="hubEvDots" role="tablist" aria-label="Chuyển sự kiện"></div>
           </div>
-
-          <div class="hub-ev-dots" id="hubEvDots" role="tablist" aria-label="Chuyển banner sự kiện"></div>
+          <div class="home-vs">
+            <button type="button" class="vs" data-open-gym hidden><img src="assets/gym/huy-hieu/dien.webp" width="256" height="256" alt=""><span>Hội Quán</span></button>
+            <button type="button" class="vs" data-open-challenge data-gym-off><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M2.8 2.8h2.4l7 7M2.8 2.8v2.4l7 7M15.2 2.8h-2.4l-7 7M15.2 2.8v2.4l-7 7M9.6 13.4l3.8-3.8M8.4 13.4 4.6 9.6M12.4 12.4l2.8 2.8M5.6 12.4l-2.8 2.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Thách đấu</span><b class="tnum" data-chl-count hidden></b><i data-chl-dot hidden title="Có người vào phòng của bạn"></i></button>
+            <button type="button" class="vs is-lab" id="hubLab"><svg aria-hidden="true" viewBox="0 0 22 22"><path d="M8.4 2.8h5.2M9.2 2.8v5.6L4.1 17a1.6 1.6 0 0 0 1.4 2.4h11a1.6 1.6 0 0 0 1.4-2.4l-5.1-8.6V2.8M6.6 13.2h8.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Nghiên cứu</span></button>
+          </div>
         </div>
 
+        <nav class="home-dock" aria-label="Công cụ">
+          <button type="button" data-go-tab="bag"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M4 7.4A4 4 0 0 1 8 3.6h2a4 4 0 0 1 4 3.8v6.4a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 13.8V7.4ZM6.8 3.6V2.4h4.4v1.2M6.4 10.4h5.2v5.2H6.4zM7.4 7h3.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>Túi đồ</button>
+          <button type="button" data-go-tab="shop" data-go-shop-cat="all"><svg aria-hidden="true" viewBox="0 0 22 22"><path d="M3.8 8.2h14.4l-1.1 9.6H4.9L3.8 8.2ZM7.6 8.2V6.4a3.4 3.4 0 0 1 6.8 0v1.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Cửa hàng</button>
+          <button type="button" class="home-ball" id="homeBall" aria-haspopup="dialog" aria-controls="homeMenu"><i aria-hidden="true"></i>Thêm<em class="home-dot" data-ck-dot hidden title="Có quà điểm danh"></em><em class="home-dot" data-gym-on data-chl-dot hidden title="Có người vào phòng thách đấu của bạn"></em></button>
+          <button type="button" data-go-tab="shop" data-go-shop-cat="markets"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3 6.2h11l-2.6-2.6M15 11.8H4l2.6 2.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Chợ</button>
+          <button type="button" data-go-tab="board"><svg aria-hidden="true" viewBox="0 0 22 22"><path d="M6.4 3.8h9.2v4.4a4.6 4.6 0 0 1-9.2 0V3.8ZM6.4 5.6H3.8A1.7 1.7 0 0 0 2 7.3v.5a2.9 2.9 0 0 0 2.9 2.9h1.5M15.6 5.6h2.6A1.7 1.7 0 0 1 20 7.3v.5a2.9 2.9 0 0 1-2.9 2.9h-1.5M11 12.8v4.8M7.6 18h6.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Xếp hạng</button>
+        </nav>
 
+        <dialog id="homeMenu" class="home-menu" aria-label="Công cụ khác">
+          <div class="hm-list">
+            <p class="hm-online" hidden><b class="tnum" id="homeOnline">—</b> người đang online</p>
+            <button type="button" data-open-checkin data-event-only style="--i:0"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3 7.2h12v8H3zM2.2 4.6h13.6v2.6H2.2zM9 4.6v10.6M9 4.6C7.6 1.4 4 2 5 4.6M9 4.6c1.4-3.2 5-2.6 4 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>Điểm danh<em class="home-dot" data-ck-dot hidden></em></button>
+            <button type="button" data-open-challenge data-gym-on style="--i:1"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M2.8 2.8h2.4l7 7M2.8 2.8v2.4l7 7M15.2 2.8h-2.4l-7 7M15.2 2.8v2.4l-7 7M9.6 13.4l3.8-3.8M8.4 13.4 4.6 9.6M12.4 12.4l2.8 2.8M5.6 12.4l-2.8 2.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Thách đấu<small class="tnum" data-chl-count hidden></small><em class="home-dot" data-chl-dot hidden></em></button>
+            <button type="button" data-go-tab="bikip" style="--i:2"><svg aria-hidden="true" viewBox="0 0 22 22"><path d="M5.2 3.2h10a2.2 2.2 0 0 1 2.2 2.2v13.2H7.2a2 2 0 0 1-2-2V3.2ZM5.2 16.6a2 2 0 0 1 2-2h10.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Bí kíp<small class="tnum" id="hubBadgeBikip"></small></button>
+            <button type="button" data-go-tab="topup" style="--i:3"><svg aria-hidden="true" viewBox="0 0 22 22"><rect x="2.8" y="5.2" width="16.4" height="11.6" rx="2.4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M2.8 9.2h16.4M6.8 13.2h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Quyên góp<small class="tnum" id="hubTopupBadge">50 xu · 20k</small></button>
+            <button type="button" data-go-tab="codex" data-go-cx="guide" style="--i:4"><svg aria-hidden="true" viewBox="0 0 18 18"><circle cx="9" cy="9" r="7" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M6.9 6.9a2.2 2.2 0 1 1 3.2 1.9c-.7.4-1.1.8-1.1 1.6v.3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="9" cy="13.2" r="0.9" fill="currentColor"/></svg>Hướng dẫn</button>
+            <button type="button" class="is-quiet" data-home-logout style="--i:5"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M7 2.8H4.2a1.4 1.4 0 0 0-1.4 1.4v9.6a1.4 1.4 0 0 0 1.4 1.4H7M11.6 5.6 15 9l-3.4 3.4M15 9H7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>Đăng xuất</button>
+          </div>
+          <button type="button" class="hm-close" data-home-close aria-label="Đóng"></button>
+        </dialog>
 
-        <!-- Phần 2: 6 Ô Công Cụ Gọn Gàng -->
-        <div class="hub-grid">
-          <button type="button" class="hub-card" data-go-tab="team">
-            <span class="hub-card-ico ico-team" aria-hidden="true">
-              <svg viewBox="0 0 22 22" width="18" height="18"><rect x="3" y="3.5" width="6.5" height="6.5" rx="1.6" fill="none" stroke="currentColor" stroke-width="2"/><rect x="12.5" y="3.5" width="6.5" height="6.5" rx="1.6" fill="none" stroke="currentColor" stroke-width="2"/><rect x="3" y="13" width="6.5" height="5.5" rx="1.6" fill="none" stroke="currentColor" stroke-width="2"/><rect x="12.5" y="13" width="6.5" height="5.5" rx="1.6" fill="none" stroke="currentColor" stroke-width="2"/></svg>
-            </span>
-            <div class="hub-card-text">
-              <span class="hub-card-title">Đội hình</span>
-              <span class="hub-card-badge tnum" id="hubBadgeTeam">—</span>
-            </div>
-            <img class="hub-card-art" src="assets/mega-thumbs/658-greninja-mega.png" alt="" loading="eager" decoding="async">
-          </button>
-
-          <button type="button" class="hub-card hub-card-lab" id="hubLab" aria-label="Trung tâm nghiên cứu, sắp ra mắt">
-            <span class="hub-card-ico ico-lab" aria-hidden="true">
-              <svg viewBox="0 0 22 22" width="18" height="18"><path d="M8.4 2.8h5.2M9.2 2.8v5.6L4.1 17a1.6 1.6 0 0 0 1.4 2.4h11a1.6 1.6 0 0 0 1.4-2.4l-5.1-8.6V2.8M6.6 13.2h8.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            </span>
-            <div class="hub-card-text">
-              <span class="hub-card-title"><span class="t-long">Trung tâm nghiên cứu</span><span class="t-short">Nghiên cứu</span></span>
-              <span class="hub-card-badge" id="hubBadgeLab">Sắp ra mắt</span>
-            </div>
-            <img class="hub-card-art" src="assets/mega-thumbs/687-malamar-mega.png" alt="" loading="eager" decoding="async">
-          </button>
-
-          <button type="button" class="hub-card" data-go-tab="bikip">
-            <span class="hub-card-ico ico-bikip" aria-hidden="true">
-              <svg viewBox="0 0 22 22" width="18" height="18"><path d="M5.2 3.2h10a2.2 2.2 0 0 1 2.2 2.2v13.2H7.2a2 2 0 0 1-2-2V3.2ZM5.2 16.6a2 2 0 0 1 2-2h10.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
-            </span>
-            <div class="hub-card-text">
-              <span class="hub-card-title">Bí kíp</span>
-              <span class="hub-card-badge tnum" id="hubBadgeBikip">—</span>
-            </div>
-            <img class="hub-card-art" src="assets/mega-thumbs/655-delphox-mega.png" alt="" loading="eager" decoding="async">
-          </button>
-
-          <button type="button" class="hub-card" data-go-tab="shop" data-go-shop-cat="all">
-            <span class="hub-card-ico ico-shop" aria-hidden="true">
-              <svg viewBox="0 0 22 22" width="18" height="18"><path d="M3.8 8.2h14.4l-1.1 9.6H4.9L3.8 8.2ZM7.6 8.2V6.4a3.4 3.4 0 0 1 6.8 0v1.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            </span>
-            <div class="hub-card-text">
-              <span class="hub-card-title">Cửa hàng</span>
-              <span class="hub-card-badge"><span class="t-long">Mua vật phẩm</span><span class="t-short">Mua đồ</span></span>
-            </div>
-            <img class="hub-card-art" src="assets/mega-thumbs/026-raichu-mega_x.png" alt="" loading="eager" decoding="async">
-          </button>
-
-          <button type="button" class="hub-card" data-go-tab="board">
-            <span class="hub-card-ico ico-board" aria-hidden="true">
-              <svg viewBox="0 0 22 22" width="18" height="18"><path d="M6.4 3.8h9.2v4.4a4.6 4.6 0 0 1-9.2 0V3.8ZM6.4 5.6H3.8A1.7 1.7 0 0 0 2 7.3v.5a2.9 2.9 0 0 0 2.9 2.9h1.5M15.6 5.6h2.6A1.7 1.7 0 0 1 20 7.3v.5a2.9 2.9 0 0 1-2.9 2.9h-1.5M11 12.8v4.8M7.6 18h6.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            </span>
-            <div class="hub-card-text">
-              <span class="hub-card-title">Xếp hạng</span>
-              <span class="hub-card-badge tnum" id="hubBadgeBoard">Top tuần</span>
-            </div>
-            <img class="hub-card-art" src="assets/mega-thumbs/445-garchomp-mega_z.png" alt="" loading="eager" decoding="async">
-          </button>
-
-          <button type="button" class="hub-card hub-card-featured" data-go-tab="topup">
-            <span class="hub-card-ico ico-topup" aria-hidden="true">
-              <svg viewBox="0 0 22 22" width="18" height="18"><rect x="2.8" y="5.2" width="16.4" height="11.6" rx="2.4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M2.8 9.2h16.4M6.8 13.2h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-            </span>
-            <div class="hub-card-text">
-              <span class="hub-card-title">Quyên góp</span>
-              <span id="hubTopupBadge" class="hub-card-badge badge-gold tnum"><span class="t-long">Ủng hộ đầu </span>50 xu · 20k</span>
-            </div>
-            <img class="hub-card-art" src="assets/mega-thumbs/009-blastoise-mega_y.png" alt="" loading="eager" decoding="async">
-          </button>
-        </div>
-
-        <!-- Phần 3: Điểm danh · Túi đồ · Tra cứu ở đáy -->
-        <div class="hub-codex-bar">
-          <button type="button" class="hub-codex-btn is-checkin" data-open-checkin data-event-only>
-            <svg viewBox="0 0 18 18" width="16" height="16" aria-hidden="true"><path d="M3 7.2h12v8H3zM2.2 4.6h13.6v2.6H2.2zM9 4.6v10.6M9 4.6C7.6 1.4 4 2 5 4.6M9 4.6c1.4-3.2 5-2.6 4 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>
-            <span>Điểm danh</span><i class="hub-dot" id="checkinDot" hidden title="Có quà chưa nhận"></i>
-          </button>
-          <button type="button" class="hub-codex-btn" data-go-tab="bag">
-            <svg viewBox="0 0 18 18" width="16" height="16" aria-hidden="true"><path d="M4 7.4A4 4 0 0 1 8 3.6h2a4 4 0 0 1 4 3.8v6.4a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 13.8V7.4ZM6.8 3.6V2.4h4.4v1.2M6.4 10.4h5.2v5.2H6.4zM7.4 7h3.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>
-            <span>Túi đồ</span><b class="hub-count tnum" id="hubBagCount" hidden></b>
-          </button>
-          <button type="button" class="hub-codex-btn is-challenge" data-open-challenge title="Thách đấu: tự tạo phòng đấu 1v1, đặt luật và cược xu">
-            <svg viewBox="0 0 18 18" width="16" height="16" aria-hidden="true"><path d="M2.8 2.8h2.4l7 7M2.8 2.8v2.4l7 7M15.2 2.8h-2.4l-7 7M15.2 2.8v2.4l-7 7M9.6 13.4l3.8-3.8M8.4 13.4 4.6 9.6M12.4 12.4l2.8 2.8M5.6 12.4l-2.8 2.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            <span>Thách đấu</span><b class="hub-count tnum" id="hubChlCount" hidden></b><i class="hub-dot" id="chlDot" hidden title="Có người vào phòng của bạn"></i>
-          </button>
-          <button type="button" class="hub-codex-btn is-gym" data-open-gym hidden title="Gym: 8 Gym trên bản đồ Việt Nam, ai thắng thì làm chủ">
-            <svg viewBox="0 0 18 18" width="16" height="16" aria-hidden="true"><path d="M2.6 7.2 9 2.8l6.4 4.4M4 7.4v7.4M14 7.4v7.4M2.6 14.8h12.8M7 14.8v-4h4v4M7 7.4h4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            <span>Gym</span>
-          </button>
-          <button type="button" class="hub-codex-btn" data-go-tab="shop" data-go-shop-cat="markets" title="Chợ trao đổi giữa người chơi">
-            <svg viewBox="0 0 18 18" width="16" height="16" aria-hidden="true"><path d="M3 6.2h11l-2.6-2.6M15 11.8H4l2.6 2.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            <span>Chợ</span>
-          </button>
-        </div>
-
-        <!-- Phần 4: Tag mở nhanh Hướng dẫn chơi game -->
-        <button type="button" class="hub-guide-tag" data-go-tab="codex" data-go-cx="guide" title="Xem hướng dẫn chơi game, lệnh chat, vật phẩm và cơ chế">
-          <span class="hub-guide-tag-ico" aria-hidden="true">
-            <svg viewBox="0 0 18 18" width="15" height="15"><circle cx="9" cy="9" r="7" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M6.9 6.9a2.2 2.2 0 1 1 3.2 1.9c-.7.4-1.1.8-1.1 1.6v.3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="9" cy="13.2" r="0.9" fill="currentColor"/></svg>
-          </span>
-          <span class="hub-guide-tag-label">Hướng dẫn chơi game</span>
-          <span class="hub-guide-tag-pill">Lệnh chat · Vật phẩm · Cơ chế</span>
-          <span class="hub-guide-tag-chev" aria-hidden="true">›</span>
-        </button>
+        <dialog id="homePick" class="home-menu home-pick" aria-label="Chọn Pokémon đứng ở trang chủ">
+          <div class="hp-box"><p>Chọn Pokémon</p><div class="hp-grid" id="homePickGrid"></div></div>
+          <button type="button" class="hm-close" aria-label="Đóng"></button>
+        </dialog>
       </div>
 
       <!-- 1. Hồ sơ (điểm, trận đánh, thắng/thua, thống kê & lịch sử) -->
@@ -1116,7 +1010,7 @@
     <dialog id="checkinDialog" class="detail checkin-dialog" aria-label="Điểm danh"><div id="checkinDetail"></div></dialog>
     <dialog id="championDialog" class="detail champion-dialog" aria-label="Giải đấu Pokémon Champions"><div id="championDetail"></div></dialog>
     <dialog id="challengeDialog" class="detail champion-dialog challenge-dialog" aria-label="Thách đấu"><div id="challengeDetail"></div></dialog>
-    <dialog id="gymDialog" class="detail gym-dialog" aria-label="Gym"></dialog>
+    <dialog id="gymDialog" class="detail gym-dialog" aria-label="Hội Quán"></dialog>
 
     <section id="viewMaintenance" class="card center maint-card" hidden>
       <div class="maint-ico" aria-hidden="true">
@@ -1135,20 +1029,20 @@
   </main>
   </div>
 
-  <script src="config.js?v=20261231r7"></script>
-  <script src="thumbs-3d/index.js?v=20261231r7"></script>
-  <script src="rank-medals.js?v=20261231r7"></script>
-  <script src="pvp-abilities.js?v=20261231r7"></script>
-  <script src="move-effects-catalog.js?v=20261231r7"></script>
-  <script src="bikip-catalog.js?v=20261231r7"></script>
-  <script src="mega-forms-catalog.js?v=20261231r7"></script>
-  <script src="type-chart.js?v=20261231r7"></script>
-  <script src="exp-rules.js?v=20261231r7"></script>
-  <script src="cup-bracket.js?v=20261231r7"></script>
-  <script src="rocket-shadow-catalog.js?v=20261231r7"></script>
-  <script src="christmas-catalog.js?v=20261231r7"></script>
-  <script src="game-guide.js?v=20261231r7"></script>
-  <script src="tips.js?v=20261231r7"></script>
-  <script type="module" src="app.js?v=20261231r7"></script>
+  <script src="config.js?v=20261231r8"></script>
+  <script src="thumbs-3d/index.js?v=20261231r8"></script>
+  <script src="rank-medals.js?v=20261231r8"></script>
+  <script src="pvp-abilities.js?v=20261231r8"></script>
+  <script src="move-effects-catalog.js?v=20261231r8"></script>
+  <script src="bikip-catalog.js?v=20261231r8"></script>
+  <script src="mega-forms-catalog.js?v=20261231r8"></script>
+  <script src="type-chart.js?v=20261231r8"></script>
+  <script src="exp-rules.js?v=20261231r8"></script>
+  <script src="cup-bracket.js?v=20261231r8"></script>
+  <script src="rocket-shadow-catalog.js?v=20261231r8"></script>
+  <script src="christmas-catalog.js?v=20261231r8"></script>
+  <script src="game-guide.js?v=20261231r8"></script>
+  <script src="tips.js?v=20261231r8"></script>
+  <script type="module" src="app.js?v=20261231r8"></script>
 </body>
 </html>

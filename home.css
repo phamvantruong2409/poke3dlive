@@ -1,0 +1,301 @@
+/* Trang chủ: sân nhà của người chơi. 1 Pokémon do người chơi chọn đứng trên bệ, màu và cảnh theo hệ của nó (renderHome trong app.js đặt --h-sang, --h-vua, --h-dam, --h-san).
+   Giữ nhẹ cho điện thoại yếu: không làm mờ (blur), không hoạt cảnh lặp vô hạn, ảnh nhỏ. */
+body { --h-sang: #8fb4e8; --h-vua: #2b4a86; --h-dam: #0b1a38; --h-san: none; }
+body.is-hub-home { height: 100dvh; padding: 0; overflow: hidden; }
+html.is-boot body::before, html:not(.is-warmed) body.is-hub-home::before, body.is-hub-home::after, body.is-hub-home .bg-grid { display: none; } /* trang chủ có sân riêng: tranh nền chung để sau khi trang chủ hiện xong mới tải */
+body.is-hub-home::before { height: 100dvh; }
+body.is-hub-home .portal-shell { position: relative; display: flex; flex-direction: column; height: 100dvh; max-width: none !important; margin: 0; padding: 0; border: 0; border-radius: 0; background: var(--h-dam); box-shadow: none; }
+body.is-hub-home #app, body.is-hub-home #viewProfile { flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 0; padding: 0; }
+
+/* ---- Thanh trên: thẻ huấn luyện viên bên trái, xu và chuông bên phải, nổi thẳng trên sân */
+.top-name { display: none; }
+body.is-hub-home .topbar { position: absolute; inset: 0 0 auto; margin: 0; padding: 8px 10px; border: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; pointer-events: none; }
+body.is-hub-home .topbar .top { padding: 0; gap: 8px; }
+body.is-hub-home .brand { flex: 0 1 auto; min-width: 0; }
+body.is-hub-home .topbar button { pointer-events: auto; }
+body.is-hub-home .brand-badge, body.is-hub-home .brand-name, body.is-hub-home #who, body.is-hub-home #onlineBadge { display: none; }
+body.is-hub-home .top-avatar { position: relative; isolation: isolate; flex: 0 1 auto; gap: 8px; min-width: 0; margin: 0; padding: 0 18px 0 0; border-radius: 6px; }
+body.is-hub-home .top-avatar-slot { flex: none; }
+body.is-hub-home .top-avatar::before { content: ''; position: absolute; inset: 6px 0 6px 26px; z-index: -1; border-radius: 6px; background: #fff; box-shadow: 0 3px 0 rgba(4, 12, 28, 0.6); transform: skewX(-10deg); }
+body.is-hub-home .top-avatar .rank-avatar-wrap { width: 64px; height: 64px; margin: -6px 0 -8px -4px; }
+body.is-hub-home .top-name { display: grid; flex: 0 1 auto; min-width: 0; max-width: 128px; text-align: left; }
+.top-name > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.top-name b { color: #0b1a33; font: 800 15px/1.3 var(--font-display); }
+.top-name small { color: #45556f; font-size: 11.5px; font-weight: 600; line-height: 1.25; }
+body.is-hub-home .top-right { gap: 9px; }
+body.is-hub-home .coin-badge { position: relative; isolation: isolate; min-height: 38px; padding: 0 13px; border: 0; background: none; box-shadow: none; color: #fff; font: 800 15px/1 var(--font-display); }
+body.is-hub-home .coin-badge::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 6px; background: rgba(6, 14, 30, 0.84); transform: skewX(-10deg); }
+body.is-hub-home .coin-badge .coin-svg { width: 18px; height: 18px; }
+body.is-hub-home .coin-label { display: none; }
+body.is-hub-home .nt-bell { width: 40px; height: 40px; }
+body.is-hub-home .nt-pop { right: 0; }
+body.is-hub-home .nt-pop::before { right: 14px; }
+
+body.is-hub-home #profileLoadStatus { position: absolute; inset: 78px 12px auto; z-index: 20; margin: 0; } /* báo lỗi tải hồ sơ: nổi trên sân, dưới thanh trên */
+
+/* Vào mục không khựng (warmHome trong app.js): từng mục được vẽ trước ngay dưới sân, sân che kín nên không ai thấy. Bấm vào mục nào thì nút lún xuống ngay */
+.is-warm { position: fixed !important; inset: 0 max(10px, 50% - 490px) !important; z-index: -1 !important; margin: 0 !important; overflow: hidden !important; contain: strict; pointer-events: none; will-change: transform; }
+dialog.is-warm { display: block; }
+.home .is-wait, .home .vs:active, .home-dock > button:active:not(.home-ball) { transform: translateY(3px) !important; }
+
+/* Báo "Đã có bản cập nhật mới" (poke3dlive.html): 1 dòng; ở trang chủ thì nằm dưới thanh trên để không đè nút */
+#pkmUpdateNotice { width: max-content; }
+body.is-hub-home #pkmUpdateNotice { top: 84px; bottom: auto !important; }
+
+/* ---- Khung chung */
+.home { position: relative; flex: 1; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto auto; overflow: hidden; }
+.home[hidden] { display: none; }
+.home button { -webkit-tap-highlight-color: transparent; }
+.home :focus-visible, .home-menu :focus-visible { outline: 3px solid #fff; outline-offset: -4px; }
+
+.home-stage { --be: 74px; --chan: 76px; --dinh: 60px; --bong: min(46vw, 34vh); position: relative; isolation: isolate; height: 100%; background: var(--h-dam); overflow: hidden; } /* cỡ bệ, chỗ đặt chân, khoảng hở trên đầu, bóng khi chưa có Pokémon */
+.home-scene { position: absolute; inset: 0; z-index: -2; background: var(--h-san) 50% 50% / cover no-repeat; }
+.home-scene::after { content: ''; position: absolute; inset: 0; background: linear-gradient(rgba(4, 10, 24, 0.55), rgba(4, 10, 24, 0) 30%, rgba(4, 10, 24, 0) 66%, rgba(4, 10, 24, 0.5)); }
+
+/* Pokémon người chơi chọn: chân đứng giữa bệ tròn, bệ cùng kiểu với bệ trong Gym */
+.home-mon, .home-mon:hover:not(:disabled), .home-mon:active:not(:disabled) { position: absolute; z-index: 2; left: 50%; bottom: var(--chan); width: 94%; height: calc(100% - var(--chan) - var(--dinh)); padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; opacity: 1; transform: translateX(-50%); cursor: pointer; }
+.home-mon:disabled { opacity: 1; cursor: default; }
+.home-mon::before { content: ''; position: absolute; left: 50%; bottom: calc(var(--be) * -0.42); width: min(100%, var(--be) * 4.7); height: var(--be); border: 2px solid rgba(255, 255, 255, 0.92); border-radius: 50%; background: radial-gradient(closest-side, #fff 0 18%, var(--h-sang) 19% 56%, var(--h-vua) 57%); box-shadow: 0 7px 0 -1px var(--h-dam), 0 14px 16px rgba(0, 0, 0, 0.45); transform: translateX(-50%); }
+.home-mon img { position: relative; display: block; width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; }
+.home-mon:active:not(:disabled) img { transform: scale(0.97); transform-origin: 50% 100%; }
+.home-mon.is-none img { position: absolute; left: calc(50% - var(--bong) / 2); bottom: 0; width: var(--bong); height: var(--bong); }
+.home:not(.is-in) .home-mon img { visibility: hidden; }
+
+/* Hai tấm chéo chân sân: Đội hình (6 bóng = số con trong Túi, kho đầy thì hiện cảnh báo đỏ) và Chọn Pokémon */
+.home-go, .home-go:hover:not(:disabled), .home-go:active:not(:disabled) { position: absolute; z-index: 3; left: 14px; bottom: 9px; isolation: isolate; display: grid; gap: 3px; padding: 6px 15px 7px 14px; border: 0; border-radius: 0; background: none; box-shadow: none; color: #0b1a33; font: 800 15px/1.25 var(--font-display); text-align: left; white-space: nowrap; cursor: pointer; }
+.home-go::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 5px; background: #fff; box-shadow: 0 3px 0 rgba(4, 12, 28, 0.6); transform: skewX(-10deg); }
+.home-go:active::before { transform: translateY(2px) skewX(-10deg); box-shadow: 0 1px 0 rgba(4, 12, 28, 0.6); }
+.home-go i { position: relative; width: 84px; height: 12px; background: radial-gradient(circle closest-side, #c3ccd9 0 84%, rgba(195, 204, 217, 0) 100%) 0 0 / 14px 12px; }
+.home-go i::before { content: ''; position: absolute; inset: 0 auto 0 0; width: calc(var(--n, 0) * 14px); background: url("assets/shop/poke-ball.svg") 0 0 / 14px 12px space; }
+.home-go.is-full { color: #fff; }
+.home-go.is-full::before { background: #d31f34; }
+.home-go.is-full i { display: none; }
+.home-go.is-pick, .home-go.is-pick:hover:not(:disabled), .home-go.is-pick:active:not(:disabled) { left: auto; right: 14px; bottom: 23px; padding: 11px 15px 12px 14px; color: #fff; font-size: 14px; }
+.home-go.is-pick::before { background: rgba(6, 14, 30, 0.88); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.4); }
+.home-go[hidden], .home-new[hidden] { display: none; }
+.home-new { position: absolute; z-index: 3; left: 50%; bottom: calc(var(--chan) + var(--bong) + 14px); isolation: isolate; padding: 8px 18px; color: #fff; font: 800 16px/1.3 var(--font-display); white-space: nowrap; transform: translateX(-50%); }
+.home-new::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 5px; background: rgba(6, 14, 30, 0.88); transform: skewX(-10deg); }
+
+/* ---- Khối màu cắt chéo dưới sân: sự kiện + sàn đấu */
+.home-low { position: relative; z-index: 8; display: grid; gap: 10px; margin-top: -22px; padding: 30px 0 30px; background: linear-gradient(var(--h-vua), var(--h-dam)); clip-path: polygon(0 22px, 100% 0, 100% 100%, 0 100%); }
+
+.home-ev { position: relative; height: 68px; margin: 0 16px; overflow: hidden; border-radius: 7px; background: #0a1a33; transform: skewX(-8deg); touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.ev-slides { position: relative; width: 100%; height: 100%; }
+.ev-slide, .ev-slide:hover:not(:disabled) { position: absolute; inset: 0; display: grid; align-content: center; justify-items: start; gap: 2px; width: 100%; height: 100%; padding: 0 0 6px 24px; border: 0; border-radius: 0; background: linear-gradient(90deg, var(--c1), var(--c2) 60%); color: #fff; text-align: left; visibility: hidden; will-change: transform; cursor: pointer; box-shadow: none; }
+.ev-slide > * { transform: skewX(8deg); }
+.ev-slide > .ev-art { position: absolute; inset: 0 -14px 0 46%; overflow: hidden; border-left: 3px solid #fff; transform: none; }
+.ev-art img { display: block; width: calc(100% + 24px); max-width: none; height: 100%; margin-left: -10px; object-fit: cover; transform: skewX(8deg); }
+.ev-t { font: 800 20px/1.1 var(--font-display); text-transform: uppercase; white-space: nowrap; }
+.ev-s { font-size: 12.5px; font-weight: 600; line-height: 1.35; white-space: nowrap; }
+.ev-slide > .ev-go { position: absolute; right: 12px; bottom: 9px; padding: 3px 10px; border-radius: 4px; background: #fde047; color: #241a00; font: 800 13px/1.4 var(--font-display); white-space: nowrap; transform: none; }
+.ev-go > * { display: inline-block; transform: skewX(8deg); }
+.ev-go.is-joined { background: #22a35a; color: #fff; }
+.ev-go:empty, .ev-go[hidden] { display: none; }
+.ev-dots { position: absolute; z-index: 3; left: 22px; bottom: 6px; display: flex; gap: 4px; }
+.ev-dot { width: 12px; height: 3px; padding: 0; border: 0; border-radius: 2px; background: rgba(255, 255, 255, 0.42); }
+.ev-dot.is-active { background: #fff; }
+
+/* Bục vinh danh 3 người đứng đầu tuần trước */
+.is-honor::before { content: ''; position: absolute; inset: 0; background: conic-gradient(from -52deg at 73% 118%, transparent 0 9deg, rgba(253, 224, 71, 0.26) 9deg 18deg, transparent 18deg 30deg, rgba(253, 224, 71, 0.2) 30deg 42deg, transparent 42deg 56deg, rgba(253, 224, 71, 0.26) 56deg 66deg, transparent 66deg 82deg, rgba(253, 224, 71, 0.2) 82deg 94deg, transparent 94deg); }
+.ev-podium { position: absolute; inset: 0 14px 0 46%; display: flex; align-items: flex-end; justify-content: center; gap: 4px; }
+.ev-podium > span { position: relative; display: grid; justify-items: center; flex: 0 1 62px; min-width: 0; }
+.ev-podium .av { position: relative; z-index: 1; width: 36px; height: 36px; border: 2px solid var(--m); border-radius: 50%; background: #1b2150; color: #fff; font-size: 14px; }
+.ev-podium .p1 .av { width: 42px; height: 42px; }
+.ev-podium i { display: block; width: 100%; margin-top: -3px; background: linear-gradient(var(--m), var(--m2)); color: #231a00; font: 800 13px/1.15 var(--font-display); text-align: center; }
+.ev-podium small { display: none; }
+.ev-podium .p1 { --m: #ffd84d; --m2: #c98a12; } .ev-podium .p2 { --m: #dfe7f1; --m2: #8b9ab0; } .ev-podium .p3 { --m: #eda06a; --m2: #a4562a; }
+.ev-podium .p1 i { height: 20px; } .ev-podium .p2 i { height: 14px; } .ev-podium .p3 i { height: 14px; }
+
+.home-vs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 7px; margin: 0 -14px; }
+.vs, .vs:hover:not(:disabled) { position: relative; isolation: isolate; display: flex; align-items: center; justify-content: center; gap: 9px; min-height: 64px; padding: 0 20px 6px; border: 0; background: none; color: #fff; font: 800 21px/1.1 var(--font-display); text-transform: uppercase; white-space: nowrap; box-shadow: none; transform: none; cursor: pointer; }
+.vs[hidden] { display: none; }
+.vs::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 7px; background: linear-gradient(#f0394a 0 50%, #d31f34 50%); box-shadow: 0 4px 0 #7c0f1d; transform: skewX(-12deg); }
+.vs.is-lab::before { background: linear-gradient(#12a594 0 50%, #0b8577 50%); box-shadow: 0 4px 0 #064a43; }
+.vs > span { transform: skewX(-8deg); }
+.vs > svg { flex: none; width: 32px; height: 32px; }
+.vs > img { flex: none; width: 52px; height: 52px; margin: -8px 0; filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.4)); }
+.vs > b { position: absolute; top: 5px; right: 34px; min-width: 20px; padding: 1px 6px; border-radius: 9px; background: #fff; color: #b3152a; font: 800 12px/1.4 var(--font-sans); text-align: center; }
+.vs > i, .home-dot { position: absolute; width: 14px; height: 14px; border: 2px solid #fff; border-radius: 50%; background: #fde047; }
+.vs > i { top: 6px; right: 34px; }
+.vs > [hidden], .home-dot[hidden] { display: none; }
+
+/* ---- Thanh Poké Ball: đai đen cong, nút tròn ở giữa, nửa dưới trắng */
+.home-dock { position: relative; z-index: 9; will-change: transform; display: grid; grid-template-columns: 1fr 1fr 96px 1fr 1fr; margin-top: -14px; padding: 10px 6px calc(8px + env(safe-area-inset-bottom)); border-radius: 50% 50% 0 0 / 26px 26px 0 0; background: linear-gradient(#fff, #dde4ee); box-shadow: 0 -9px 0 #101726; }
+.home-dock > button, .home-dock > button:hover:not(:disabled) { position: relative; display: grid; justify-items: center; align-content: end; gap: 3px; min-height: 62px; padding: 0 2px 3px; border: 0; background: none; color: #0b1a33; font: 700 13px/1.25 var(--font-display); white-space: nowrap; box-shadow: none; transform: none; cursor: pointer; }
+.home-dock > button:nth-child(1), .home-dock > button:nth-child(5) { padding-top: 6px; }
+.home-dock svg { width: 30px; height: 30px; color: var(--h-vua); }
+.home-ball > i { position: absolute; left: 50%; top: -52px; width: 88px; height: 88px; border: 9px solid #101726; border-radius: 50%; background: radial-gradient(closest-side, #fff 0 52%, #9aa7ba 53% 60%, #fff 61%); box-shadow: inset 0 -5px 8px rgba(20, 40, 80, 0.22), 0 4px 0 rgba(16, 23, 38, 0.25); transform: translateX(-50%); transition: transform 160ms; }
+.home-ball:active > i { transform: translateX(-50%) scale(0.93); }
+.home-dock .home-dot { top: -46px; left: calc(50% + 26px); width: 17px; height: 17px; background: #ef2d3f; }
+
+/* ---- Bảng "Thêm": bấm nút Poké Ball thì các công cụ còn lại trượt ra */
+dialog.home-menu { position: fixed; inset: 0; width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; background: none; color: #0b1a33; overflow: hidden; }
+dialog.home-menu::backdrop { background: rgba(4, 10, 24, 0.88); }
+.hm-list { position: absolute; left: 50%; bottom: calc(150px + env(safe-area-inset-bottom)); display: grid; gap: 9px; width: min(320px, calc(100vw - 72px)); transform: translateX(-50%); }
+.hm-list > button, .hm-list > button:hover:not(:disabled) { position: relative; isolation: isolate; display: flex; align-items: center; gap: 16px; min-height: 56px; margin-left: calc((2.5 - var(--i)) * 8px); margin-right: calc((var(--i) - 2.5) * 8px); padding: 0 18px 0 16px; border: 0; background: none; color: #0b1a33; font: 800 21px/1.1 var(--font-display); text-align: left; box-shadow: none; transform: none; cursor: pointer; }
+.hm-list > button::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 8px; background: linear-gradient(90deg, var(--h-sang) 0 56px, #fff 56px); box-shadow: 0 4px 0 rgba(4, 12, 28, 0.6); transform: skewX(-9deg); }
+.hm-list > button:hover::before, .hm-list > button:focus-visible::before { background: linear-gradient(90deg, var(--h-vua) 0 56px, var(--h-sang) 56px); }
+.hm-list svg { flex: none; width: 27px; height: 27px; }
+.hm-list small[hidden] { display: none; }
+.hm-list .home-dot { right: 16px; top: 21px; background: #ef2d3f; }
+.hm-list small { margin-left: auto; color: #45556f; font: 700 14px/1 var(--font-sans); }
+.hm-list > .is-quiet, .hm-list > .is-quiet:hover:not(:disabled) { min-height: 42px; font-size: 16px; color: #fff; }
+.hm-list > .is-quiet::before { background: #3a4a68; box-shadow: none; }
+.hm-close { position: absolute; left: 50%; bottom: calc(33px + env(safe-area-inset-bottom)); width: 88px; height: 88px; padding: 0; border: 9px solid #101726; border-radius: 50%; background: radial-gradient(closest-side, var(--h-sang) 0 52%, #101726 53% 60%, #fff 61%); transform: translateX(-50%); color: #101726; cursor: pointer; }
+.hm-close::before, .hm-close::after { content: ''; position: absolute; left: 50%; top: 50%; width: 26px; height: 5px; border-radius: 3px; background: #101726; transform: translate(-50%, -50%) rotate(45deg); }
+.hm-close::after { transform: translate(-50%, -50%) rotate(-45deg); }
+.hm-online { margin: 0 0 2px; color: #dbe5f2; font-size: 14px; font-weight: 600; text-align: center; }
+.hm-online b { color: #7ee08a; }
+.hm-online[hidden] { display: none; }
+
+/* ---- Bảng chọn Pokémon: hộp như Box của máy PC */
+.hp-box { position: absolute; left: 50%; top: calc(14px + env(safe-area-inset-top)); bottom: calc(138px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; justify-content: flex-end; width: min(720px, calc(100vw - 20px)); transform: translateX(-50%); }
+.hp-box p { position: relative; isolation: isolate; align-self: center; margin: 0 0 -14px; padding: 8px 30px; color: #0b1a33; font: 800 19px/1.3 var(--font-display); }
+.hp-box p::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 7px; background: #fff; box-shadow: 0 4px 0 rgba(4, 12, 28, 0.6); transform: skewX(-10deg); }
+.hp-grid { flex: 0 1 auto; min-height: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 6px; padding: 26px 10px 12px; border: 4px solid #fff; border-radius: 14px; background: linear-gradient(var(--h-vua), var(--h-dam)); overflow-y: auto; overscroll-behavior: contain; }
+.hp-grid > button, .hp-grid > button:hover:not(:disabled) { display: block; aspect-ratio: 1; padding: 2px; border: 2px solid transparent; border-radius: 10px; background: rgba(255, 255, 255, 0.14); box-shadow: none; transform: none; cursor: pointer; }
+.hp-grid > button:hover:not(:disabled), .hp-grid > button:focus-visible { background: rgba(255, 255, 255, 0.34); }
+.hp-grid > .is-on, .hp-grid > .is-on:hover:not(:disabled) { border-color: #fff; background: var(--h-sang); }
+.hp-grid img { display: block; width: 100%; height: 100%; object-fit: contain; }
+
+/* ---- Điện thoại */
+@media (max-width: 599px) {
+  .vs.is-lab, .vs.is-lab:hover:not(:disabled) { padding: 0 24px 6px 16px; font-size: 19px; }
+}
+@media (max-width: 380px) {
+  body.is-hub-home .top-avatar .rank-avatar-wrap { width: 58px; height: 58px; }
+  body.is-hub-home .top-avatar::before { left: 22px; }
+  body.is-hub-home .top-avatar { gap: 5px; padding-right: 13px; }
+  body.is-hub-home .coin-badge { padding: 0 10px; font-size: 14px; }
+  .top-name b { font-size: 14px; }
+  .vs, .vs:hover:not(:disabled) { gap: 7px; padding-left: 24px; font-size: 18.5px; }
+  .vs.is-lab, .vs.is-lab:hover:not(:disabled) { gap: 5px; padding-left: 14px; font-size: 16.5px; }
+  .vs > svg { width: 27px; height: 27px; }
+  .ev-t { font-size: 18px; }
+  .home-dock > button, .home-dock > button:hover:not(:disabled) { font-size: 12.5px; }
+}
+@media (max-width: 335px) {
+  body.is-hub-home .top-name, body.is-hub-home .top-avatar::before { display: none; }
+  .vs > svg { display: none; }
+}
+
+/* ---- Máy tính bảng dựng dọc */
+@media (min-width: 600px) and (max-aspect-ratio: 11/10) {
+  body.is-hub-home .topbar { padding: 14px 20px; }
+  .home-stage { --be: 118px; --chan: 104px; --dinh: 84px; }
+  .home-new { font-size: 22px; }
+  .home-go, .home-go:hover:not(:disabled), .home-go:active:not(:disabled) { left: 28px; bottom: 14px; padding: 9px 22px 10px 20px; font-size: 20px; }
+  .home-go.is-pick, .home-go.is-pick:hover:not(:disabled), .home-go.is-pick:active:not(:disabled) { right: 28px; bottom: 32px; padding: 11px 22px 12px 20px; font-size: 19px; }
+  .hp-grid { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 9px; padding: 32px 14px 16px; }
+  .home-ev { height: 104px; margin: 0 28px; }
+  .ev-t { font-size: 32px; } .ev-s { font-size: 17px; } .ev-slide, .ev-slide:hover:not(:disabled) { padding-left: 38px; }
+  .ev-slide > .ev-go { right: 24px; bottom: 16px; padding: 5px 14px; font-size: 17px; }
+  .ev-dots { left: 34px; }
+  .ev-podium .av { width: 54px; height: 54px; } .ev-podium .p1 .av { width: 62px; height: 62px; }
+  .vs, .vs:hover:not(:disabled) { min-height: 88px; font-size: 31px; }
+  .vs > svg { width: 44px; height: 44px; } .vs > img { width: 76px; height: 76px; }
+  .home-dock { grid-template-columns: 1fr 1fr 130px 1fr 1fr; border-radius: 50% 50% 0 0 / 40px 40px 0 0; }
+  .home-dock > button, .home-dock > button:hover:not(:disabled) { min-height: 78px; font-size: 16.5px; }
+  .home-dock svg { width: 38px; height: 38px; }
+}
+
+/* ---- Màn hình ngang: sân phủ cả trang, sự kiện bên trái, sàn đấu bên phải */
+@media (min-width: 600px) and (min-aspect-ratio: 11/10) {
+  .home { grid-template-rows: minmax(0, 1fr) auto; }
+  .home-stage { grid-area: 1 / 1; height: calc(100% + 44px); }
+  .home-low { display: contents; }
+  .home-dock { grid-area: 2 / 1; }
+  .home-ev, .home-vs { grid-area: 1 / 1; z-index: 8; align-self: end; }
+  .home-vs { justify-self: end; grid-auto-flow: row; }
+}
+/* Điện thoại xoay ngang: màn rất thấp */
+@media (min-width: 600px) and (min-aspect-ratio: 11/10) and (max-height: 480px) {
+  .home-stage { --be: 44px; --chan: 80px; --dinh: 20px; }
+  .home-mon, .home-mon:hover:not(:disabled), .home-mon:active:not(:disabled) { width: 40%; }
+  .home-new { font-size: 14px; }
+  .home-go, .home-go:hover:not(:disabled), .home-go:active:not(:disabled) { left: 26px; bottom: 134px; padding: 4px 13px 5px 12px; font-size: 14px; }
+  .home-go.is-pick, .home-go.is-pick:hover:not(:disabled), .home-go.is-pick:active:not(:disabled) { left: 146px; right: auto; bottom: 134px; padding: 11px 13px 12px; font-size: 13px; }
+  .home-ev { width: min(290px, 38vw); height: 58px; margin: 0 0 20px 20px; }
+  .ev-t { font-size: 16px; } .ev-slide, .ev-slide:hover:not(:disabled) { padding-left: 18px; }
+  .home-vs { width: min(230px, 30vw); gap: 8px; margin: 0 -14px 20px 0; }
+  .vs, .vs:hover:not(:disabled) { min-height: 46px; padding: 0 26px 3px 14px; font-size: 17px; }
+  .vs > svg { width: 24px; height: 24px; } .vs > img { width: 42px; height: 42px; }
+  .home-dock { grid-template-columns: 1fr 110px 110px 90px 110px 110px 1fr; margin-top: 0; padding: 4px 0 5px; border-radius: 50% 50% 0 0 / 14px 14px 0 0; box-shadow: 0 -6px 0 #101726; }
+  .home-dock > button:nth-child(1) { grid-column: 2; }
+  .home-dock > button, .home-dock > button:hover:not(:disabled), .home-dock > button:nth-child(n) { min-height: 42px; padding: 0 0 2px; gap: 1px; font-size: 12px; }
+  .home-dock svg { width: 22px; height: 22px; }
+  .home-ball > i { top: -34px; width: 58px; height: 58px; border-width: 6px; }
+  .home-dock .home-dot { top: -32px; left: calc(50% + 16px); }
+  .hm-list { bottom: 66px; grid-template-columns: 1fr 1fr; width: min(560px, 90vw); }
+  .hm-list > button, .hm-list > button:hover:not(:disabled) { min-height: 48px; margin: 0; font-size: 18px; }
+  .hm-online { grid-column: 1 / -1; }
+  .hm-close { bottom: 8px; width: 50px; height: 50px; border-width: 5px; }
+}
+/* Máy tính, máy tính bảng xoay ngang */
+@media (min-width: 600px) and (min-aspect-ratio: 11/10) and (min-height: 481px) {
+  body.is-hub-home .topbar { padding: 14px 26px; }
+  body.is-hub-home .top-avatar .rank-avatar-wrap { width: 78px; height: 78px; }
+  body.is-hub-home .top-name { max-width: 240px; padding-right: 8px; }
+  .top-name b { font-size: 19px; } .top-name small { font-size: 13.5px; }
+  body.is-hub-home .coin-badge { min-height: 44px; padding: 0 18px; font-size: 18px; }
+  body.is-hub-home .nt-bell { width: 46px; height: 46px; }
+
+  .home-stage { --be: clamp(96px, 12vh, 150px); --chan: 112px; --dinh: 40px; }
+  .home-mon, .home-mon:hover:not(:disabled), .home-mon:active:not(:disabled) { width: min(48%, 1000px); }
+  .home-new { padding: 11px 26px; font-size: 22px; }
+  .home-go, .home-go:hover:not(:disabled), .home-go:active:not(:disabled) { left: calc(50% - min(25%, 390px)); bottom: 62px; padding: 9px 24px 11px 21px; font-size: 19px; }
+  .home-go.is-pick, .home-go.is-pick:hover:not(:disabled), .home-go.is-pick:active:not(:disabled) { left: calc(50% + min(9%, 160px)); right: auto; bottom: 62px; padding: 12px 24px 13px 22px; font-size: 18px; }
+  .home-go:hover::before { background: var(--h-sang); }
+  .home-go.is-full:hover::before { background: #b5142a; }
+  .home-go.is-pick:hover::before { background: var(--h-vua); }
+  .hp-box { top: 40px; bottom: 190px; }
+  .hp-box p { padding: 11px 44px; font-size: 26px; }
+  .hp-grid { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 9px; padding: 34px 16px 18px; }
+
+  /* Áp phích sự kiện dựng chéo bên trái */
+  .home-ev { width: clamp(180px, min(19vw, 38vh), 340px); height: auto; aspect-ratio: 3 / 4; margin: 0 0 52px 54px; border: 4px solid #fff; border-radius: 12px; box-shadow: 0 7px 0 rgba(4, 12, 28, 0.65), 0 18px 30px rgba(0, 0, 0, 0.45); transform: skewX(-6deg); }
+  .ev-slide, .ev-slide:hover:not(:disabled) { align-content: end; gap: 2px; padding: 0 0 24px 22px; }
+  .ev-slide > * { z-index: 1; transform: skewX(6deg); }
+  .ev-slide > .ev-art { z-index: 0; inset: 0 -30px 26%; border: 0; }
+  .ev-art::after { content: ''; position: absolute; inset: 0; background: linear-gradient(172deg, transparent 85%, #fff 85.3% 86.6%, var(--c1) 86.9%); }
+  .ev-art img { width: 100%; height: 100%; margin: 0; transform: skewX(6deg) scale(1.06); }
+  .ev-t { font-size: clamp(20px, min(2.2vw, 3.6vh), 36px); }
+  .ev-s { font-size: clamp(13px, 1.7vh, 16px); }
+  .ev-slide > .ev-go { z-index: 2; right: 14px; bottom: calc(26% + 19px); padding: 4px 12px; font-size: clamp(13px, 1.7vh, 16px); }
+  .ev-dots { left: 20px; bottom: 11px; gap: 6px; } .ev-dot { width: 20px; height: 4px; }
+  .is-honor::before { background: conic-gradient(from -80deg at 50% 76%, transparent 0 14deg, rgba(253, 224, 71, 0.26) 14deg 28deg, transparent 28deg 48deg, rgba(253, 224, 71, 0.2) 48deg 62deg, transparent 62deg 74deg, rgba(253, 224, 71, 0.3) 74deg 88deg, transparent 88deg 102deg, rgba(253, 224, 71, 0.2) 102deg 116deg, transparent 116deg 134deg, rgba(253, 224, 71, 0.26) 134deg 148deg, transparent 148deg); }
+  .ev-podium { inset: 16px 10px 31%; gap: 6px; }
+  .ev-podium > span { flex: 1 1 0; }
+  .ev-podium .av { width: 58px; height: 58px; border-width: 3px; font-size: 21px; } .ev-podium .p1 .av { width: 78px; height: 78px; font-size: 27px; }
+  .ev-podium small { display: block; order: -1; max-width: 100%; margin-bottom: 4px; overflow: hidden; color: #fff; font-size: 12px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+  .ev-podium i { margin-top: -5px; font-size: 26px; line-height: 1.5; } .ev-podium .p1 i { height: clamp(60px, 9vh, 92px); } .ev-podium .p2 i { height: clamp(44px, 6.4vh, 64px); } .ev-podium .p3 i { height: clamp(34px, 4.6vh, 46px); line-height: 1.35; }
+
+  /* Sàn đấu: hai tấm lớn cắt chéo bên phải */
+  .home-vs { gap: 16px; width: clamp(286px, 25vw, 420px); margin: 0 -26px 62px 0; }
+  .vs, .vs:hover:not(:disabled) { justify-content: flex-start; gap: 18px; min-height: clamp(84px, 11vh, 128px); padding: 0 44px 6px 32px; font-size: clamp(24px, 2.2vw, 38px); }
+  .vs:not(.is-lab) { left: -26px; }
+  .vs.is-lab, .vs.is-lab:hover:not(:disabled) { gap: 12px; padding: 0 40px 6px 24px; font-size: clamp(21px, 2vw, 36px); }
+  .vs::before { border-radius: 10px; border: 3px solid #fff; box-shadow: 0 7px 0 #7c0f1d, 0 16px 26px rgba(0, 0, 0, 0.42); }
+  .vs.is-lab::before { box-shadow: 0 7px 0 #064a43, 0 16px 26px rgba(0, 0, 0, 0.42); }
+  .vs > svg { width: 52px; height: 52px; }
+  .vs > img { width: 104px; height: 104px; margin: -26px -8px -14px -16px; }
+  .vs > b, .vs > i { right: 52px; top: 10px; }
+
+  .home-dock { grid-template-columns: 1fr 150px 150px 150px 150px 150px 1fr; margin-top: 0; padding: 12px 0 12px; border-radius: 50% 50% 0 0 / 40px 40px 0 0; box-shadow: 0 -12px 0 #101726; }
+  .home-dock > button:nth-child(1) { grid-column: 2; }
+  .home-dock > button, .home-dock > button:hover:not(:disabled) { min-height: 74px; font-size: 16px; }
+  .home-dock svg { width: 36px; height: 36px; }
+  .home-dock > button:hover svg { transform: translateY(-3px); }
+  .home-ball > i { top: -72px; width: 116px; height: 116px; border-width: 12px; }
+  .home-dock .home-dot { top: -62px; left: calc(50% + 34px); width: 22px; height: 22px; }
+  .hm-list { bottom: 176px; width: 380px; }
+  .hm-close { bottom: 44px; width: 116px; height: 116px; border-width: 12px; }
+}
+
+/* Pokémon bước ra bệ, các mục trong bảng "Thêm" trượt vào: chạy 1 lần rồi thôi */
+@media (prefers-reduced-motion: no-preference) {
+  .home.is-new .home-mon img { animation: home-in 420ms cubic-bezier(0.2, 1.2, 0.4, 1) backwards; }
+  .home-menu[open] .hm-list > button { animation: hm-in 220ms cubic-bezier(0.2, 0.9, 0.3, 1) backwards; animation-delay: calc((6 - var(--i)) * 28ms); }
+}
+@keyframes home-in { from { opacity: 0; transform: translateY(26px) scale(0.86); } }
+@keyframes hm-in { from { opacity: 0; transform: translateX(70px); } }

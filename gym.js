@@ -26,9 +26,9 @@ const POLL_MS = 20000;
 
 // ctx: phần dùng chung của app.js (loadGym) + map: gym-map.js + first: lần hỏi gym_status đầu tiên, gửi sẵn trong lúc tải.
 export function createGym(ctx) {
-  const { dialog, map, rpc, esc, n0, monArt, typeIcon, avatarHtml, askConfirm, errText, giftItems, TYPE_VI } = ctx;
+  const { dialog, map, rpc, warm, esc, n0, monArt, typeIcon, avatarHtml, askConfirm, errText, giftItems, TYPE_VI } = ctx;
   let { first } = ctx;
-  const blank = () => ({ data: null, sel: 0, tab: 'gym', pick: null, busy: false, msg: '', ok: false });
+  const blank = () => ({ data: null, at: 0, sel: 0, tab: 'gym', pick: null, busy: false, msg: '', ok: false });
   const st = { id: '', ...blank() };
   let timer = 0;
   let behind = []; // hoạt cảnh lặp mãi của trang phía sau, dừng lại trong lúc xem Gym
@@ -86,7 +86,7 @@ export function createGym(ctx) {
       <img fetchpriority="high" srcset="${map.srcset}" sizes="(max-width: 860px) min(520px, calc(100vw - 14px)), 608px" src="${map.img}" width="${map.w}" height="${map.h}" alt="Bản đồ Việt Nam với 8 Gym" decoding="async">
       <svg viewBox="${map.viewBox}" aria-hidden="true">${Object.entries(map.regions).map(([id, d]) => `<path class="gy-region" data-gy-sel="${id}" d="${d}" style="--tint:${GYM_PLATES[id].tint}"/>`).join('')}${lines}</svg>
       ${[['Hoàng Sa', map.seas.hoangSa], ['Trường Sa', map.seas.truongSa]].map(([n, [x, y]]) => `<span class="gy-sea" style="left:${x}%;top:${y}%">Quần đảo<br>${n}</span>`).join('')}
-      <div class="gy-title"><h2>Gym</h2><p data-gy-badges></p><div class="gy-set" data-gy-set></div></div>
+      <div class="gy-title"><h2>Hội Quán</h2><p data-gy-badges></p><div class="gy-set" data-gy-set></div></div>
       <div data-gy-plates></div>
     </div>
     <div class="gy-side"></div>
@@ -94,6 +94,7 @@ export function createGym(ctx) {
   const root = dialog.querySelector('.gy');
   const side = root.querySelector('.gy-side');
 
+  new Image().src = 'assets/gym/huy-hieu/nho.webp'; // dải 8 huy hiệu nhỏ (nền CSS) có sẵn trước khi vẽ
   let [toned, drawn] = [0, null]; // Gym đang tô màu, dữ liệu đã vẽ lên bản đồ: không đổi thì không vẽ lại
   function renderMap() {
     const d = st.data;
@@ -178,8 +179,7 @@ export function createGym(ctx) {
   function queueTab() {
     const { queue, queueTotal } = st.data;
     if (!queue.length) return '<p class="cp-empty">Chưa ai đăng ký. Bạn đăng ký bây giờ sẽ được đánh đầu tiên!</p>';
-    return `<p class="gy-hint">Ai đăng ký trước đánh trước, tính chung cả 8 Gym.</p>
-      <ol class="gy-queue">${queue.map((q, i) => `<li class="${isMe(q.who) ? 'is-me' : ''}${q.status === 'live' ? ' is-live' : ''}" style="${tone(q.gym)}"><i class="tnum">${i + 1}</i>${avatarHtml(q.who.name, q.who.avatar)}
+    return `<ol class="gy-queue">${queue.map((q, i) => `<li class="${isMe(q.who) ? 'is-me' : ''}${q.status === 'live' ? ' is-live' : ''}" style="${tone(q.gym)}"><i class="tnum">${i + 1}</i>${avatarHtml(q.who.name, q.who.avatar)}
         <div><b>${esc(q.who.name)}${isMe(q.who) ? ' (bạn)' : ''}</b>${mini(q.squad)}</div>
         <p>${badgeImg(q.gym)}<small>${q.status === 'live' ? 'Đang đánh' : esc(title(q.gym))}</small></p></li>`).join('')}</ol>
       ${queueTotal > queue.length ? `<p class="gy-hint">và ${n0(queueTotal - queue.length)} người nữa</p>` : ''}`;
@@ -282,15 +282,17 @@ export function createGym(ctx) {
     return true;
   }
 
-  async function load() {
+  let loading = null;
+  const load = () => (loading ||= fetchStatus().finally(() => { loading = null; }));
+  async function fetchStatus() {
     const id = ctx.myId();
     if (!id || st.busy) return;
     if (st.id !== id) Object.assign(st, blank(), { id });
     const ask = first || rpc('gym_status', { p_rev: st.data?.rev || null });
     first = null;
     const { data, error } = await ask;
-    if (!side.dataset.key) await new Promise((ok) => { requestAnimationFrame(() => setTimeout(ok)); }); // lần đầu: hộp Gym hiện ra ngay, nội dung vẽ ở nhịp sau
     if (id !== ctx.myId() || st.busy) return;
+    if (!error) st.at = Date.now();
     if (error) {
       if (st.data) return; // mất mạng một nhịp: giữ nguyên màn hình đang xem
       st.msg = error.code === 'PGRST202' || /gym_status/.test(error.message || '') ? 'Gym chưa mở trên máy chủ.' : errText(error);
@@ -360,6 +362,11 @@ export function createGym(ctx) {
   });
 
   return {
+    async prepare(ask = true) { // vẽ trước dưới trang chủ, chưa hiện ra. Lúc máy rảnh: khung và bản đồ; lúc đặt tay lên nút: hỏi dữ liệu rồi vẽ đủ
+      if (dialog.open || (st.data && st.id === ctx.myId())) return;
+      if (ask) await load(); else render();
+      if (!dialog.open) await warm(dialog);
+    },
     open() {
       if (st.id !== ctx.myId()) Object.assign(st, blank(), { id: ctx.myId() }); // đổi tài khoản: không hiện dữ liệu của người trước
       Object.assign(st, { msg: '', pick: null, tab: 'gym' });
@@ -370,7 +377,7 @@ export function createGym(ctx) {
       }
       render();
       root.scrollTo({ top: 0 });
-      void load();
+      if (Date.now() - st.at > 5000) void load(); // vừa hỏi lúc chuẩn bị thì thôi
       clearInterval(timer);
       timer = setInterval(() => { if (!document.hidden && !st.pick) void load(); }, POLL_MS);
     },

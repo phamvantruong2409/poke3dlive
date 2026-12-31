@@ -652,7 +652,7 @@
           bullets: [
             'Quy đổi: 1 xu = 1.000đ.',
             'Nếu chuyển khoản đúng số tiền và nội dung, xu vẫn được cộng tự động khi tiền về.',
-            'Vào mục Điểm danh ở thanh dưới trang chủ mỗi ngày để nhận quà miễn phí (Bóng, Kẹo EXP, Đá Đổi Tính Cách, Thẻ Đổi Chiêu, Rương Bí Kíp).',
+            'Bấm nút Thêm ở trang chủ, vào mục Điểm danh mỗi ngày để nhận quà miễn phí (Bóng, Kẹo EXP, Đá Đổi Tính Cách, Thẻ Đổi Chiêu, Rương Bí Kíp).',
           ],
         },
       ],

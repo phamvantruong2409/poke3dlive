@@ -1,6 +1,6 @@
 // Cổng người chơi Poke3D Live — đăng ký bằng ID TikTok + mật khẩu, xác minh bằng mã bình luận, xem hồ sơ realtime.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261231r7';
+import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261231r8';
 
 const CFG = window.PKM_PORTAL_CONFIG || {};
 const $ = (id) => document.getElementById(id);
@@ -338,7 +338,7 @@ function renderChristmasEvent(profile = null) {
   $('noelNext').textContent = next ? `Còn ${fmtNum(next.damage - damage)} để mở ${next.name}` : 'Đã mở đủ 10 mốc Noel!';
   $('noelProgress').max = event.ITEMS.at(-1).damage;
   $('noelProgress').value = Math.min(damage, event.ITEMS.at(-1).damage);
-  if ($('noelBannerProgress')) $('noelBannerProgress').textContent = `${fmtNum(damage)} sát thương · ${claimed.size}/10 quà đã nhận`;
+  if ($('noelBannerProgress')) $('noelBannerProgress').textContent = `${claimed.size}/10 quà`;
   const host = $('noelRewards');
   if (!host.dataset.noelReady) {
     host.innerHTML = event.ITEMS.map((reward, i) => `<article class="noel-reward${i === event.ITEMS.length - 1 ? ' is-final' : ''}" data-noel-card="${reward.dexId}">
@@ -459,6 +459,8 @@ function show(view) {
     const el = $(v);
     if (el) el.hidden = v !== view;
   }
+  document.documentElement.classList.remove('is-boot');
+  document.body.classList.toggle('is-hub-home', view === 'viewProfile' && activeProfileTab === 'home');
   if ($('coinBadge')) $('coinBadge').hidden = view !== 'viewProfile';
   if ($('noticeWrap')) $('noticeWrap').hidden = view !== 'viewProfile' || !$('noticeWrap').dataset.ready;
 }
@@ -561,7 +563,8 @@ function openOnlineChannel() {
       for (const entries of Object.values(chan.presenceState())) {
         for (const entry of entries) if (entry.viewerId) viewers.add(entry.viewerId);
       }
-      $('onlineCount').textContent = String(viewers.size);
+      $('onlineCount').textContent = $('homeOnline').textContent = String(viewers.size);
+      $('homeOnline').parentElement.hidden = false;
       $('onlineBadge').classList.add('is-connected');
     })
     .on('broadcast', { event: 'portal_update' }, () => {
@@ -579,7 +582,7 @@ function openOnlineChannel() {
         sendOnlinePresence();
       } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
         onlineSubscribed = false; // thư viện tự nối lại
-        $('onlineCount').textContent = '—';
+        $('onlineCount').textContent = '—'; $('homeOnline').parentElement.hidden = true;
         $('onlineBadge').classList.remove('is-connected');
       } else if (status === 'CLOSED') {
         onlineSubscribed = false; // máy chủ đóng kênh: phải tự mở kênh mới
@@ -660,7 +663,7 @@ const myStalls = { id: '', at: 0, busy: false, rows: [] }; // rows: [{ id, expir
 function setMyStalls(rows) {
   Object.assign(myStalls, { id: myId, at: Date.now(), rows });
   if (!lastProfile || lastProfileId !== myId) return;
-  renderHubTeamBadge(lastProfile);
+  renderHome(lastProfile);
   renderStorageWarn(lastProfile);
 }
 async function loadMyStalls(d) {
@@ -730,13 +733,6 @@ function renderStorageWarn(d) {
       ${canExpand ? '<button type="button" class="fchip on" data-open-shop-item="expand_box">Mở thêm Box</button>' : ''}
     </div>`;
 }
-function renderHubTeamBadge(d) {
-  const el = $('hubBadgeTeam');
-  if (!el) return;
-  const st = storageOf(d);
-  el.textContent = st.full ? `KHO ĐẦY ${st.used}/${st.max}` : `${(d?.team || []).length} · ${(d?.box || []).length} Box`;
-  el.classList.toggle('is-storage-full', st.full);
-}
 let activeBoxTab = 1; // 1..8 hoặc 'all'
 let swapMode = false;
 let releaseMode = false;
@@ -744,6 +740,165 @@ let swapSource = null; // { slot, label }
 let swapBusy = false;
 let releaseBusy = false;
 let swapStatusTimer = null;
+
+// Trang chủ: 1 Pokémon người chơi chọn đứng trên sân nhà (nhớ trên máy đang dùng). Chưa chọn, hoặc con đó
+// không còn trong Túi/Box, thì hiện con đang ra sân. Màu và sân theo hệ của con đang hiện.
+// [màu sáng, vừa, đậm]; ảnh sân: assets/home/san/<hệ>.webp; kiểu dáng: home.css
+const HOME_TONES = {
+  normal: ['#f0d6a8', '#9a7440', '#3d2a12'], fire: ['#ff9355', '#d94e16', '#6e1d08'], water: ['#5fb0ff', '#1f66cf', '#0b2f73'],
+  electric: ['#ffd93b', '#b57f00', '#553a00'], grass: ['#7ed348', '#358a27', '#123f17'], ice: ['#7fdcf2', '#1583ad', '#0a3d5e'],
+  fighting: ['#ff8ba0', '#c62c48', '#5f0f24'], poison: ['#e29bf2', '#9238a8', '#3f124c'], ground: ['#f2bd78', '#a8652a', '#4a280c'],
+  flying: ['#a8ccff', '#4675c4', '#183264'], psychic: ['#ff9dc2', '#c9346c', '#5a1032'], bug: ['#c9dc4e', '#6c8512', '#2d3a08'],
+  rock: ['#dcc488', '#86703a', '#3a2f14'], ghost: ['#c39cf7', '#6f3fbd', '#2d1558'], dragon: ['#9fa8ff', '#4a52cf', '#1f2173'],
+  dark: ['#b3abc4', '#554a70', '#1f1930'], steel: ['#a5d4de', '#3a7889', '#133644'], fairy: ['#ffb0e4', '#c24aa3', '#541a48'],
+};
+const homeArt = new Set(); // ảnh lớn đã tải xong (thumbs-3d/lon/*.avif) → vẽ lại không nháy
+const homeMonKey = () => `pkm_home_mon_${myId}`;
+const homeMons = (d) => [...(d?.team || []), ...(d?.box || [])].filter(Boolean);
+function homeMon(d) {
+  const all = homeMons(d);
+  const picked = storeGet(homeMonKey());
+  return (picked && all.find((m) => m.uid === picked)) || (d?.team || []).find((m) => m && n0(m.slot) - 1 === n0(d.activeSlot)) || all[0];
+}
+let homeSeq = 0;
+function renderHome(d) {
+  const st = storageOf(d);
+  $('homeGoText').textContent = st.full ? `Kho đầy ${st.used}/${st.max}` : 'Đội hình';
+  $('homeGo').classList.toggle('is-full', st.full);
+  $('homeBalls').style.setProperty('--n', String(Math.min(6, (d?.team || []).filter(Boolean).length)));
+  const mon = homeMon(d);
+  const home = $('tabHome');
+  const key = mon ? JSON.stringify([mon.uid, mon.dexId, mon.formKey, mon.isShiny, mon.types]) : '-';
+  if (home.dataset.mon === key) return;
+  home.dataset.mon = key;
+  home.classList.remove('is-in');
+  const seq = ++homeSeq;
+  const type = HOME_TONES[String(mon?.types?.[0] || '').toLowerCase()] ? String(mon.types[0]).toLowerCase() : 'water';
+  const [sang, vua, dam] = HOME_TONES[type];
+  const san = new URL(`assets/home/san/${type}.webp`, document.baseURI).href;
+  for (const [k, v] of Object.entries({ sang, vua, dam, san: `url("${san}")` })) document.body.style.setProperty(`--h-${k}`, v);
+  $('homeMon').classList.toggle('is-none', !mon);
+  $('homeMon').disabled = $('homePickOpen').hidden = !mon;
+  $('homeNew').hidden = Boolean(mon);
+  const el = $('homeMonImg');
+  const show = (src) => {
+    if (seq !== homeSeq) return;
+    if (src) el.src = src;
+    home.classList.add('is-in', 'is-new'); // is-new: diễn cảnh bước ra bệ 1 lần, quay lại trang chủ thì đứng sẵn
+    warmHome();
+  };
+  if (!mon) { show('assets/shop/poke-ball.svg'); return; }
+  // Ảnh lớn cắt sát nên đứng đúng trên bệ. Chưa có ảnh lớn, mạng chậm hoặc máy cũ không đọc được AVIF thì dùng ảnh nhỏ.
+  const small = monArtUrl(mon).src;
+  const big = thumb3dUrl(mon.dexId, mon.formKey, Boolean(mon.isShiny)).replace(/^thumbs-3d\/(.*)\.webp/, 'thumbs-3d/lon/$1.avif') || small;
+  if (homeArt.has(big)) { show(big); return; }
+  const img = new Image();
+  img.onload = () => { homeArt.add(big); show(big); };
+  img.onerror = () => show(small);
+  img.src = big;
+  setTimeout(() => { if (!homeArt.has(big)) show(small); }, 1500);
+}
+// Bảng chọn Pokémon đứng ở trang chủ: cả Túi lẫn Box, bấm là đổi ngay
+document.querySelectorAll('[data-home-pick]').forEach((b) => b.addEventListener('click', () => {
+  const now = homeMon(lastProfile);
+  if (!now) return;
+  $('homePickGrid').innerHTML = homeMons(lastProfile).map((m) => `<button type="button" data-home-mon="${esc(m.uid)}"${m === now ? ' class="is-on"' : ''} title="${esc(m.name)} · Lv.${n0(m.level)}"><img loading="lazy" decoding="async" ${monArt(m)} alt="${esc(m.name)}" draggable="false"></button>`).join('');
+  $('homePick').showModal();
+  $('homePickGrid').querySelector('.is-on')?.scrollIntoView({ block: 'center' });
+}));
+$('homePick').addEventListener('click', (e) => {
+  const uid = e.target.closest('[data-home-mon]')?.dataset.homeMon;
+  if (uid) { storeSet(homeMonKey(), uid); renderHome(lastProfile); }
+  if (uid || e.target === $('homePick') || e.target.closest('.hm-close')) $('homePick').close();
+});
+$('homeMonImg').addEventListener('animationend', () => $('tabHome').classList.remove('is-new'));
+$('homeBall').addEventListener('click', () => $('homeMenu').showModal());
+$('homeMenu').addEventListener('click', (e) => {
+  if (e.target === $('homeMenu') || e.target.closest('button')) $('homeMenu').close();
+}, true); // đóng bảng trước, rồi mục vừa bấm mới mở
+document.querySelector('[data-home-logout]').addEventListener('click', () => $('btnLogout').click());
+
+// ---- Vào mục không khựng. Lần đầu mở một mục, máy phải dựng thẻ, giải nén ảnh và dịch hiệu ứng cho card đồ họa: đứng hình 0,1-0,3 giây.
+// Nên lúc trang chủ đứng yên, từng mục được vẽ trước ngay dưới sân nhà (sân che kín; .is-warm trong home.css). Phần này không hỏi máy chủ.
+const HOME_WARM = {
+  team: ['tabTeam', () => flushDirtyTab('team')],
+  bag: ['tabBag', () => refreshBag()],
+  shop: ['tabShop', () => renderShop()],
+  board: ['tabBoard', () => renderBoard(lastBoard)],
+  me: ['tabMe', () => flushDirtyTab('me')],
+  bikip: ['tabBikip', () => flushDirtyTab('bikip')],
+  research: ['tabResearch', () => renderResearch()],
+};
+const homeWarm = new Map(); // mục → việc vẽ trước đang chạy, null = đã xong
+let homeBusyAt = 0; // lần chạm, lần dải sự kiện trượt gần nhất: không vẽ trước đúng lúc đó
+let homeWarmTimer = 0;
+let homeEnter = 0;
+const homeWait = (ms) => new Promise((ok) => { setTimeout(ok, ms); });
+const homeFrames = (n) => new Promise((ok) => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : ok()); f(); });
+const atHome = () => document.body.classList.contains('is-hub-home');
+const warmOff = (el) => { el.classList.remove('is-warm'); el.inert = false; }; // về lại chỗ thường
+// Vẽ một mục hoặc hộp dưới sân: chờ tranh nền chung và ảnh ở màn đầu, rồi 3 khung hình cho card đồ họa làm xong
+async function warmUnder(el, draw) {
+  el.classList.add('is-warm');
+  el.inert = true;
+  try {
+    draw?.();
+    const imgs = [...el.querySelectorAll('img')].filter((i) => i.getClientRects().length && i.getBoundingClientRect().top < window.innerHeight);
+    const nen = [getComputedStyle(document.body, '::before').backgroundImage, ...[...el.querySelectorAll('[style*="url("]')].map((x) => x.getAttribute('style'))]
+      .map((css) => css.match(/url\(["']?([^"')]+)/)?.[1]).filter(Boolean).map((src) => Object.assign(new Image(), { src }));
+    await Promise.race([Promise.allSettled([...imgs, ...nen].map((i) => i.decode())), homeWait(1500)]);
+    await homeFrames(3);
+  } catch (error) { console.warn('vẽ trước không xong', el.id, error); } // mục đó mở ra vẫn vẽ như thường
+  warmOff(el);
+}
+function warmTab(name) {
+  if (!homeWarm.has(name)) {
+    const [id, draw] = HOME_WARM[name];
+    $(id).hidden = false;
+    homeWarm.set(name, warmUnder($(id), draw).then(() => {
+      homeWarm.set(name, null);
+      if (activeProfileTab !== name) $(id).hidden = true;
+    }));
+  }
+  return homeWarm.get(name);
+}
+// Lần lượt từng mục, lúc máy rảnh. Đang chạm, đang trượt, đang mở hộp thì đợi; mạng yếu hoặc đang tiết kiệm dữ liệu thì thôi.
+function warmHome(delay = 700) {
+  clearTimeout(homeWarmTimer);
+  if (navigator.connection?.saveData || /2g|3g/.test(navigator.connection?.effectiveType)) return;
+  document.documentElement.classList.add('is-warmed'); // tranh nền của các mục nằm sẵn dưới sân
+  homeWarmTimer = setTimeout(() => (window.requestIdleCallback || setTimeout)(async () => {
+    if (!atHome() || !$('tabHome').classList.contains('is-in')) return;
+    const name = ['team', 'bag', 'shop', 'board', 'me', 'bikip', 'gym'].find((x) => !homeWarm.has(x) && (x !== 'board' || lastBoard) && (x !== 'gym' || window.PKM_GYM_ON));
+    if (!name) return;
+    const quiet = performance.now() - homeBusyAt > 600 && !document.hidden && !document.querySelector('dialog[open]');
+    if (quiet) {
+      if (name === 'gym') { // khung và bản đồ Hội Quán, chưa hỏi dữ liệu
+        homeWarm.set(name, null);
+        gymUi ||= loadGym();
+        await gymUi.then((gym) => gym.prepare(false)).catch(() => { gymUi = null; });
+      } else await warmTab(name);
+    }
+    warmHome(quiet ? 40 : 500);
+  }), delay);
+}
+// Bấm vào mục chưa vẽ xong: trang chủ đứng yên, nút lún xuống, chờ tối đa 350 ms rồi mới sang, để chỉ chuyển cảnh đúng 1 nhịp.
+async function enterFromHome(btn, job, go, max = 350) {
+  const seq = ++homeEnter;
+  if (job && atHome()) {
+    btn.classList.add('is-wait');
+    await Promise.race([job.catch(() => {}), homeWait(max)]); // hỏng thì cứ vào như thường
+    btn.classList.remove('is-wait');
+    if (seq !== homeEnter || document.querySelector('dialog[open]')) return; // đã bấm sang chỗ khác
+  }
+  go();
+}
+const warmJob = (name) => (HOME_WARM[name] && atHome() ? warmTab(name) : null);
+const researchJob = async () => { // Nghiên cứu cần dữ liệu từ máy chủ nên chỉ hỏi khi người chơi đặt chuột (đặt tay) lên nút
+  if (!rsState.data) await loadResearchStatus({ silent: true });
+  if (rsState.data) await warmJob('research');
+};
+document.addEventListener('pointerdown', () => { homeBusyAt = performance.now(); }, { capture: true, passive: true });
 
 // Ghi nhớ tab / sub-tab đang mở (URL hash + sessionStorage) để F5 / reload vẫn ở đúng trang đó.
 const NAV_STORAGE_KEY = 'pkm_portal_nav_v1';
@@ -1010,6 +1165,7 @@ function setTopAvatar(name, url, points = 0) {
       ? RANK.avatarFrameHtml({ points }, { variant: 'top', name: label, avatarUrl: url || '' })
       : avatarHtml(label, url);
   }
+  $('topName').innerHTML = `<b>${esc(label)}</b><small class="tnum">${fmtNum(points)} điểm</small>`;
   btn.title = `Hồ sơ của ${label}`;
   btn.hidden = false;
 }
@@ -2059,6 +2215,7 @@ function renderProfile(tiktokId, row) {
     profileDirty.bikip = false;
     renderRankHead(row, null);
     renderStorageWarn(null);
+    renderHome(null);
     refreshBag();
     for (const id of ['pKpis', 'pBalls', 'pBikip', 'bikipCount', 'teamCount', 'teamSummary', 'boxCount', 'boxSummary', 'pRank', 'pTeam', 'pBox', 'pRankNow', 'boxTabs', 'meBadgeTeam', 'meBadgeBox', 'meBadgeBikip', 'meBadgeRank']) {
       if ($(id)) $(id).innerHTML = '';
@@ -2088,10 +2245,8 @@ function renderProfile(tiktokId, row) {
   const unlockedCount = bikips.filter((x) => x.unlocked).length;
 
   // Cập nhật chỉ số tóm tắt trên Trang chủ Hub
-  const rk = currentRank(d);
-  if ($('hubBadgeProfile')) $('hubBadgeProfile').textContent = `${fmtNum(rk.points)} đ`;
-  renderHubTeamBadge(d);
-  if ($('hubBadgeBikip')) $('hubBadgeBikip').textContent = `${unlockedCount}/${bikips.length}`;
+  renderHome(d);
+  $('hubBadgeBikip').textContent = bikips.length ? `${unlockedCount}/${bikips.length}` : '';
 
   lastProfile = d;
   void loadMyStalls(d);
@@ -3528,7 +3683,7 @@ function syncLocalTeamBadges(d) {
   const team = d?.team || [];
   const box = d?.box || [];
   activeFusionMons = [...team, ...box];
-  renderHubTeamBadge(d);
+  renderHome(d);
   profileDirty.me = true;
 }
 
@@ -3949,6 +4104,7 @@ function switchProfileTab(name, { restoreScrollY = null } = {}) {
     profileDirty.team = true;
   }
   activeProfileTab = target;
+  document.querySelectorAll('.is-warm').forEach(warmOff);
   saveNavState();
   syncOnlinePresence({ tab: target });
   document.querySelectorAll('.ptab').forEach((x) => {
@@ -3976,7 +4132,7 @@ function switchProfileTab(name, { restoreScrollY = null } = {}) {
   });
   const navRow = document.querySelector('.hub-nav-row');
   if (navRow) navRow.hidden = target === 'home';
-  document.body.classList.toggle('is-hub-home', target === 'home');
+  document.body.classList.toggle('is-hub-home', target === 'home' && !$('viewProfile').hidden);
   document.body.classList.toggle('is-rs-wide', target === 'research');
   flushDirtyTab(target);
   if (target === 'board') { renderBoard(lastBoard); pollBoard(); }
@@ -3985,6 +4141,7 @@ function switchProfileTab(name, { restoreScrollY = null } = {}) {
   if (target === 'research') openResearchTab();
   else stopResearchTimer();
   if (target === 'bag') refreshBag();
+  if (target === 'home') warmHome();
   if (target === 'topup') {
     renderTopup();
     if (walletReady) void loadTopupLedger();
@@ -4009,24 +4166,22 @@ function pickCodexTab(cx) {
   cxLimit = 60;
   document.querySelectorAll('[data-cx-tab]').forEach((x) => x.classList.toggle('on', x.dataset.cxTab === cxTab));
 }
+document.querySelectorAll('.home [data-go-tab]').forEach((b) => b.addEventListener('pointerenter', () => { void warmJob(b.dataset.goTab); }));
 document.querySelectorAll('[data-go-tab]').forEach((b) => b.addEventListener('click', () => {
   pickCodexTab(b.dataset.goCx);
   if (b.dataset.goShopCat) {
     shopCat = b.dataset.goShopCat;
     applyShopCat();
   }
-  switchProfileTab(b.dataset.goTab);
+  void enterFromHome(b, warmJob(b.dataset.goTab), () => switchProfileTab(b.dataset.goTab));
 }));
 document.querySelectorAll('[data-me-tab]').forEach((t) => t.addEventListener('click', () => switchMeTab(t.dataset.meTab)));
 $('coinBadge')?.addEventListener('click', () => switchProfileTab('topup'));
+$('hubLab')?.addEventListener('pointerenter', () => { if (window.PKM_RESEARCH_ON && atHome()) void researchJob(); });
 $('hubLab')?.addEventListener('click', () => {
-  if (window.PKM_RESEARCH_ON) switchProfileTab('research');
+  if (window.PKM_RESEARCH_ON) void enterFromHome($('hubLab'), researchJob(), () => switchProfileTab('research'), 500);
   else showComingSoon('Trung tâm nghiên cứu');
 });
-if (window.PKM_RESEARCH_ON && $('hubBadgeLab')) {
-  $('hubBadgeLab').textContent = 'Khảo sát · Mega';
-  $('hubLab')?.setAttribute('aria-label', 'Trung tâm nghiên cứu: Khảo sát và Mega');
-}
 $('btnGoBoard')?.addEventListener('click', () => switchProfileTab('board'));
 
 $('btnTopCodex')?.addEventListener('click', () => {
@@ -4331,46 +4486,33 @@ async function openPlayerProfile(rawId, { force = false, fromNav = false } = {})
 
 const lastWinnersOf = (b) => (b?.last?.winners || []).filter((w) => w.status !== 'no_profile');
 
-// Banner trang chủ: vinh danh 3 người đứng đầu tuần trước (cùng dữ liệu với mục Vinh danh ở Bảng xếp hạng).
+// Dải sự kiện trang chủ: bục vinh danh 3 người đứng đầu tuần trước (cùng dữ liệu với mục Vinh danh ở Bảng xếp hạng).
 function renderHubHonor(b) {
   const host = $('hubHonorBody');
   if (!host) return;
   const winners = lastWinnersOf(b);
-  const at = (place) => winners.find((w) => Number(w.place) === place) || null;
-  const prize = (w) => (w?.move
-    ? `<span class="hn-prize"><img src="${bikipIcon(w.move)}" alt=""><span>${esc(w.moveName || BIKIP[w.move]?.n || w.move)}</span></span>` : '');
-  const points = (w) => `<small class="tnum">${fmtNum(w.points)} điểm</small>`;
   const start = Date.parse(`${b?.last?.week || ''}T00:00:00Z`);
   const dm = (t) => new Date(t).toISOString().slice(5, 10).split('-').reverse().join('/');
-  $('hubHonorWeek').textContent = Number.isFinite(start) ? `${dm(start)} – ${dm(start + 6 * 86400000)}` : '';
-  const top = at(1);
-  const html = `
-    <span class="hn-champ">
-      ${top ? avatarHtml(top.name, top.avatar) : ''}
-      <span class="hn-plate">${top ? `<b>${esc(top.name)}</b>${points(top)}` : '<small>Chưa có người nhận</small>'}</span>
-      ${prize(top)}
-    </span>
-    <span class="hn-panel">${[2, 3].map((place) => {
-      const w = at(place);
-      return `<span class="hn-row">
-        <img class="hn-medal" src="assets/event/honor-medal-${place}.webp" alt="Top ${place}">
-        ${avatarHtml(w?.name || '–', w?.avatar)}
-        <span class="hn-text">${w ? `<b>${esc(w.name)}</b><span class="hn-sub">${points(w)}${prize(w)}</span>` : '<small>Chưa có người nhận</small>'}</span>
-      </span>`;
-    }).join('')}</span>`;
+  $('hubHonorWeek').textContent = Number.isFinite(start) ? `${dm(start)} – ${dm(start + 6 * 86400000)}` : 'Tuần trước';
+  const html = [2, 1, 3].map((place) => {
+    const w = winners.find((x) => Number(x.place) === place);
+    return `<span class="p${place}"><small>${esc(w?.name || '')}</small>${avatarHtml(w?.name || '–', w?.avatar)}<i>${place}</i></span>`;
+  }).join('');
   if (host.dataset.html === html) return; // bảng tải lại mỗi phút: không đổi thì không vẽ lại ảnh
   host.dataset.html = html;
   host.innerHTML = html;
+  warmHome();
 }
 $('hubHonor')?.addEventListener('click', () => {
-  switchProfileTab('board');
-  $('bLast').scrollIntoView({ block: 'center' });
+  void enterFromHome($('hubHonor'), warmJob('board'), () => {
+    switchProfileTab('board');
+    $('bLast').scrollIntoView({ block: 'center' });
+  });
 });
 
 function renderBoard(b) {
   b = applyWeeklyRewardOverrides(b, BIKIP);
   lastBoard = b;
-  renderHubTopMini(b);
   renderHubHonor(b);
   if (activeProfileTab === 'player' && activePeerId) {
     const cached = activePeerId === myId && lastProfileRow ? lastProfileRow : peerProfileCache.get(activePeerId)?.row;
@@ -4782,7 +4924,7 @@ function getOwnedFormCounts() {
 
 function loadPokedex() {
   if (cxDexEntries || cxDexLoading) return cxDexLoading;
-  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261231r7').trim());
+  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261231r8').trim());
   cxDexLoading = fetch(`assets/pokedex.json?v=${dexVer}`)
     .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
     .then((rows) => {
@@ -5673,24 +5815,8 @@ function syncCoinDisplay(d) {
   if ($('topupBalance')) $('topupBalance').textContent = fmtNum(currentCoins);
   // Đã dùng ưu đãi ủng hộ đầu → trang chủ hiển thị mức thường
   const firstUsed = hasUsedFirstTopup(d);
-  if ($('hubTopupBadge')) $('hubTopupBadge').innerHTML = firstUsed ? '50 xu · 50k' : '<span class="t-long">Ủng hộ đầu </span>50 xu · 20k';
+  $('hubTopupBadge').textContent = firstUsed ? '50 xu · 50k' : '50 xu · 20k';
   checkActiveInvoicePaid(d);
-}
-
-function renderHubTopMini(b) {
-  const host = $('hubTopMini');
-  if (!host) return;
-  const stale = b && b.resetAt && Date.now() >= b.resetAt;
-  const top = stale ? [] : (b?.top || []).slice(0, 3);
-  if ($('hubBadgeBoard')) {
-    $('hubBadgeBoard').textContent = top.length ? `${fmtNum(n0(b?.players) || b.top.length)} người` : 'Top tuần';
-  }
-  if (!top.length) {
-    host.innerHTML = '<span class="muted">Chưa có BXH tuần</span>';
-    return;
-  }
-  host.innerHTML = top.map((r, i) => `
-    <span class="hub-top-chip p${i + 1}"><b>#${i + 1}</b> ${esc(r.name || r.tiktokId || 'Ẩn danh')} <i>${fmtNum(r.points)}</i></span>`).join('');
 }
 
 function getMegaRentalRemainingSec(d) {
@@ -7805,9 +7931,7 @@ function renderRocketEvent(profile = lastProfile) {
 
   const bannerProg = $('rocketBannerProgress');
   if (bannerProg) {
-    if (craftable > 0) bannerProg.textContent = `${fmtNum(totalSerums)} ống · ${craftable} loài đủ ghép máy!`;
-    else if (totalSerums > 0 || totalMachines > 0) bannerProg.textContent = `${fmtNum(totalSerums)} ống huyết thanh · ${fmtNum(totalMachines)} cỗ máy`;
-    else bannerProg.textContent = `10 mẫu vật · Đủ ${need} ống ghép 1 máy`;
+    bannerProg.textContent = craftable > 0 ? `${craftable} loài đủ ghép máy` : totalSerums > 0 ? `${fmtNum(totalSerums)} ống` : '10 mẫu vật';
   }
   if ($('rocketTotalSerums')) $('rocketTotalSerums').textContent = `${fmtNum(totalSerums)} ống`;
   if ($('rocketTotalMachines')) $('rocketTotalMachines').textContent = `${fmtNum(totalMachines)} máy`;
@@ -7881,11 +8005,6 @@ function refreshBag() {
   const itemTotal = owned.reduce((s, it) => s + bagCount(it), 0);
   const ballTotal = BALLS.reduce((s, b) => s + ballCount(b.id), 0);
   const rocketTotal = (ROCKET_SHADOW?.ITEMS || []).reduce((s, rx) => s + rocketSerumCount(rx.serumId) + rocketMachineCount(rx.serumId), 0);
-  const total = itemTotal + ballTotal + rocketTotal;
-  if ($('hubBagCount')) {
-    $('hubBagCount').hidden = !total;
-    $('hubBagCount').textContent = total > 99 ? '99+' : String(total);
-  }
   const grid = $('bagGrid');
   if (grid && !$('tabBag').hidden) {
     $('bagBallCount').textContent = fmtNum(ballTotal);
@@ -8108,7 +8227,8 @@ async function loadCheckin() {
 }
 
 function refreshCheckin() {
-  if ($('checkinDot')) $('checkinDot').hidden = !canCheckin();
+  const due = canCheckin();
+  document.querySelectorAll('[data-ck-dot], [data-ck-go]').forEach((el) => { el.hidden = !due; });
   if ($('checkinDialog')?.open) renderCheckin();
 }
 
@@ -8561,9 +8681,9 @@ async function loadChampion() {
 function refreshChampion() {
   const { joined, bracket, open, loaded } = champion;
   if ($('championCta')) {
-    $('championCta').textContent = bracket ? 'Xem nhánh đấu' : loaded && !open ? 'Xem tuyển thủ'
-      : loaded && championFull() ? `Đã đủ ${champion.max}/${champion.max}`
-      : joined ? '✓ Đã gửi đội hình' : championNamed() ? 'Gửi đội hình' : 'Đăng ký thi đấu';
+    $('championCta').firstElementChild.textContent = bracket ? 'Nhánh đấu' : loaded && !open ? 'Tuyển thủ'
+      : loaded && championFull() ? `Đủ ${champion.max}/${champion.max}`
+      : joined ? '✓ Đã gửi đội' : championNamed() ? 'Gửi đội' : 'Đăng ký';
     $('championCta').classList.toggle('is-joined', joined && !bracket);
   }
   if ($('championDialog')?.open) renderChampion();
@@ -9092,11 +9212,11 @@ function chlJoinView() {
 function renderChallenge() {
   const mine = challenge.mine;
   const needAct = Boolean(mine && chlIsHost(mine) && mine.status === 'pending');
-  if ($('hubChlCount')) {
-    $('hubChlCount').textContent = challenge.open.length ? String(challenge.open.length) : '';
-    $('hubChlCount').hidden = !challenge.open.length || needAct; // chấm vàng (cần xác nhận) thay cho số phòng
-  }
-  if ($('chlDot')) $('chlDot').hidden = !needAct;
+  document.querySelectorAll('[data-chl-count]').forEach((el) => {
+    el.textContent = `${challenge.open.length}${el.matches('small') ? ' phòng' : ''}`;
+    el.hidden = !challenge.open.length || needAct; // chấm (cần xác nhận) thay cho số phòng
+  });
+  document.querySelectorAll('[data-chl-dot]').forEach((el) => { el.hidden = !needAct; });
   const host = $('challengeDetail');
   if (!host || !$('challengeDialog')?.open) return;
   const tabs = [['mine', `Phòng của tôi${needAct ? ' •' : ''}`], ['rooms', `Phòng đang mở (${challenge.open.length})`], ['live', 'Lịch đấu & kết quả'], ['rules', 'Luật']];
@@ -9243,22 +9363,27 @@ $('challengeDialog')?.addEventListener('click', (e) => {
 
 // ---- Gym (portal/gym.js + supabase/portal-gym.sql): chỉ tải khi người chơi mở lần đầu; mã, kiểu, bản đồ và dữ liệu tải cùng lúc cho nhanh.
 let gymUi = null;
-function loadGym() {
+// first: lần hỏi gym_status đầu tiên, gửi sẵn trong lúc tải (chỉ khi người chơi bấm vào Hội Quán)
+function loadGym(first = null) {
   const ver = `?v=${encodeURIComponent(window.PKM_PORTAL_VERSION || '')}`;
   const css = new Promise((ok) => { document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: `gym.css${ver}`, onload: ok, onerror: ok })); });
-  const first = sb.rpc('gym_status', { p_rev: null }).then((r) => r, (error) => ({ error }));
   return Promise.all([import(`./gym.js${ver}`), import(`./gym-map.js${ver}`), css]).then(([{ createGym }, { GYM_MAP }]) => createGym({
     dialog: $('gymDialog'), map: GYM_MAP, first, rpc: (fn, args) => sb.rpc(fn, args), myId: () => myId, profile: () => lastProfile,
     still: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
-    esc, n0, monArt, typeIcon, avatarHtml, askConfirm, errText, giftItems, TYPE_VI,
+    esc, n0, monArt, typeIcon, avatarHtml, askConfirm, errText, giftItems, TYPE_VI, warm: warmUnder,
   }));
 }
+document.querySelectorAll(window.PKM_GYM_ON ? '[data-gym-off]' : '[data-gym-on]').forEach((el) => el.remove()); // Gym mở: Thách đấu nhường tấm đỏ cho Hội Quán, vào bảng "Thêm"
 document.querySelectorAll('[data-open-gym]').forEach((b) => {
   b.hidden = !window.PKM_GYM_ON;
-  b.addEventListener('click', async () => {
+  const prepare = () => { // đặt chuột (đặt tay) lên nút là hỏi dữ liệu luôn, vẽ xong cả hộp rồi mới mở
+    gymUi ||= loadGym(sb.rpc('gym_status', { p_rev: null }).then((r) => r, (error) => ({ error })));
+    return gymUi.then((gym) => gym.prepare());
+  };
+  b.addEventListener('pointerenter', () => { if (myId) prepare().catch(() => {}); });
+  b.addEventListener('click', () => {
     if (!myId) return;
-    gymUi ||= loadGym();
-    try { (await gymUi).open(); } catch { gymUi = null; }
+    void enterFromHome(b, prepare(), async () => { try { (await gymUi).open(); } catch { gymUi = null; } }, 500);
   });
 });
 
@@ -9331,9 +9456,9 @@ $('championDialog')?.addEventListener('click', (e) => {
   // Hết sự kiện điểm danh → bỏ banner, nút điểm danh; đang có sự kiện → chỉ giữ banner của sự kiện đó.
   if (!window.PKM_EVENT_ON) document.querySelectorAll('[data-event-only]').forEach((el) => el.remove());
   document.querySelectorAll('[data-checkin-ev]').forEach((el) => { if (el.dataset.checkinEv !== window.PKM_CHECKIN_EVENT) el.remove(); });
-  if ($('newyearBannerTitle') && vnToday() < '2027-01-01') $('newyearBannerTitle').textContent = 'Tạm Biệt Năm Cũ 2026';
+  if ($('newyearBannerTitle') && vnToday() < '2027-01-01') $('newyearBannerTitle').textContent = 'Tạm biệt 2026';
   if (!window.PKM_CHAMPIONS_ON) document.querySelectorAll('[data-champions-only]').forEach((el) => el.remove());
-  const slides = Array.from(document.querySelectorAll('#hubEvSlides .hub-ev-slide'));
+  const slides = Array.from(document.querySelectorAll('#hubEvSlides .ev-slide'));
   if (!slides.length) return;
   $('hubEvDots').innerHTML = slides.map((_, i) => `<button type="button" class="ev-dot" aria-label="Sự kiện ${i + 1}"></button>`).join('');
   const dots = Array.from($('hubEvDots').children);
@@ -9356,6 +9481,7 @@ $('championDialog')?.addEventListener('click', (e) => {
     dots.forEach((d, i) => d.classList.toggle('is-active', i === cur));
   };
   const goTo = (target) => {
+    homeBusyAt = performance.now();
     cancelAnimationFrame(raf);
     const from = pos;
     const t0 = performance.now();
@@ -9419,7 +9545,7 @@ $('championDialog')?.addEventListener('click', (e) => {
 
   if (!still) {
     setInterval(() => {
-      if (!drag && Date.now() - touchedAt > 6000 && !$('tabHome')?.hidden && !document.hidden && !document.querySelector('dialog[open]')) goTo(Math.round(pos) + 1);
+      if (!drag && Date.now() - touchedAt > 6000 && !$('tabHome')?.hidden && !document.hidden && !document.querySelector('dialog[open], .is-warm')) goTo(Math.round(pos) + 1);
     }, 6000);
   }
 })();

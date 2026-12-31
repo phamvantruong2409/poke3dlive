@@ -141,37 +141,12 @@ body::after {
 /* Nội dung thẳng mép với thanh trên cùng (không thụt thêm 2 bên) */
 main#app { padding-left: 0; padding-right: 0; }
 
-button, a, [role="button"], .hub-card, .hub-pill-btn, .coin-badge, .copy-chip, .mon, .squad-card, .bk, .prize {
+button, a, [role="button"], .coin-badge, .copy-chip, .mon, .squad-card, .bk, .prize {
   cursor: pointer;
 }
 
 .tnum { font-variant-numeric: tabular-nums; }
 .coin-svg, .coin-svg-sm { flex-shrink: 0; display: inline-block; vertical-align: middle; }
-
-/* Lock Home Hub to 1 viewport (zero scroll, zero horizontal slide) */
-body.is-hub-home {
-  height: 100dvh;
-  overflow: hidden;
-}
-body.is-hub-home .portal-shell {
-  height: 100dvh;
-  max-width: 980px;
-  display: flex;
-  flex-direction: column;
-  padding: 8px 0;
-  margin: 0 auto;
-  border: none;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-}
-body.is-hub-home #app,
-body.is-hub-home #viewProfile {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
 
 /* ============================================================================
  * Topbar — Dark Glass + Gold Neon Coin Pill
@@ -312,279 +287,9 @@ body.is-hub-home #viewProfile {
   border-color: rgba(56, 189, 248, 0.55);
   background: rgba(30, 41, 59, 0.88);
 }
-
-/* ============================================================================
- * HOME HUB — 1. Event Banner + 2. 6 Compact Tools + 3. Codex Button (100dvh)
- * ========================================================================== */
-.hub-screen {
-  flex: 1;
-  min-height: 0;
-  display: grid;
-  grid-template-rows: 1fr auto auto auto;
-  gap: 8px;
-}
-
-/* Row 1: Big Event Image Banner */
-.hub-event-banner {
-  position: relative;
-  min-height: 170px;
-  border-radius: 7px;
-  overflow: hidden;
-  border: 1px solid rgba(56, 189, 248, 0.38);
-  background: #0a1022;
-  box-shadow: 0 12px 28px rgba(2, 6, 23, 0.60), 0 0 24px rgba(56, 189, 248, 0.14);
-  /* Vuốt ngang để đổi banner (initEventBanner trong app.js) */
-  touch-action: pan-y;
-  user-select: none;
-  -webkit-user-select: none;
-}
-
-/* Slides */
-.hub-ev-slides {
-  position: relative;
-  width: 100%;
-  height: 100%;
-}
-.hub-ev-slide {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  border: none;
-  padding: 16px 16px 26px;
-  background: transparent;
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  text-align: left;
-  overflow: hidden;
-  visibility: hidden;
-  will-change: transform;
-}
-.hub-ev-slide::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background-image: var(--ev-bg);
-  background-position: center;
-  background-size: cover;
-  filter: saturate(1.18) brightness(0.76);
-  transform: scale(1.03);
-  transition: transform 600ms var(--ease-ui);
-  z-index: 0;
-}
-.hub-ev-slide:hover::before {
-  transform: scale(1.07);
-}
-.hub-ev-slide::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(90deg, rgba(6, 10, 22, 0.90) 0%, rgba(6, 10, 22, 0.56) 56%, rgba(6, 10, 22, 0.14) 100%),
-    linear-gradient(180deg, rgba(6, 10, 22, 0.35) 0%, rgba(6, 10, 22, 0.85) 100%);
-  z-index: 0;
-}
-.hub-ev-info, .hub-ev-art { position: relative; z-index: 1; }
-.hub-ev-info {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
-  max-width: 64%;
-}
-.hub-ev-tag {
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.05em;
-  padding: 2px 8px;
-  border-radius: 4px;
-  background: rgba(56, 189, 248, 0.22);
-  border: 1px solid rgba(56, 189, 248, 0.60);
-  color: #bae6fd;
-}
-.hub-ev-tag.is-violet {
-  background: rgba(192, 132, 252, 0.22);
-  border-color: rgba(192, 132, 252, 0.60);
-  color: #e9d5ff;
-}
-.hub-ev-tag.is-gold {
-  background: linear-gradient(135deg, #fbbf24, #d97706);
-  border-color: #fde68a;
-  color: #090d16;
-}
-.hub-ev-title {
-  font-family: var(--font-display);
-  font-size: clamp(18px, 3vw, 26px);
-  font-weight: 800;
-  color: #ffffff;
-  line-height: 1.12;
-  text-shadow: 0 3px 12px rgba(0, 0, 0, 0.85);
-}
-.hub-ev-sub {
-  font-size: 12px;
-  color: #e2e8f0;
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.8);
-}
-.hub-ev-art {
-  width: clamp(104px, 24vw, 172px);
-  height: clamp(104px, 24vw, 172px);
-  object-fit: contain;
-  align-self: flex-end;
-  filter: drop-shadow(0 10px 20px rgba(0, 0, 0, 0.85)) drop-shadow(0 0 18px rgba(56, 189, 248, 0.35));
-  transition: transform 280ms var(--ease-ui);
-}
-.hub-ev-slide:hover .hub-ev-art {
-  transform: scale(1.06) translateY(-3px);
-}
-
-.hub-ev-dots {
-  position: absolute;
-  left: 16px;
-  bottom: 8px;
-  z-index: 4;
-  display: flex;
-  gap: 6px;
-}
-.ev-dot {
-  width: 18px;
-  height: 5px;
-  padding: 0;
-  border-radius: 999px;
-  border: none;
-  background: rgba(255, 255, 255, 0.30);
-  transition: width 200ms var(--ease-ui), background-color 200ms var(--ease-ui);
-}
-.ev-dot.is-active {
-  width: 28px;
-  background: #38bdf8;
-  box-shadow: 0 0 8px rgba(56, 189, 248, 0.7);
-}
-
-/* Row 2: 6 Compact Tool Cards (horizontal pill-card layout, no empty vertical gap) */
-.hub-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-}
-.hub-card {
-  position: relative;
-  overflow: hidden;
-  text-align: left;
-  border-radius: 7px;
-  padding: 9px 10px;
-  min-height: 62px;
-  border: 1px solid rgba(148, 163, 184, 0.24);
-  background: #0b1122;
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  box-shadow: 0 6px 16px rgba(2, 6, 23, 0.50), inset 0 1px 0 rgba(255, 255, 255, 0.09);
-  transition: transform 180ms var(--ease-ui), border-color 180ms var(--ease-ui), box-shadow 180ms var(--ease-ui);
-}
-
-.hub-card::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background-position: center;
-  background-size: cover;
-  background-repeat: no-repeat;
-  filter: blur(2.4px) brightness(0.48) saturate(1.2);
-  transform: scale(1.06);
-  pointer-events: none;
-  z-index: 0;
-  transition: transform 240ms var(--ease-ui), filter 240ms var(--ease-ui);
-}
-.hub-card::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(100deg, rgba(6, 10, 22, 0.90) 0%, rgba(6, 10, 22, 0.72) 62%, rgba(6, 10, 22, 0.30) 100%);
-  pointer-events: none;
-  z-index: 0;
-}
-.hub-card > * { position: relative; z-index: 1; }
-
-.hub-card[data-go-tab="me"] { border-color: rgba(56, 189, 248, 0.36); }
-.hub-card[data-go-tab="me"]::before { background-image: url("assets/bg/pvp-arena-tech.jpg"); }
-.hub-card[data-go-tab="me"]:hover:not(:disabled) {
-  border-color: rgba(56, 189, 248, 0.88);
-  box-shadow: 0 8px 20px rgba(2, 6, 23, 0.6), 0 0 20px rgba(56, 189, 248, 0.32);
-}
-
-.hub-card[data-go-tab="team"] { border-color: rgba(52, 211, 153, 0.36); }
-.hub-card[data-go-tab="team"]::before { background-image: url("assets/bg/battle-vortex.jpg"); }
-.hub-card[data-go-tab="team"]:hover:not(:disabled) {
-  border-color: rgba(52, 211, 153, 0.88);
-  box-shadow: 0 8px 20px rgba(2, 6, 23, 0.6), 0 0 20px rgba(52, 211, 153, 0.32);
-}
-
-.hub-card-lab { border-color: rgba(45, 212, 191, 0.36); }
-.hub-card-lab::before { background-image: url("assets/bg/pvp-arena-tech.jpg"); }
-.hub-card-lab:hover:not(:disabled) {
-  border-color: rgba(45, 212, 191, 0.88);
-  box-shadow: 0 8px 20px rgba(2, 6, 23, 0.6), 0 0 20px rgba(45, 212, 191, 0.32);
-}
-/* Nhãn dài (máy tính) / nhãn ngắn (điện thoại) để mọi ô giữ 1 dòng */
-.hub-card .t-short { display: none; }
-
-.hub-card[data-go-tab="bikip"] { border-color: rgba(192, 132, 252, 0.38); }
-.hub-card[data-go-tab="bikip"]::before { background-image: url("assets/bg/battle-event-mewtwo.jpg"); }
-.hub-card[data-go-tab="bikip"]:hover:not(:disabled) {
-  border-color: rgba(192, 132, 252, 0.88);
-  box-shadow: 0 8px 20px rgba(2, 6, 23, 0.6), 0 0 20px rgba(192, 132, 252, 0.34);
-}
-
-.hub-card[data-go-tab="shop"] { border-color: rgba(251, 146, 60, 0.38); }
-.hub-card[data-go-tab="shop"]::before { background-image: url("assets/bg/battle-thunder.jpg"); }
-.hub-card[data-go-tab="shop"]:hover:not(:disabled) {
-  border-color: rgba(251, 146, 60, 0.88);
-  box-shadow: 0 8px 20px rgba(2, 6, 23, 0.6), 0 0 20px rgba(251, 146, 60, 0.32);
-}
-
-.hub-card[data-go-tab="board"] { border-color: rgba(251, 113, 133, 0.38); }
-.hub-card[data-go-tab="board"]::before { background-image: url("assets/bg/battle-firetemple.jpg"); }
-.hub-card[data-go-tab="board"]:hover:not(:disabled) {
-  border-color: rgba(251, 113, 133, 0.88);
-  box-shadow: 0 8px 20px rgba(2, 6, 23, 0.6), 0 0 20px rgba(251, 113, 133, 0.32);
-}
-
-.hub-card[data-go-tab="topup"] {
-  border-color: rgba(251, 191, 36, 0.65);
-  box-shadow: 0 6px 18px rgba(2, 6, 23, 0.55), 0 0 18px rgba(251, 191, 36, 0.22);
-}
-.hub-card[data-go-tab="topup"]::before { background-image: url("assets/bg/battle-event-dialga.jpg"); }
-.hub-card[data-go-tab="topup"]:hover:not(:disabled) {
-  border-color: #fde68a;
-  box-shadow: 0 10px 22px rgba(2, 6, 23, 0.65), 0 0 26px rgba(251, 191, 36, 0.45);
-}
-
-.hub-card:hover:not(:disabled) { transform: translateY(-2px); }
-.hub-card:hover::before {
-  transform: scale(1.1);
-  filter: blur(1.6px) brightness(0.62) saturate(1.3);
-}
-.hub-card:active:not(:disabled),
-.hub-codex-btn:active:not(:disabled),
 .coin-badge:active:not(:disabled) {
   transform: scale(0.985);
 }
-
-.hub-card-ico {
-  width: 34px;
-  height: 34px;
-  border-radius: 5px;
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  backdrop-filter: blur(6px);
-}
-.ico-profile { background: rgba(56, 189, 248, 0.20); color: #7dd3fc; border-color: rgba(56, 189, 248, 0.45); }
-.ico-team { background: rgba(52, 211, 153, 0.20); color: #6ee7b7; border-color: rgba(52, 211, 153, 0.45); }
-.ico-lab { background: rgba(45, 212, 191, 0.20); color: #5eead4; border-color: rgba(45, 212, 191, 0.45); }
 
 /* Thông báo "Coming soon" */
 .soon-toast {
@@ -610,90 +315,6 @@ body.is-hub-home #viewProfile {
 }
 .soon-toast.on { opacity: 1; transform: translate(-50%, 0); }
 .soon-toast b { color: #5eead4; font-weight: 700; }
-.ico-bikip { background: rgba(192, 132, 252, 0.20); color: #d8b4fe; border-color: rgba(192, 132, 252, 0.45); }
-.ico-shop { background: rgba(251, 146, 60, 0.22); color: #fdba74; border-color: rgba(251, 146, 60, 0.48); }
-.ico-board { background: rgba(251, 113, 133, 0.22); color: #fda4af; border-color: rgba(251, 113, 133, 0.48); }
-.ico-topup { background: rgba(251, 191, 36, 0.28); color: #fde68a; border-color: rgba(251, 191, 36, 0.65); }
-
-.hub-card-text {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 3px;
-  min-width: 0;
-  padding-right: 40px;
-}
-.hub-card-title {
-  font-family: var(--font-display);
-  font-size: 14.5px;
-  font-weight: 700;
-  color: #ffffff;
-  line-height: 1.1;
-  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.78);
-  white-space: nowrap;
-}
-.hub-card-badge {
-  font-size: 10.5px;
-  font-weight: 700;
-  color: #f1f5f9;
-  background: rgba(15, 23, 42, 0.78);
-  border: 1px solid rgba(148, 163, 184, 0.34);
-  border-radius: 4px;
-  padding: 1px 7px;
-  line-height: 1.3;
-  white-space: nowrap;
-}
-.hub-card-badge.badge-gold {
-  background: linear-gradient(135deg, #f59e0b, #d97706);
-  border-color: #fde68a;
-  color: #090d16;
-  font-weight: 800;
-}
-
-.hub-card-art {
-  position: absolute;
-  right: 4px;
-  bottom: 0;
-  width: 52px;
-  height: 52px;
-  object-fit: contain;
-  pointer-events: none;
-  z-index: 1;
-  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.78));
-  transition: transform 200ms var(--ease-ui);
-}
-.hub-card:hover .hub-card-art {
-  transform: scale(1.1) translateY(-2px);
-}
-
-/* Row 3: Single Codex Button at Bottom */
-.hub-codex-bar {
-  display: flex;
-}
-.hub-codex-btn {
-  width: 100%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 10px 14px;
-  border-radius: 7px;
-  background: rgba(11, 17, 34, 0.82);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border: 1px solid rgba(56, 189, 248, 0.42);
-  color: #e0f2fe;
-  font-family: var(--font-display);
-  font-size: 13.5px;
-  font-weight: 700;
-  box-shadow: 0 4px 16px rgba(2, 6, 23, 0.45), 0 0 14px rgba(56, 189, 248, 0.14);
-  transition: transform 160ms var(--ease-ui), border-color 160ms var(--ease-ui), box-shadow 160ms var(--ease-ui);
-}
-.hub-codex-btn:hover:not(:disabled) {
-  border-color: #38bdf8;
-  box-shadow: 0 6px 20px rgba(2, 6, 23, 0.55), 0 0 22px rgba(56, 189, 248, 0.34);
-  transform: translateY(-1px);
-}
 
 /* ============================================================================
  * UNIFIED DARK NEON GLASS THEME FOR ALL SUB-PAGES
@@ -2347,8 +1968,6 @@ dialog.shop-item-dialog { width: min(380px, calc(100vw - 20px)); }
 }
 
 /* Focus rings */
-.hub-card:focus-visible,
-.hub-codex-btn:focus-visible,
 .ev-dot:focus-visible,
 .coin-badge:focus-visible,
 button:focus-visible {
@@ -2356,37 +1975,8 @@ button:focus-visible {
   outline-offset: 2px;
 }
 
-@media (min-width: 720px) {
-  .hub-ev-slide { padding: 20px 24px 28px; }
-  .hub-ev-art { width: 170px; height: 170px; }
-  .hub-card { padding: 12px 14px; min-height: 70px; }
-  .hub-card-ico { width: 38px; height: 38px; border-radius: 6px; }
-  .hub-card-title { font-size: 16px; }
-  .hub-card-art { width: 64px; height: 64px; right: 6px; }
-}
-
 @media (max-width: 719px) {
-  .hub-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 7px;
-  }
-  .hub-card { padding: 8px 9px; min-height: 56px; gap: 7px; border-radius: 7px; }
-  .hub-card-ico { width: 30px; height: 30px; border-radius: 5px; }
-  .hub-card-text { padding-right: 34px; }
-  .hub-card-title { font-size: 13.5px; }
-  .hub-card-badge { font-size: 10px; padding: 1px 6px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
-  .hub-card .t-long { display: none; }
-  .hub-card .t-short { display: inline; }
-  .hub-card-art { width: 46px; height: 46px; right: 2px; }
-  .hub-codex-btn { padding: 9px 12px; font-size: 12.5px; }
   .topup-invoice { grid-template-columns: 1fr; }
-}
-@media (max-width: 380px) {
-  .hub-card { padding: 8px 7px; gap: 6px; }
-  .hub-card-ico { width: 28px; height: 28px; }
-  .hub-card-text { padding-right: 26px; }
-  .hub-card-title { font-size: 13px; }
-  .hub-card-art { width: 40px; height: 40px; right: 1px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -3553,30 +3143,6 @@ button:focus-visible {
 .mkt-pop-time.is-status { color: #cbd5e1; font-weight: 600; line-height: 1.4; }
 .shop-card.is-locked .shop-art, .shop-card.is-locked .shop-price { filter: grayscale(.85) brightness(.75); }
 .shop-state.is-locked { color: #fca5a5; border-color: rgba(248, 113, 113, .45); background: rgba(127, 29, 29, .35); }
-
-/* ============================================================================
- * Sự kiện Giáng Sinh 2026: nền, banner, điểm danh · Túi đồ
- * ========================================================================== */
-html.ev-noel body::before {
-  background-image: url("assets/event/noel-2026-desktop.webp");
-  background-position: center 40%;
-  filter: brightness(0.72) saturate(1.05);
-  transform: translate3d(0, 0, 0);
-}
-html.ev-noel body::after {
-  background: linear-gradient(180deg, rgba(6, 9, 19, 0.3) 0%, rgba(6, 9, 19, 0.46) 100%);
-}
-html.ev-noel .bg-grid { display: none; }
-.hub-ev-slide.is-noel { --ev-bg: url("assets/event/noel-2026-desktop.webp"); }
-.hub-ev-slide.is-noel::before { background-position: center 62%; filter: none; }
-.hub-ev-slide.is-noel::after {
-  background: linear-gradient(90deg, rgba(6, 10, 22, 0.82) 0%, rgba(6, 10, 22, 0.4) 48%, rgba(6, 10, 22, 0) 78%),
-    linear-gradient(180deg, rgba(6, 10, 22, 0) 45%, rgba(6, 10, 22, 0.6) 100%);
-}
-.hub-ev-tag.is-noel { background: #c81e2d; border-color: #fcd34d; color: #fff; }
-@media (orientation: portrait) {
-  html.ev-noel body::before { background-image: url("assets/event/noel-2026-phone.webp"); background-position: center; }
-}
 /* Chào Năm Mới 2027 (26/12 → 05/01) */
 html.ev-newyear body::before {
   background-image: url("assets/event/newyear-2027-desktop.webp");
@@ -3586,82 +3152,8 @@ html.ev-newyear body::before {
 }
 html.ev-newyear body::after { background: linear-gradient(180deg, rgba(6, 9, 19, 0.3) 0%, rgba(6, 9, 19, 0.46) 100%); }
 html.ev-newyear .bg-grid { display: none; }
-.hub-ev-slide.is-newyear { --ev-bg: url("assets/event/newyear-2027-desktop.webp"); }
-.hub-ev-slide.is-newyear::before { background-position: center 70%; filter: none; }
-.hub-ev-slide.is-newyear::after {
-  background: linear-gradient(90deg, rgba(6, 10, 22, 0.82) 0%, rgba(6, 10, 22, 0.4) 48%, rgba(6, 10, 22, 0) 78%),
-    linear-gradient(180deg, rgba(6, 10, 22, 0) 45%, rgba(6, 10, 22, 0.6) 100%);
-}
-.hub-ev-tag.is-newyear { background: #c81e2d; border-color: #fcd34d; color: #fff; }
 @media (orientation: portrait) {
   html.ev-newyear body::before { background-image: url("assets/event/newyear-2027-phone.webp"); background-position: center; }
-  .hub-ev-slide.is-newyear { --ev-bg: url("assets/event/newyear-2027-phone.webp"); }
-  .hub-ev-slide.is-newyear::before { background-position: center 42%; }
-}
-
-.hub-codex-bar { gap: 8px; }
-.hub-codex-btn { position: relative; flex: 1 1 0; min-width: 0; padding-inline: 8px; white-space: nowrap; }
-.hub-codex-btn.is-checkin { background: linear-gradient(180deg, #c81e2d, #8f1220); border-color: #fcd34d; color: #fff; }
-.hub-codex-btn.is-checkin:hover:not(:disabled) { border-color: #fde68a; box-shadow: 0 6px 20px rgba(2, 6, 23, 0.55), 0 0 22px rgba(252, 211, 77, 0.35); }
-.hub-dot { position: absolute; top: -4px; right: -3px; width: 13px; height: 13px; border-radius: 50%; background: #fde047; border: 2px solid #7f1d1d; }
-.hub-count { min-width: 20px; padding: 1px 6px; border-radius: 4px; background: #38bdf8; color: #06202f; font-size: 11.5px; font-weight: 800; }
-.hub-dot[hidden], .hub-count[hidden] { display: none; }
-
-.hub-guide-tag {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 8px 14px;
-  border-radius: 7px;
-  background: linear-gradient(120deg, rgba(16, 36, 46, 0.86), rgba(14, 22, 42, 0.86));
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border: 1px solid rgba(52, 211, 153, 0.45);
-  color: #ecfdf5;
-  font-family: var(--font-display);
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
-  box-shadow: 0 4px 14px rgba(2, 6, 23, 0.42), 0 0 14px rgba(52, 211, 153, 0.14);
-  transition: transform 160ms var(--ease-ui), border-color 160ms var(--ease-ui), box-shadow 160ms var(--ease-ui);
-}
-.hub-guide-tag:hover:not(:disabled) {
-  border-color: #34d399;
-  box-shadow: 0 6px 18px rgba(2, 6, 23, 0.52), 0 0 20px rgba(52, 211, 153, 0.3);
-  transform: translateY(-1px);
-}
-.hub-guide-tag-ico {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: #6ee7b7;
-  flex-shrink: 0;
-}
-.hub-guide-tag-label { white-space: nowrap; }
-.hub-guide-tag-pill {
-  font-size: 11px;
-  font-weight: 600;
-  color: #a7f3d0;
-  background: rgba(16, 185, 129, 0.16);
-  border: 1px solid rgba(52, 211, 153, 0.32);
-  padding: 2px 8px;
-  border-radius: 4px;
-  white-space: nowrap;
-}
-.hub-guide-tag-chev {
-  color: #6ee7b7;
-  font-size: 16px;
-  line-height: 1;
-  font-weight: 800;
-}
-@media (max-width: 520px) {
-  .hub-guide-tag { padding: 7px 10px; font-size: 12px; gap: 6px; }
-  .hub-guide-tag-pill { font-size: 10px; padding: 1px 6px; }
-}
-@media (max-width: 390px) {
-  .hub-guide-tag-pill { display: none; }
 }
 
 .bag-head { margin-bottom: 12px; padding: 10px 14px; border-radius: 14px; border: 1px solid rgba(148, 163, 184, 0.24); background: rgba(10, 15, 30, 0.82); }
@@ -3823,16 +3315,6 @@ dialog.checkin-dialog[data-ev="newyear"] { background: url("assets/event/newyear
   .codex-tile small { font-size: 10px; letter-spacing: -0.01em; }
 }
 
-/* ============================================================================
- * Banner trang chủ: giải Pokémon Champions · Vinh danh tuần trước
- * Khung banner cao (điện thoại dài) xếp dọc như tranh gốc; khung gần vuông / ngang thì xếp 2 bên.
- * ========================================================================== */
-.hub-ev-slide.is-champions, .hub-ev-slide.is-honor { container-type: size; display: block; padding: 0; }
-.hub-ev-slide.is-champions { --ev-bg: url("assets/event/champions-bg.webp"); }
-.hub-ev-slide.is-honor { --ev-bg: url("assets/event/honor-bg.webp"); }
-.hub-ev-slide.is-champions::before, .hub-ev-slide.is-honor::before { filter: brightness(0.6); }
-.hub-ev-slide.is-champions::after, .hub-ev-slide.is-honor::after { background: none; }
-
 .ch-title { display: block; margin: 0; font-family: var(--font-display); font-weight: 800; line-height: 1; text-transform: uppercase; }
 .ch-title small { display: block; font-size: 0.46em; letter-spacing: 0.3em; margin-right: -0.3em; color: #fff; text-shadow: 0 2px 6px rgba(2, 6, 23, 0.9); }
 .ch-title b {
@@ -3844,166 +3326,6 @@ dialog.checkin-dialog[data-ev="newyear"] { background: url("assets/event/newyear
   background-clip: text;
   color: transparent;
   filter: drop-shadow(0 2px 1px rgba(69, 26, 3, 0.9)) drop-shadow(0 3px 10px rgba(2, 6, 23, 0.8));
-}
-.hub-ev-slide > .ch-art, .hub-ev-slide > .ch-title, .hub-ev-slide > .ch-foot { z-index: 1; }
-.ch-art { position: absolute; inset: 0; background: url("assets/event/champions.webp") center 15% / cover no-repeat; }
-.ch-art::after { content: ""; position: absolute; inset: auto 0 0; height: 34%; background: linear-gradient(180deg, rgba(4, 8, 20, 0), rgba(4, 8, 20, 0.82) 70%); }
-.hub-ev-slide .ch-title { position: absolute; top: clamp(16px, 4.5cqh, 28px); left: 0; right: 0; text-align: center; font-size: min(9.8cqw, 6.7cqh); }
-.ch-foot { position: absolute; left: 12px; right: 12px; bottom: 24px; display: flex; flex-direction: column; align-items: center; gap: 7px; }
-.ch-date { font-size: 13px; font-weight: 700; color: #fff; text-shadow: 0 1px 6px rgba(2, 6, 23, 0.95); white-space: nowrap; }
-.ch-cta {
-  padding: 9px 22px;
-  border-radius: 6px;
-  border: 1px solid #fef3c7;
-  background: linear-gradient(180deg, #fde047, #f59e0b);
-  color: #241300;
-  font-family: var(--font-display);
-  font-size: 15px;
-  font-weight: 800;
-  line-height: 1.2;
-  white-space: nowrap;
-  box-shadow: 0 4px 16px rgba(2, 6, 23, 0.6);
-}
-.ch-cta.is-joined { border-color: #86efac; background: #14532d; color: #dcfce7; }
-@container (min-aspect-ratio: 17/20) {
-  .ch-art {
-    inset: auto;
-    left: 72cqw;
-    top: 50%;
-    height: min(140cqh, 150cqw);
-    aspect-ratio: 704 / 940;
-    transform: translate(-51%, -51%);
-    background-size: 100% 100%;
-    -webkit-mask-image: linear-gradient(90deg, transparent, #000 24%, #000 80%, transparent);
-    mask-image: linear-gradient(90deg, transparent, #000 24%, #000 80%, transparent);
-  }
-  .ch-art::after { content: none; }
-  .hub-ev-slide.is-champions::after { background: linear-gradient(90deg, rgba(5, 9, 24, 0.88) 20%, rgba(5, 9, 24, 0.3) 100%); }
-  .hub-ev-slide .ch-title { top: auto; bottom: calc(50% + 6px); left: 5cqw; right: auto; text-align: left; font-size: min(7.2cqw, 15cqh); }
-  .ch-foot { top: calc(50% + 6px); bottom: auto; left: 5cqw; right: auto; align-items: flex-start; }
-}
-
-.hn-head {
-  position: absolute;
-  z-index: 2;
-  top: 14px;
-  left: 8px;
-  right: 8px;
-  display: flex;
-  align-items: baseline;
-  justify-content: center;
-  gap: 8px;
-  white-space: nowrap;
-  text-shadow: 0 1px 8px rgba(2, 6, 23, 0.95);
-}
-.hn-head b { font-family: var(--font-display); font-size: clamp(16px, 2.6cqw, 24px); font-weight: 800; color: #fde68a; }
-.hn-head small { font-size: clamp(12px, 1.6cqw, 15px); font-weight: 600; color: #e2e8f0; }
-.hn-body { position: absolute; inset: 42px 0 0; display: flex; flex-direction: column; align-items: center; }
-/* Sàn tuyết + hộp quà ở đáy tranh (khung dọc) */
-.hn-body::before {
-  content: "";
-  position: absolute;
-  inset: auto 0 0;
-  aspect-ratio: 660 / 380;
-  background: url("assets/event/honor-floor.webp") center bottom / 100% auto no-repeat;
-  -webkit-mask-image: linear-gradient(180deg, transparent, #000 40%);
-  mask-image: linear-gradient(180deg, transparent, #000 40%);
-}
-/* Khung chuẩn của Top 1: vòng avatar, vương miện, bảng tên đo theo tranh gốc (355×460) */
-.hn-champ { --w: min(53.5cqw, 37.5cqh); position: relative; flex: none; width: var(--w); aspect-ratio: 355 / 460; }
-.hn-champ::before {
-  content: "";
-  position: absolute;
-  left: -42.8%;
-  top: -18.3%;
-  width: 185.9%;
-  aspect-ratio: 660 / 572;
-  background: url("assets/event/honor-top.webp") center / 100% 100% no-repeat;
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent), linear-gradient(180deg, transparent, #000 14%, #000 86%, transparent);
-  -webkit-mask-composite: source-in;
-  mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent), linear-gradient(180deg, transparent, #000 14%, #000 86%, transparent);
-  mask-composite: intersect;
-}
-.hn-champ > .av { position: absolute; left: 50.1%; top: 47.7%; width: 55.4%; height: auto; aspect-ratio: 1; transform: translate(-50%, -50%); border: 0; font-size: calc(var(--w) * 0.2); background: #1b2150; color: #fff; }
-.hn-plate { position: absolute; left: 17%; width: 66.5%; top: 74.6%; height: 13.6%; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15; }
-.hn-plate b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: clamp(11.5px, calc(var(--w) * 0.075), 22px); font-weight: 700; color: #fff; }
-.hn-plate small { font-size: clamp(9.5px, calc(var(--w) * 0.056), 16px); font-weight: 600; color: #fcd34d; white-space: nowrap; }
-.hn-prize { display: inline-flex; align-items: center; gap: 4px; min-width: 0; color: #e9d5ff; font-weight: 600; }
-.hn-prize img { flex: none; width: 1.5em; height: 1.5em; border-radius: 4px; object-fit: cover; }
-.hn-prize span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hn-champ > .hn-prize { position: absolute; left: 50%; top: 90.5%; max-width: 100%; transform: translateX(-50%); padding: 2px 9px 2px 3px; border-radius: 8px; background: rgba(15, 10, 40, 0.88); border: 1px solid rgba(251, 191, 36, 0.6); font-size: clamp(11px, calc(var(--w) * 0.062), 17px); color: #fff; }
-.hn-panel {
-  position: relative;
-  z-index: 1;
-  flex: none;
-  display: grid;
-  grid-auto-rows: 1fr;
-  width: min(88cqw, 460px);
-  margin-top: 3px;
-  padding: 10px 14px 9px;
-  background: url("assets/event/honor-panel.webp") center / calc(100% + 10px) calc(100% + 10px) no-repeat;
-}
-.hn-row { display: flex; align-items: center; gap: 9px; min-width: 0; padding: 6px 0; }
-.hn-row + .hn-row { border-top: 1px solid rgba(129, 140, 248, 0.28); }
-.hn-medal { flex: none; width: 42px; height: 40px; }
-.hn-row .av { width: 36px; height: 36px; border: 1.5px solid #a5b4fc; }
-.hn-text { display: grid; gap: 1px; min-width: 0; flex: 1; }
-.hn-text b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; font-weight: 700; color: #fff; line-height: 1.3; }
-.hn-text small { font-size: 12px; font-weight: 600; color: #fcd34d; white-space: nowrap; }
-.hn-sub { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 12px; }
-@container (min-aspect-ratio: 17/20) {
-  .hn-body { inset: 42px 10px 18px; flex-direction: row; justify-content: center; gap: clamp(8px, 9cqw, 120px); }
-  .hn-body::before { content: none; }
-  .hn-champ { --w: min(42cqw, 51cqh); }
-  .hn-panel { flex: 0 1 440px; width: auto; min-width: 0; margin: 0; padding: 9px 12px; background-size: 100% 100%; border: 0; }
-}
-@container (min-aspect-ratio: 17/20) and (max-width: 520px) {
-  .ch-wd { display: none; }
-  .hn-body { gap: 8px; }
-  /* Huy chương gắn lên góc avatar để đủ chỗ cho tên và bí kíp */
-  .hn-row { position: relative; gap: 8px; }
-  .hn-row .av { width: 38px; height: 38px; }
-  .hn-medal { position: absolute; z-index: 1; left: -7px; top: calc(50% + 2px); width: 27px; height: 26px; }
-  .hn-sub { display: grid; gap: 1px; }
-}
-/* Máy rất thấp: chỉ giữ tên Top 1, điểm và bí kíp xem ở Bảng xếp hạng */
-@container (min-aspect-ratio: 17/20) and (max-height: 265px) {
-  .hn-plate small, .hn-champ > .hn-prize { display: none; }
-  .hn-champ { --w: min(42cqw, 56cqh); }
-  .hn-row { padding: 2px 0; }
-  .hn-text b { font-size: 12.5px; }
-  .hn-text small, .hn-sub { font-size: 11px; }
-  .hn-panel { padding: 7px 10px; }
-}
-@container (min-aspect-ratio: 17/20) and (min-width: 700px) {
-  .hn-panel { padding: 18px 24px; }
-  .hn-row { gap: 14px; padding: 12px 0; }
-  .hn-medal { width: 60px; height: 57px; }
-  .hn-row .av { width: 52px; height: 52px; font-size: 18px; }
-  .hn-text b { font-size: 17px; }
-  .hn-text small, .hn-sub { font-size: 14px; }
-}
-/* Máy tính bảng dựng dọc */
-@container (min-aspect-ratio: 17/20) and (min-width: 700px) and (max-width: 800px) {
-  .hn-champ { --w: 38cqw; }
-  .hn-sub { display: grid; gap: 2px; }
-}
-/* Khung dọc nhưng thấp: thu Top 1 để bảng Top 2–3 không chạm đáy */
-@container (max-aspect-ratio: 17/20) and (max-height: 430px) {
-  .hn-champ { --w: 33cqh; }
-}
-/* Điện thoại xoay ngang */
-@container (min-width: 521px) and (max-height: 265px) {
-  .hn-head { display: none; }
-  .hn-body { inset: 10px 10px 18px; }
-  .hn-champ { --w: min(42cqw, 54cqh); }
-  .hn-panel { padding: 5px 18px; }
-  .hn-row { gap: 10px; padding: 2px 0; }
-  .hn-medal { width: 38px; height: 36px; }
-  .hn-row .av { width: 36px; height: 36px; }
-  .hn-text b { font-size: 14px; }
-  .ch-foot { top: calc(50% + 4px); }
-  .ch-date { display: none; }
 }
 
 /* Hộp giải đấu Pokémon Champions */
@@ -4117,26 +3439,6 @@ details[open] .cp-mini { display: none; }
 .cp-rules { margin-top: 12px; padding-left: 18px; list-style: disc; font-size: 13.5px; line-height: 1.5; color: #e2e8f0; }
 .cp-rules li + li { margin-top: 6px; }
 .cp-rules b { color: #fde68a; }
-
-/* ---- Thanh nút đáy trang chủ (Điểm danh · Túi đồ · Thách đấu · Chợ): các cột chia đều, chữ dài không đẩy rộng trang ---- */
-.hub-codex-bar { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; min-width: 0; }
-.hub-codex-btn { width: auto; min-width: 0; }
-.hub-codex-btn > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.hub-codex-btn > svg { flex: none; }
-@media (max-width: 560px) {
-  .hub-codex-bar { gap: 6px; }
-  .hub-codex-btn { flex-direction: column; gap: 4px; padding: 8px 1px 7px; font-size: 12px; line-height: 1.15; }
-  .hub-codex-btn > span { max-width: 100%; }
-  .hub-codex-btn > svg { width: 18px; height: 18px; }
-  .hub-codex-btn .hub-count { position: absolute; top: -6px; right: -4px; min-width: 18px; padding: 0 5px; font-size: 10.5px; line-height: 16px; border-radius: 8px; }
-}
-
-/* ---- Thách đấu (phòng 1v1 tự tạo) — dùng chung khung hộp thoại Champions (.cp-*) ---- */
-.hub-codex-btn.is-challenge { border-color: rgba(251, 146, 60, 0.6); color: #ffedd5; }
-.hub-codex-btn.is-challenge .hub-count { background: #fb923c; color: #2a1202; }
-.hub-codex-btn.is-challenge .hub-dot { border-color: #7c2d12; }
-.hub-codex-btn.is-gym { border-color: rgba(253, 224, 71, 0.6); color: #fef9c3; }
-.hub-codex-btn[hidden] { display: none; }
 dialog.challenge-dialog { border-color: rgba(251, 146, 60, 0.6); }
 #challengeDetail { display: flex; flex-direction: column; height: 100%; }
 #challengeDetail .ch-title { margin: 0; font-size: 29px; }
