@@ -1,6 +1,6 @@
 // Cổng người chơi Poke3D Live — đăng ký bằng ID TikTok + mật khẩu, xác minh bằng mã bình luận, xem hồ sơ realtime.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261231r6';
+import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261231r7';
 
 const CFG = window.PKM_PORTAL_CONFIG || {};
 const $ = (id) => document.getElementById(id);
@@ -2456,15 +2456,14 @@ function renderDetail() {
   let statMeta = '';
   let stats = '';
   if (isPreview && previewCat) {
-    const ownForm = previewCat.of?.[String(m.formKey || '').toLowerCase()] || previewCat; // Floette Infinity: chỉ số gốc khác Floette thường
-    const canScaleOwn = Boolean(!m.megaViaEvo && st && Array.isArray(ownForm.mul));
+    const canScaleOwn = Boolean(!m.megaViaEvo && st && Array.isArray(previewCat.mul));
     const vals = STAT_ROWS.map(([k], i) => {
       if (canScaleOwn) {
         const baseV = Math.max(1, Math.round(n0(st[k]) * natMul(k)));
-        const newV = Math.round(baseV * (Number(ownForm.mul[i]) || 1));
+        const newV = Math.round(baseV * (Number(previewCat.mul[i]) || 1));
         return { k, label: STAT_ROWS[i][1], baseV, newV, delta: newV - baseV };
       }
-      const baseV = Math.max(1, Math.round(n0(ownForm.s50b?.[i]) * (nat.up === k ? 1.1 : (nat.down === k ? 0.9 : 1))));
+      const baseV = Math.max(1, Math.round(n0(previewCat.s50b?.[i]) * (nat.up === k ? 1.1 : (nat.down === k ? 0.9 : 1))));
       const newV = Math.max(1, Math.round(n0(previewCat.s50m?.[i]) * (nat.up === k ? 1.1 : (nat.down === k ? 0.9 : 1))));
       return { k, label: STAT_ROWS[i][1], baseV, newV, delta: newV - baseV };
     });
@@ -4599,11 +4598,13 @@ function openMegaDetail(formKey) {
 }
 
 function renderMegaDetail(mg) {
-  const baseAb = resolveMonAbility(mg.d, null);
+  const from = mg.from || null; // chỉ dạng này hoá được (Mega Floette ← Floette Infinity)
+  const baseAb = resolveMonAbility(mg.d, from);
   const megaAb = resolveMonAbility(mg.d, mg.k, baseAb);
   const abChanged = Boolean(megaAb && baseAb && megaAb.id !== baseAb.id);
   const typeChanged = JSON.stringify(mg.bt || []) !== JSON.stringify(mg.t || []);
-  const ownedList = [...(lastProfile?.team || []), ...(lastProfile?.box || [])].filter((m) => Number(m.dexId) === Number(mg.d));
+  const ownedList = [...(lastProfile?.team || []), ...(lastProfile?.box || [])]
+    .filter((m) => Number(m.dexId) === Number(mg.d) && (!from || String(m.formKey || '').toLowerCase() === from));
 
   const baseTypesHtml = (mg.bt || []).map((t) => `<span>${typeIcon(t)}${esc(TYPE_VI[t] || t)}</span>`).join('');
   const megaTypesHtml = (mg.t || []).map((t) => `<span>${typeIcon(t)}${esc(TYPE_VI[t] || t)}</span>`).join('')
@@ -4657,7 +4658,8 @@ function renderMegaDetail(mg) {
 
   const ownNote = ownedList.length
     ? `Bạn đang sở hữu <b>${ownedList.length}</b> ${esc(mg.bn)} trong hồ sơ.`
-    : `Bạn chưa sở hữu ${esc(mg.bn)} — săn Boss hoặc ấp/tiến hóa trên live để mở khóa.`;
+    : (from ? `Bạn chưa sở hữu ${esc(mg.bn)}. Chỉ ${esc(mg.bn)} mới tiến hóa được thành ${esc(mg.n)}.`
+      : `Bạn chưa sở hữu ${esc(mg.bn)} — săn Boss hoặc ấp/tiến hóa trên live để mở khóa.`);
 
   const monTint = hexTint(TYPE_COLOR[(mg.t || [])[0]] || '#a87be6', 0.18);
   $('bkDetail').innerHTML = `
@@ -4668,7 +4670,7 @@ function renderMegaDetail(mg) {
     <div class="d-body">
       <div class="mega-compare-head" style="--mon-tint:${monTint}">
         <div class="mc-side">
-          <img class="mc-img" alt="" ${monArt({ dexId: mg.d })}>
+          <img class="mc-img" alt="" ${monArt({ dexId: mg.d, formKey: from })}>
           <div class="mc-name">${esc(mg.bn)}</div>
           <div class="types">${baseTypesHtml}</div>
         </div>
@@ -4780,7 +4782,7 @@ function getOwnedFormCounts() {
 
 function loadPokedex() {
   if (cxDexEntries || cxDexLoading) return cxDexLoading;
-  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261231r6').trim());
+  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261231r7').trim());
   cxDexLoading = fetch(`assets/pokedex.json?v=${dexVer}`)
     .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
     .then((rows) => {
@@ -10079,7 +10081,7 @@ function renderResearchMega(st) {
   const activeMeta = catalog.find((x) => x.formKey === activeKey) || null;
   const qp = st.activeQuest || null;
   const teamMons = (lastProfile?.team || []).filter(Boolean);
-  const eligibleTrialMons = activeMeta ? teamMons.filter((m) => n0(m.dexId) === activeMeta.dexId && !m.formKey) : [];
+  const eligibleTrialMons = activeMeta ? teamMons.filter((m) => n0(m.dexId) === activeMeta.dexId && String(m.formKey || '').toLowerCase() === (MEGA_FORMS[activeMeta.formKey]?.from || '')) : [];
   const armed = (st.topics || []).find((t) => Boolean(t.trialArmed))?.trialArmed || null;
   if (eligibleTrialMons.length && !eligibleTrialMons.some((m) => m.uid === rsState.trialMonUid)) {
     rsState.trialMonUid = eligibleTrialMons[0].uid;
