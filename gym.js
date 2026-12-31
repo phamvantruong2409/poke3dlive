@@ -206,6 +206,7 @@ export function createGym(ctx) {
       [typeIcon('fighting'), 'Trận đấu', [
         'Đấu <b>6 đấu 6</b> bằng <b>cấp hiện tại</b>, không giới hạn cấp.',
         'Con nào có dạng Mega thì được <b>tiến hóa Mega</b>. Tặng quà để tiến hóa không có tác dụng ở trận Gym.',
+        'Đi đánh Gym được <b>cộng kinh nghiệm theo từng đòn</b>, đủ thì <b>lên cấp và tiến hóa ngay trong trận</b>. Thắng hay thua đều được giữ.',
         'Trên live, khi khán giả chọn mục <b>Thách đấu Hội Quán</b>, bạn chat <b>vao</b> trong 60 giây thì mới được đánh. Vắng mặt vẫn giữ nguyên chỗ cho lần sau.',
         '<b>Ai đăng ký trước đánh trước</b>, mỗi người chờ 1 lượt. Rút rồi đăng ký lại thì xuống cuối hàng.',
         'Hòa hoặc hết giờ chưa phân thắng bại thì chủ Gym giữ Gym.']],
