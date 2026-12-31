@@ -475,27 +475,6 @@ dialog.confirm-dialog {
 .cf-btns button.is-danger:hover { filter: brightness(1.08); }
 .cf-btns button { min-height: 44px; padding: 10px 12px; border-radius: 12px; font-size: 14px; font-weight: 800; }
 
-/* Auth screens (if logged out) */
-.auth-showcase, .card.auth, .verify {
-  background: rgba(11, 16, 31, 0.80);
-  backdrop-filter: blur(16px);
-  border: 1px solid rgba(148, 163, 184, 0.24);
-  color: #f8fafc;
-  box-shadow: var(--shadow-lg);
-}
-.input-wrap input {
-  background: rgba(7, 11, 22, 0.78);
-  border: 1px solid rgba(148, 163, 184, 0.28);
-  color: #f8fafc;
-}
-.tab { color: #cbd5e1; }
-.tab.active { background: linear-gradient(135deg, #38bdf8, #2563eb); color: #ffffff; }
-.feature-item, .tier-pill, .code-box {
-  background: rgba(7, 11, 22, 0.62);
-  border-color: rgba(148, 163, 184, 0.22);
-  color: #f8fafc;
-}
-
 /* Gói ưu đãi: 2 combo nổi bật phía trên lưới 8 món lẻ */
 /* Item dialog: description + quantity + Mua */
 #topupMsg:empty { display: none; }

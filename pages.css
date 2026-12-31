@@ -19,7 +19,7 @@ body.is-san:not(.is-guest) :is(.brand-badge, .brand-name, #who, #onlineBadge) { 
 .san { max-width: 1080px; min-height: 60vh; margin: 0 auto; padding: 8px 12px calc(142px + env(safe-area-inset-bottom)); color: #fff; }
 .san[hidden] { display: none; }
 #codexGuestHost { padding-bottom: 40px; }
-#btnCodexBack { margin: 6px 16px 0; }
+#viewCodexGuest { max-width: 1080px; margin: 0 auto; } #btnCodexBack { margin: 6px 16px 0; }
 .san :focus-visible, .gd :focus-visible, .page-dock :focus-visible { outline: 3px solid #fff; outline-offset: 1px; }
 .gd :focus-visible { outline-color: var(--d); }
 

@@ -1,6 +1,6 @@
 // Cổng người chơi Poke3D Live — đăng ký bằng ID TikTok + mật khẩu, xác minh bằng mã bình luận, xem hồ sơ realtime.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20270101r2';
+import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20270101r3';
 
 const CFG = window.PKM_PORTAL_CONFIG || {};
 const $ = (id) => document.getElementById(id);
@@ -462,6 +462,10 @@ function show(view) {
   }
   document.documentElement.classList.remove('is-boot');
   document.body.classList.toggle('is-hub-home', view === 'viewProfile' && activeProfileTab === 'home');
+  const login = view === 'viewAuth' || view === 'viewVerify';
+  document.body.classList.toggle('is-login', login);
+  $('loginStage').hidden = !login;
+  if (login) paintLogin();
   syncSan();
   if ($('coinBadge')) $('coinBadge').hidden = view !== 'viewProfile';
   if ($('noticeWrap')) $('noticeWrap').hidden = view !== 'viewProfile' || !$('noticeWrap').dataset.ready;
@@ -476,7 +480,7 @@ function syncSan() {
   const side = SHOP_DOCK_TABS.has(activeProfileTab);
   document.body.classList.toggle('is-san', on);
   document.body.classList.toggle('is-guest', guest);
-  if (guest) setHomeTone('water');
+  if (guest) setLoginTone();
   $('pageDock').hidden = !on || guest || side;
   $('shopDock').hidden = !on || guest || !side;
   const now = { shop: shopCat === 'markets' ? 'markets' : 'all', player: 'board' }[activeProfileTab] || activeProfileTab;
@@ -489,18 +493,6 @@ function setMsg(el, text, ok = false) {
   el.textContent = text || '';
   el.classList.toggle('ok', ok);
 }
-
-// Dải 6 bậc rank trên màn hình đăng nhập
-(function renderAuthTiers() {
-  const host = $('authTiers');
-  if (!host || !RANK) return;
-  host.innerHTML = RANK.TIERS.map((t) => `
-    <div class="tier-pill">
-      ${RANK.medalSvg(t.id)}
-      <span style="color:${t.c2}">${esc(t.name)}</span>
-      <small>${t.minPoints}+ đ</small>
-    </div>`).join('');
-})();
 
 if (!CFG.supabaseUrl || !CFG.supabaseAnonKey || CFG.supabaseAnonKey.startsWith('DAN_KHOA')) {
   show('viewLoading');
@@ -817,6 +809,21 @@ function setHomeTone(type) {
   const [sang, vua, dam] = HOME_TONES[type];
   const san = new URL(`assets/home/san/${type}.webp`, document.baseURI).href;
   for (const [k, v] of Object.entries({ sang, vua, dam, san: `url("${san}")` })) document.body.style.setProperty(`--h-${k}`, v);
+}
+// Cổng vào: mỗi lần mở web một Pokémon khác đứng trên bệ, màu và sân theo hệ của nó. [số Pokédex, hệ]
+const LOGIN_MONS = [[25, 'electric'], [6, 'fire'], [658, 'water'], [94, 'ghost'], [448, 'fighting'], [149, 'dragon'], [700, 'fairy'], [254, 'grass']];
+const loginMon = LOGIN_MONS[Math.floor(Math.random() * LOGIN_MONS.length)];
+function setLoginTone() {
+  setHomeTone(loginMon[1]);
+  delete $('tabHome').dataset.mon; // đăng nhập lại (kể cả cùng tài khoản) thì vẽ lại hồ sơ và trang chủ, lấy lại màu của Pokémon người chơi
+  lastProfileId = lastProfileStamp = '';
+}
+function paintLogin() {
+  setLoginTone();
+  const el = $('loginMon');
+  if (el.src) return;
+  el.onerror = () => { el.onerror = null; el.src = `thumbs-3d/${loginMon[0]}.webp`; }; // máy cũ không đọc được AVIF
+  el.src = `thumbs-3d/lon/${loginMon[0]}.avif`;
 }
 let homeSeq = 0;
 function renderHome(d) {
@@ -1143,7 +1150,7 @@ const ERR_VI = {
   id_taken: 'ID này đã có người đăng ký.',
   market_need_live: 'Tài khoản này chưa vào live chơi lần nào nên chưa mua bán trên chợ được. Vào live chat "vao" để chơi 1 lần là chợ tự mở.',
   market_new_account: 'Tài khoản mới tạo chưa đủ 24 giờ nên chưa được mua bán trên chợ.',
-  not_on_live: 'ID TikTok này chưa vào live chơi lần nào. Hãy vào live, chat "vao" để tham gia chơi 1 lần, rồi quay lại tạo tài khoản. Nhớ nhập đúng ID (phần sau dấu @ trong trang cá nhân TikTok, không phải tên hiển thị).',
+  not_on_live: 'ID TikTok này chưa vào live chơi lần nào. Hãy vào live chat "vao" chơi 1 lần rồi quay lại. Nhớ nhập đúng ID sau dấu @ trong trang cá nhân TikTok, không phải tên hiển thị.',
   invalid_tiktok_id: 'ID TikTok không hợp lệ.',
   already_linked: 'Tài khoản này đã gắn với một ID khác.',
   not_authenticated: 'Phiên đăng nhập đã hết, hãy thử lại.',
@@ -1518,17 +1525,27 @@ function resetFilters() {
 }
 
 // ----------------------------------------------------------------------------- đăng nhập / đăng ký
-document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => {
-  document.querySelectorAll('.tab').forEach((x) => {
-    const active = x === t;
-    x.classList.toggle('active', active);
-    x.setAttribute('aria-selected', active ? 'true' : 'false');
-  });
-  $('formLogin').hidden = t.dataset.tab !== 'login';
-  $('formRegister').hidden = t.dataset.tab !== 'register';
+// 3 kiểu: login, register, forgot. Quên mật khẩu dùng chung ô với tạo tài khoản: đặt mật khẩu mới rồi lấy lại ID bằng mã bình luận.
+function setLoginMode(mode) {
+  const typed = cleanId($(mode === 'login' ? 'formRegister' : 'formLogin').tiktok.value);
+  const form = $(mode === 'login' ? 'formLogin' : 'formRegister');
+  if (typed) form.tiktok.value = typed; // khỏi gõ lại ID
+  $('viewAuth').dataset.mode = mode;
+  $('formLogin').hidden = mode !== 'login';
+  $('formRegister').hidden = mode === 'login';
   $('takenBox').hidden = true;
   setMsg($('authMsg'), '');
-}));
+  document.querySelectorAll('.lg-tabs > button').forEach((b) => {
+    const on = b.dataset.loginMode === mode;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-selected', String(on));
+  });
+}
+function loginSay(text) {
+  setMsg($('authMsg'), text);
+  if (text) $('authMsg').scrollIntoView({ block: 'nearest' }); // điện thoại nhỏ: câu báo luôn hiện trong màn hình
+}
+document.querySelectorAll('[data-login-mode]').forEach((b) => b.addEventListener('click', () => setLoginMode(b.dataset.loginMode)));
 
 document.querySelectorAll('[data-pw-toggle]').forEach((btn) => {
   btn.addEventListener('click', () => {
@@ -1545,18 +1562,18 @@ $('formLogin').addEventListener('submit', async (e) => {
   e.preventDefault();
   const f = e.target; const btn = f.querySelector('button[type="submit"]');
   const id = cleanId(f.tiktok.value);
-  if (!validId(id)) return setMsg($('authMsg'), 'ID TikTok không hợp lệ.');
-  btn.disabled = true; setMsg($('authMsg'), '');
+  if (!validId(id)) return loginSay('ID TikTok không hợp lệ.');
+  btn.disabled = true; loginSay('');
   try {
     const { data: email, error } = await sb.rpc('login_email', { p_tiktok_id: id });
     if (error) throw error;
-    if (!email) throw new Error(`Không tìm thấy tài khoản cho ID @${id}. Hãy kiểm tra đúng ID TikTok (không phải tên hiển thị) và đường link web bạn đã dùng để đăng ký.`);
+    if (!email) throw new Error(`ID @${id} chưa có tài khoản. Nhập đúng ID TikTok, không phải tên hiển thị. Chưa có thì bấm Tạo tài khoản.`);
     const { error: e2 } = await sb.auth.signInWithPassword({ email, password: f.password.value });
     if (e2) throw new Error(/invalid/i.test(e2.message) ? 'Sai mật khẩu.' : e2.message);
     f.reset();
     await route();
   } catch (err) {
-    setMsg($('authMsg'), errText(err));
+    loginSay(errText(err));
   } finally {
     btn.disabled = false;
   }
@@ -1566,13 +1583,15 @@ $('formRegister').addEventListener('submit', async (e) => {
   e.preventDefault();
   const f = e.target; const btn = f.querySelector('button[type="submit"]');
   const id = cleanId(f.tiktok.value);
-  if (!validId(id)) return setMsg($('authMsg'), 'ID TikTok chỉ gồm chữ, số, dấu chấm, gạch dưới (2–24 ký tự).');
-  if (f.password.value.length < 6) return setMsg($('authMsg'), 'Mật khẩu tối thiểu 6 ký tự.');
-  if (f.password.value !== f.password2.value) return setMsg($('authMsg'), 'Hai mật khẩu không khớp.');
-  btn.disabled = true; setMsg($('authMsg'), ''); $('takenBox').hidden = true; pendingTakenId = '';
+  if (!validId(id)) return loginSay('ID TikTok chỉ gồm chữ, số, dấu chấm, gạch dưới (2–24 ký tự).');
+  if (f.password.value.length < 6) return loginSay('Mật khẩu tối thiểu 6 ký tự.');
+  if (f.password.value !== f.password2.value) return loginSay('Hai mật khẩu không khớp.');
+  btn.disabled = true; loginSay(''); $('takenBox').hidden = true; pendingTakenId = '';
   try {
     const { data: free, error: e0 } = await sb.rpc('id_available', { p_tiktok_id: id });
     if (e0) throw e0;
+    const forgot = $('viewAuth').dataset.mode === 'forgot';
+    if (forgot && free) throw new Error(`ID @${id} chưa có tài khoản. Xem lại ID, hoặc bấm Quay lại để tạo tài khoản mới.`);
     await sb.auth.signOut();
     const email = `p${crypto.randomUUID().replace(/-/g, '')}@${CFG.emailDomain}`;
     const { data, error } = await sb.auth.signUp({ email, password: f.password.value });
@@ -1580,6 +1599,7 @@ $('formRegister').addEventListener('submit', async (e) => {
     if (!data.session) throw new Error('Supabase đang bật "Confirm email" — chủ phòng cần tắt mục này.');
     if (!free) {
       showTaken(id);
+      if (forgot) await startReclaim(); // đã bấm Quên mật khẩu thì khỏi hỏi lại
       return;
     }
     // Chỉ ID đã vào live chơi mới tạo được tài khoản; chưa vào live → không tạo, bỏ phiên vừa đăng ký.
@@ -1593,7 +1613,7 @@ $('formRegister').addEventListener('submit', async (e) => {
     f.reset();
     await route();
   } catch (err) {
-    setMsg($('authMsg'), errText(err));
+    loginSay(errText(err));
   } finally {
     btn.disabled = false;
   }
@@ -1603,17 +1623,26 @@ function showTaken(id) {
   pendingTakenId = id;
   $('takenId').textContent = '@' + id;
   $('takenBox').hidden = false;
+  $('formRegister').hidden = true;
 }
 
-$('btnReclaim').addEventListener('click', async () => {
+$('btnTakenBack').addEventListener('click', () => {
+  $('takenBox').hidden = true;
+  $('formRegister').hidden = false;
+  loginSay('');
+});
+
+async function startReclaim() {
   if (!pendingTakenId) return;
   const { error } = await sb.rpc('start_reclaim', { p_tiktok_id: pendingTakenId });
-  if (error) return setMsg($('authMsg'), errText(error));
+  if (error) return loginSay(errText(error));
   pendingTakenId = '';
-  $('takenBox').hidden = true;
   $('formRegister').reset();
-  route();
-});
+  $('formLogin').reset();
+  setLoginMode('login');
+  await route();
+}
+$('btnReclaim').addEventListener('click', startReclaim);
 
 $('btnLogout').addEventListener('click', async () => {
   stopLive();
@@ -1641,7 +1670,8 @@ function renderReclaim(rc) {
   const expired = new Date(rc.expires_at) < new Date();
   activeVerifyCode = expired ? '' : String(rc.code || '');
   $('verifyCode').textContent = expired ? 'Mã đã hết hạn' : rc.code;
-  $('verifyExpire').textContent = expired ? 'Bấm "Lấy mã mới".' : 'Mã hết hạn lúc ' + new Date(rc.expires_at).toLocaleString('vi-VN');
+  const end = new Date(rc.expires_at);
+  $('verifyExpire').textContent = expired ? 'Bấm Lấy mã mới bên dưới.' : `Dùng được tới ${end.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })} ngày ${end.getDate()}/${end.getMonth() + 1}`;
   if ($('btnCopyCode')) {
     $('btnCopyCode').disabled = expired || !activeVerifyCode;
     $('btnCopyCode').textContent = 'Sao chép mã';
@@ -4096,7 +4126,7 @@ $('btnTopCodex')?.addEventListener('click', () => {
   renderCodex();
 });
 
-document.querySelector('[data-guest-guide]').addEventListener('click', () => { pickCodexTab('guide'); $('btnTopCodex').click(); });
+document.querySelectorAll('[data-guest-cx]').forEach((b) => b.addEventListener('click', () => { pickCodexTab(b.dataset.guestCx); $('btnTopCodex').click(); }));
 $('btnCodexBack')?.addEventListener('click', () => {
   mountCodexPanel(false);
   clearSavedNav();
@@ -4752,7 +4782,7 @@ function getOwnedFormCounts() {
 
 function loadPokedex() {
   if (cxDexEntries || cxDexLoading) return cxDexLoading;
-  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20270101r2').trim());
+  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20270101r3').trim());
   cxDexLoading = fetch(`assets/pokedex.json?v=${dexVer}`)
     .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
     .then((rows) => {

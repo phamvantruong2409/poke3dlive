@@ -18,7 +18,7 @@
   <script>
     // Phiên bản cổng web & tự động tải lại khi có bản mới (tránh người chơi giữ tab/cache cũ).
     (function () {
-      const CUR = '20270101r2';
+      const CUR = '20270101r3';
       window.PKM_PORTAL_VERSION = CUR;
       if (location.protocol !== 'http:' && location.protocol !== 'https:') return;
       const RELOAD_KEY = 'pkm_portal_reloaded_v';
@@ -187,15 +187,16 @@
       };
     }
   </script>
-  <link rel="stylesheet" href="style.css?v=20270101r2">
-  <link rel="stylesheet" href="lobby-v2.css?v=20270101r2">
-  <link rel="stylesheet" href="christmas-event.css?v=20270101r2">
-  <link rel="stylesheet" href="rocket-event.css?v=20270101r2">
-  <link rel="stylesheet" href="cup-bracket.css?v=20270101r2">
-  <link rel="stylesheet" href="research.css?v=20270101r2">
-  <link rel="stylesheet" href="notices.css?v=20270101r2">
-  <link rel="stylesheet" href="home.css?v=20270101r2">
-  <link rel="stylesheet" href="pages.css?v=20270101r2">
+  <link rel="stylesheet" href="style.css?v=20270101r3">
+  <link rel="stylesheet" href="lobby-v2.css?v=20270101r3">
+  <link rel="stylesheet" href="christmas-event.css?v=20270101r3">
+  <link rel="stylesheet" href="rocket-event.css?v=20270101r3">
+  <link rel="stylesheet" href="cup-bracket.css?v=20270101r3">
+  <link rel="stylesheet" href="research.css?v=20270101r3">
+  <link rel="stylesheet" href="notices.css?v=20270101r3">
+  <link rel="stylesheet" href="home.css?v=20270101r3">
+  <link rel="stylesheet" href="pages.css?v=20270101r3">
+  <link rel="stylesheet" href="login.css?v=20270101r3">
 </head>
 <body>
   <div class="bg-grid" aria-hidden="true"></div>
@@ -252,138 +253,66 @@
     </header>
 
     <main id="app">
-    <!-- Đăng nhập / đăng ký -->
-    <section id="viewAuth" class="auth-layout" hidden>
-      <div class="auth-showcase">
-        <div class="eyebrow"><span class="dot"></span>Hồ sơ từ live TikTok</div>
-        <div class="auth-art" aria-hidden="true">
-          <span class="auth-art-orbit"></span>
-          <img class="auth-art-main" src="assets/mega-thumbs/026-raichu-mega_x.png" width="176" height="176" alt="" fetchpriority="high" decoding="async">
-          <img class="auth-art-side" src="assets/mega-thumbs/658-greninja-mega.png" width="110" height="110" alt="" decoding="async">
+    <!-- Cổng vào (đăng nhập, tạo tài khoản, quên mật khẩu, chờ mã): 1 Pokémon đứng trên sân như trang chủ, khối màu cắt chéo bên dưới. Kiểu dáng: login.css; vẽ: paintLogin trong app.js -->
+    <div id="loginStage" class="home-stage lg-stage" aria-hidden="true" hidden>
+      <span class="home-scene"></span>
+      <span class="home-mon"><img id="loginMon" alt="" draggable="false"></span>
+    </div>
+
+    <section id="viewAuth" class="san lg" data-mode="login" aria-label="Vào tài khoản" hidden>
+      <div class="lg-in-box">
+        <div class="cx-tabs lg-tabs" role="tablist">
+          <button type="button" role="tab" data-login-mode="login" class="on" aria-selected="true">Đăng nhập</button>
+          <button type="button" role="tab" data-login-mode="register" aria-selected="false">Tạo tài khoản</button>
         </div>
-        <h1 class="auth-headline">Đội hình của bạn. <span>Mọi lúc.</span></h1>
-        <p class="auth-lead">Vào xem Pokémon, Bí kíp và thứ hạng ngay khi live cập nhật.</p>
+        <div class="lg-back"><button type="button" class="san-btn" data-login-mode="login">Quay lại</button><b>Quên mật khẩu</b></div>
 
-        <div class="feature-list">
-          <div class="feature-item">
-            <span class="feature-ico" aria-hidden="true">
-              <svg viewBox="0 0 20 20" width="17" height="17"><path d="M3.5 10a6.5 6.5 0 1 1 1.7 4.4M3.5 14.5v-4.5H8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            </span>
-            <div>
-              <b>Đồng bộ live</b>
-            </div>
-          </div>
-          <div class="feature-item">
-            <span class="feature-ico" aria-hidden="true">
-              <svg viewBox="0 0 20 20" width="17" height="17"><path d="M4 14.5h12M6 14.5V9.5m4 5V5.5m4 9V8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
-            </span>
-            <div>
-              <b>Đội hình &amp; chiêu</b>
-            </div>
-          </div>
-          <div class="feature-item">
-            <span class="feature-ico" aria-hidden="true">
-              <svg viewBox="0 0 20 20" width="17" height="17"><path d="M6 3.5h8v4a4 4 0 0 1-8 0v-4ZM6 5H3.8A1.3 1.3 0 0 0 2.5 6.3v.5a2.7 2.7 0 0 0 2.7 2.7H6M14 5h2.2a1.3 1.3 0 0 1 1.3 1.3v.5a2.7 2.7 0 0 1-2.7 2.7H14M10 11.5v4.8M7 16.5h6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            </span>
-            <div>
-              <b>Rank &amp; thưởng</b>
-            </div>
-          </div>
+        <form id="formLogin" class="lg-form">
+        <label class="lg-in"><b class="lg-ico" aria-hidden="true">@</b><span>ID TikTok</span>
+          <input name="tiktok" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="text" placeholder="ten_tiktok" required></label>
+        <label class="lg-in"><svg class="lg-ico" viewBox="0 0 22 22" aria-hidden="true"><path d="M6.6 9.6V7a4.4 4.4 0 0 1 8.8 0v2.6M4.8 9.6h12.4v8.8H4.8zM11 13v2.2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Mật khẩu</span>
+          <input name="password" type="password" autocomplete="current-password" required><button type="button" class="lg-eye" aria-label="Hiện mật khẩu" data-pw-toggle>Hiện</button></label>
+          <button type="submit" class="sid-buy">Đăng nhập</button>
+        </form>
+
+        <form id="formRegister" class="lg-form" hidden>
+        <label class="lg-in"><b class="lg-ico" aria-hidden="true">@</b><span>ID TikTok</span>
+          <input name="tiktok" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="text" placeholder="ten_tiktok" required></label>
+        <label class="lg-in"><svg class="lg-ico" viewBox="0 0 22 22" aria-hidden="true"><path d="M6.6 9.6V7a4.4 4.4 0 0 1 8.8 0v2.6M4.8 9.6h12.4v8.8H4.8zM11 13v2.2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span><span class="lg-new">Mật khẩu mới</span><span class="lg-reg">Mật khẩu</span></span>
+          <input name="password" type="password" autocomplete="new-password" minlength="6" placeholder="Từ 6 ký tự" required><button type="button" class="lg-eye" aria-label="Hiện mật khẩu" data-pw-toggle>Hiện</button></label>
+        <label class="lg-in"><svg class="lg-ico" viewBox="0 0 22 22" aria-hidden="true"><path d="M6.6 9.6V7a4.4 4.4 0 0 1 8.8 0v2.6M4.8 9.6h12.4v8.8H4.8zM11 13v2.2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Nhập lại mật khẩu</span>
+          <input name="password2" type="password" autocomplete="new-password" minlength="6" required></label>
+          <p class="lg-note lg-reg">Vào live chat <kbd>vao</kbd> chơi ít nhất 1 lần rồi mới tạo được. Tạo xong, web cho một mã để bạn bình luận trong live.</p>
+          <p class="lg-note lg-new">Web cho một mã. Bạn bình luận mã đó trong live là vào lại được bằng mật khẩu mới.</p>
+          <button type="submit" class="sid-buy"><span class="lg-reg">Tạo tài khoản</span><span class="lg-new">Lấy lại tài khoản</span></button>
+        </form>
+
+        <div id="takenBox" class="lg-taken" hidden>
+          <p><b id="takenId"></b> đã có người đăng ký.</p>
+          <p>Nếu đây là ID của bạn, lấy lại bằng một mã bình luận trong live.</p>
+          <button id="btnReclaim" class="sid-buy" type="button">Lấy lại ID</button>
+          <button id="btnTakenBack" class="sid-use" type="button">Nhập ID khác</button>
         </div>
 
-        <div class="tier-showcase">
-          <div class="tier-showcase-label">Hệ thống 6 bậc xếp hạng</div>
-          <div id="authTiers" class="tier-strip"></div>
-        </div>
-      </div>
-
-      <div class="auth-panel">
-        <div class="card auth">
-          <div class="auth-card-head">
-            <div><h2>Vào hồ sơ</h2><p>ID TikTok của bạn trên live</p></div>
-            <img src="assets/mega-thumbs/026-raichu-mega_x.png" width="58" height="58" alt="" decoding="async">
-          </div>
-          <div class="tabs" role="tablist">
-            <button type="button" data-tab="login" class="tab active" role="tab" aria-selected="true">Đăng nhập</button>
-            <button type="button" data-tab="register" class="tab" role="tab" aria-selected="false">Tạo tài khoản</button>
-          </div>
-
-          <form id="formLogin" class="form">
-            <label class="field">
-              <span>ID TikTok</span>
-              <span class="input-wrap has-prefix">
-                <span class="input-prefix" aria-hidden="true">@</span>
-                <input name="tiktok" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="text" placeholder="ten_tiktok" required>
-              </span>
-            </label>
-            <label class="field">
-              <span>Mật khẩu</span>
-              <span class="input-wrap">
-                <input name="password" type="password" autocomplete="current-password" placeholder="Nhập mật khẩu" required>
-                <button type="button" class="pw-toggle" aria-label="Hiện mật khẩu" data-pw-toggle>Hiện</button>
-              </span>
-            </label>
-            <button type="submit" class="primary btn-block">Đăng nhập</button>
-            <p class="hint">Quên mật khẩu? <b>Tạo tài khoản → Lấy lại ID</b> qua bình luận live.</p>
-            <button type="button" class="ghost btn-block" data-guest-guide>Xem hướng dẫn chơi</button>
-          </form>
-
-          <form id="formRegister" class="form" hidden>
-            <label class="field">
-              <span>ID TikTok của bạn</span>
-              <span class="input-wrap has-prefix">
-                <span class="input-prefix" aria-hidden="true">@</span>
-                <input name="tiktok" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="text" placeholder="ten_tiktok (không cần @)" required>
-              </span>
-            </label>
-            <label class="field">
-              <span>Mật khẩu <small>(tối thiểu 6 ký tự)</small></span>
-              <span class="input-wrap">
-                <input name="password" type="password" autocomplete="new-password" minlength="6" placeholder="Tạo mật khẩu" required>
-                <button type="button" class="pw-toggle" aria-label="Hiện mật khẩu" data-pw-toggle>Hiện</button>
-              </span>
-            </label>
-            <label class="field">
-              <span>Nhập lại mật khẩu</span>
-              <span class="input-wrap">
-                <input name="password2" type="password" autocomplete="new-password" minlength="6" placeholder="Nhập lại mật khẩu" required>
-              </span>
-            </label>
-            <button type="submit" class="primary btn-block">Tạo tài khoản</button>
-            <p class="hint">Chỉ tạo được tài khoản khi ID TikTok này đã vào live chơi ít nhất 1 lần (chat "vao"). Tạo xong, web cho một mã: dùng chính TikTok đó bình luận mã trong live là tài khoản mở.</p>
-          </form>
-
-          <div id="takenBox" class="taken" hidden>
-            <p>ID <b id="takenId"></b> đã có người đăng ký. Nếu đây là ID của bạn (hoặc bạn quên mật khẩu), hãy xác minh bằng một mã bình luận lúc live.</p>
-            <button id="btnReclaim" class="primary btn-block" type="button">Lấy lại ID</button>
-          </div>
-
-          <p id="authMsg" class="msg" role="alert"></p>
+        <p id="authMsg" class="lg-msg" role="alert"></p>
+        <div class="lg-more">
+          <button type="button" class="san-btn lg-forgot" data-login-mode="forgot">Quên mật khẩu?</button>
+          <button type="button" class="san-btn" data-guest-cx="guide">Hướng dẫn</button>
+          <button type="button" class="san-btn" data-guest-cx="pokedex">Tra cứu</button>
         </div>
       </div>
     </section>
 
-    <!-- Chờ xác minh -->
-    <section id="viewVerify" class="card verify" hidden>
-      <div class="verify-head">
-        <span class="eyebrow">Xác minh chủ ID TikTok</span>
-        <h2>Bình luận mã trên live</h2>
-        <p class="verify-desc">Trong buổi live, hãy dùng chính tài khoản TikTok <b id="verifyId"></b> gõ đúng mã bên dưới vào phần bình luận. Máy live nhận mã là tài khoản mở ngay:</p>
+    <!-- Chờ người chơi bình luận mã trong live -->
+    <section id="viewVerify" class="san lg" aria-label="Bình luận mã trên live" hidden>
+      <div class="lg-in-box">
+        <h2 class="san-title">Bình luận mã này trên live</h2>
+        <p class="lg-note">Dùng đúng TikTok <b id="verifyId"></b>. Bình luận xong là tài khoản tự mở.</p>
+        <div class="lg-code"><b id="verifyCode" class="tnum">—</b><small id="verifyExpire"></small></div>
+        <button id="btnCopyCode" type="button" class="sid-buy">Sao chép mã</button>
+        <p id="verifyMsg" class="lg-msg" role="alert"></p>
+        <div class="lg-two"><button id="btnNewCode" class="sid-use" type="button">Lấy mã mới</button><button id="btnCancelReclaim" class="sid-use" type="button">Hủy</button></div>
       </div>
-      <div class="code-box">
-        <div class="code" id="verifyCode">—</div>
-        <button id="btnCopyCode" type="button" class="ghost btn-sm code-copy">Sao chép mã</button>
-      </div>
-      <p class="hint" id="verifyExpire"></p>
-      <div class="status-pill">
-        <span class="dot"></span>
-        <span>Đang chờ bình luận… trang sẽ tự chuyển khi hoàn tất.</span>
-      </div>
-      <div class="row">
-        <button id="btnNewCode" class="ghost" type="button">Lấy mã mới</button>
-        <button id="btnCancelReclaim" class="ghost" type="button">Huỷ</button>
-      </div>
-      <p id="verifyMsg" class="msg" role="alert"></p>
     </section>
 
     <!-- Cổng chính sau khi đăng nhập: Trang chủ Hub + 6 đề mục + Tra cứu -->
@@ -865,30 +794,30 @@
       </div>
     </section>
 
-    <section id="viewLoading" class="card center loading-card">
-      <div class="spinner" aria-hidden="true"></div>
-      <p>Đang tải dữ liệu…</p>
+    <section id="viewLoading" class="lg-load">
+      <img src="assets/shop/poke-ball.svg" width="72" height="72" alt="">
+      <p>Đang tải…</p>
     </section>
   </main>
   </div>
 
-  <script src="config.js?v=20270101r2"></script>
-  <link rel="stylesheet" href="maintenance.css?v=20270101r2">
-  <script src="maintenance.js?v=20270101r2"></script>
-  <script src="thumbs-3d/index.js?v=20270101r2"></script>
-  <script src="rank-medals.js?v=20270101r2"></script>
-  <script src="pvp-abilities.js?v=20270101r2"></script>
-  <script src="move-effects-catalog.js?v=20270101r2"></script>
-  <script src="bikip-catalog.js?v=20270101r2"></script>
-  <script src="mega-forms-catalog.js?v=20270101r2"></script>
-  <script src="type-chart.js?v=20270101r2"></script>
-  <script src="exp-rules.js?v=20270101r2"></script>
-  <script src="species-catalog.js?v=20270101r2"></script>
-  <script src="cup-bracket.js?v=20270101r2"></script>
-  <script src="rocket-shadow-catalog.js?v=20270101r2"></script>
-  <script src="christmas-catalog.js?v=20270101r2"></script>
-  <script src="game-guide.js?v=20270101r2"></script>
-  <script src="tips.js?v=20270101r2"></script>
-  <script type="module" src="app.js?v=20270101r2"></script>
+  <script src="config.js?v=20270101r3"></script>
+  <link rel="stylesheet" href="maintenance.css?v=20270101r3">
+  <script src="maintenance.js?v=20270101r3"></script>
+  <script src="thumbs-3d/index.js?v=20270101r3"></script>
+  <script src="rank-medals.js?v=20270101r3"></script>
+  <script src="pvp-abilities.js?v=20270101r3"></script>
+  <script src="move-effects-catalog.js?v=20270101r3"></script>
+  <script src="bikip-catalog.js?v=20270101r3"></script>
+  <script src="mega-forms-catalog.js?v=20270101r3"></script>
+  <script src="type-chart.js?v=20270101r3"></script>
+  <script src="exp-rules.js?v=20270101r3"></script>
+  <script src="species-catalog.js?v=20270101r3"></script>
+  <script src="cup-bracket.js?v=20270101r3"></script>
+  <script src="rocket-shadow-catalog.js?v=20270101r3"></script>
+  <script src="christmas-catalog.js?v=20270101r3"></script>
+  <script src="game-guide.js?v=20270101r3"></script>
+  <script src="tips.js?v=20270101r3"></script>
+  <script type="module" src="app.js?v=20270101r3"></script>
 </body>
 </html>

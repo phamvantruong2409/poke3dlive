@@ -1,0 +1,115 @@
+/* Cổng vào: đăng nhập, tạo tài khoản, quên mật khẩu, chờ mã bình luận. Cùng kiểu với trang chủ (home.css): 1 Pokémon đứng trên bệ,
+   khối màu cắt chéo, tấm trắng chéo. Mỗi lần mở web một Pokémon khác, màu theo hệ của nó (paintLogin trong app.js).
+   Điện thoại: sân ở trên, ô nhập ở dưới. Màn hình ngang: sân phủ cả trang, ô nhập trong khối chéo bên phải.
+   Giữ nhẹ: không làm mờ (blur), không hoạt cảnh lặp, không tải tranh nền của sự kiện. */
+
+body.is-login { padding: 0; }
+body.is-login::before, body.is-login::after, body.is-login .bg-grid { display: none; }
+body.is-login .portal-shell { position: relative; display: flex; flex-direction: column; min-height: 100dvh; max-width: none !important; margin: 0; padding: 0; border: 0; border-radius: 0; background: var(--h-dam); box-shadow: none; }
+body.is-login #app { flex: 1; display: grid; grid-template-rows: minmax(92px, 1fr) auto; margin: 0; padding: 0; }
+
+/* ---- Lúc web đang tải: 1 Poké Ball giữa màn hình */
+html.is-boot body { padding: 0; background: #0a1430; } html.is-boot body::after, html.is-boot :is(.topbar, .bg-grid) { display: none; } html.is-boot .portal-shell { max-width: none !important; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; } html.is-boot #app { padding: 0; }
+.lg-load { display: grid; place-content: center; justify-items: center; gap: 16px; min-height: 100dvh; color: #fff; font: 800 18px/1.4 var(--font-display); text-align: center; } .lg-load[hidden] { display: none; } .lg-load p { margin: 0; }
+.lg-load img { animation: lg-lan 1.1s cubic-bezier(0.5, 0, 0.5, 1) infinite; } @keyframes lg-lan { to { transform: rotate(360deg); } }
+
+/* ---- Thanh trên: tên web và số người đang online (trang Tra cứu khi chưa đăng nhập cũng dùng) */
+body.is-login .topbar { position: absolute; inset: 0 0 auto; z-index: 9; margin: 0; padding: 10px 14px; border: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; pointer-events: none; }
+body.is-login .topbar .top { padding: 0; }
+body.is-login #who { display: none; }
+body:is(.is-login, .is-guest) :is(.brand, .online-badge) { position: relative; isolation: isolate; min-height: 38px; padding: 0 14px; border: 0; background: none; box-shadow: none; }
+body:is(.is-login, .is-guest) :is(.brand, .online-badge)::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 6px; background: rgba(6, 14, 30, 0.84); transform: skewX(-10deg); }
+body:is(.is-login, .is-guest) .brand::before { background: var(--tam); box-shadow: 0 3px 0 rgba(4, 12, 28, 0.6); }
+body:is(.is-login, .is-guest) .brand-badge { width: 24px; height: 24px; border: 0; background: none; box-shadow: none; color: var(--chu); } body:is(.is-login, .is-guest) .brand-badge svg { width: 23px; height: 23px; }
+body:is(.is-login, .is-guest) .brand-name { display: inline; color: var(--chu); font: 800 17px/1.2 var(--font-display); text-shadow: none; } body:is(.is-login, .is-guest) .brand-name b { color: var(--h-nhan); font-weight: 800; text-shadow: none; }
+body:is(.is-login, .is-guest) .online-badge { gap: 7px; color: #fff; font-size: 13.5px; font-weight: 600; } body:is(.is-login, .is-guest) .online-badge strong { color: #fff; font-size: 14.5px; }
+body:is(.is-login, .is-guest) .online-badge .online-label { display: inline; } body:is(.is-login, .is-guest) .online-dot { width: 9px; height: 9px; } body:is(.is-login, .is-guest) .online-badge:not(.is-connected) { display: none; }
+
+/* ---- Sân: cỡ Pokémon theo chiều cao còn lại của sân (mở Tạo tài khoản thì sân thấp hơn) */
+.lg-stage { container-type: size; pointer-events: none; }
+.lg-stage[hidden] { display: none; }
+@container (max-height: 330px) { .lg-stage > .home-mon { --be: 54px; --chan: 58px; --dinh: 52px; } }
+@container (max-height: 215px) { .lg-stage > .home-mon { --be: 38px; --chan: 44px; --dinh: 12px; } }
+@container (max-height: 130px) { .lg-stage > .home-mon { display: none; } }
+
+/* ---- Khối ô nhập */
+.san.lg { position: relative; z-index: 8; width: 100%; max-width: none; min-height: 0; margin: -22px 0 0; padding: 38px 18px calc(18px + env(safe-area-inset-bottom)); background: var(--khung); clip-path: polygon(0 22px, 100% 0, 100% 100%, 0 100%); }
+.san.lg[hidden], .lg [hidden] { display: none; }
+.lg-in-box { display: grid; grid-template-columns: minmax(0, 1fr); gap: 13px; width: 100%; max-width: 440px; margin: 0 auto; } .lg p { margin: 0; }
+.lg-tabs { grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 4px; } .lg-tabs > button { min-height: 44px; font-size: 16px; }
+.lg-back { display: none; align-items: center; gap: 13px; margin: 0 4px; } .lg-back > b { font: 800 20px/1.2 var(--font-display); }
+[data-mode="forgot"] :is(.lg-tabs, .lg-forgot, .lg-reg), #viewAuth:not([data-mode="forgot"]) .lg-new { display: none; } [data-mode="forgot"] .lg-back { display: flex; }
+
+.lg-form { display: grid; gap: 11px; margin: 0; }
+.lg-in { position: relative; isolation: isolate; display: grid; grid-template: "i l e" auto "i n e" auto / 52px minmax(0, 1fr) auto; column-gap: 13px; align-content: center; min-height: 57px; margin: 0 4px; padding: 5px 9px 7px 0; color: var(--chu); cursor: text; }
+.lg-in::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 7px; background: linear-gradient(90deg, var(--h-nua) 0 52px, var(--tam) 52px); box-shadow: 0 4px 0 rgba(4, 12, 28, 0.6); transform: skewX(-6deg); }
+.lg-in:focus-within::before { box-shadow: 0 0 0 3px #fde047, 0 4px 0 3px rgba(4, 12, 28, 0.6); }
+.lg-ico { grid-area: i; place-self: center; width: 25px; height: 25px; } b.lg-ico { width: auto; height: auto; font: 800 25px/1 var(--font-display); }
+.lg-in > span { grid-area: l; color: var(--chu3); font-size: 12.5px; font-weight: 600; line-height: 1.35; }
+.lg-in > input, .lg-in > input:focus { grid-area: n; width: 100%; min-width: 0; height: 25px; padding: 0; border: 0; border-radius: 0; outline: 0; background: none; box-shadow: none; color: var(--chu); font: 700 17px/1.4 var(--font-sans); }
+.lg-in > input::placeholder { color: var(--chu3); font-weight: 500; opacity: 0.8; }
+.lg-in > input:is(:-webkit-autofill, :-webkit-autofill:focus) { -webkit-text-fill-color: var(--chu); box-shadow: inset 0 0 0 40px var(--tam); }
+.lg .lg-eye, .lg .lg-eye:is(:hover, :active):not(:disabled) { grid-area: e; align-self: center; min-width: 52px; min-height: 42px; padding: 0 8px; color: var(--link); font: 700 14px/1 var(--font-sans); cursor: pointer; }
+.lg .lg-eye:focus-visible { outline: 2px solid var(--link); outline-offset: -4px; }
+
+.lg-note { padding: 0 4px; color: #fff; font-size: 13.5px; line-height: 1.5; } .lg-note > b { font-weight: 800; } .lg-note + .sid-buy { margin-top: 0; }
+.lg .sid-buy { width: calc(100% - 8px); min-height: 52px; margin: 2px 4px 4px; font-size: 19px; }
+.lg .sid-use { width: calc(100% - 8px); margin: 0 4px 4px; } .lg .sid-use::before { background: rgba(6, 14, 30, 0.9); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.45); }
+.lg .sid-buy:disabled::before { background: #75839a; }
+.lg-msg { padding: 9px 13px 10px; border-radius: 7px; background: #7c0f1d; color: #fff; font-size: 14.5px; font-weight: 600; line-height: 1.45; } .lg-msg.ok { background: #17702f; } .lg-msg:empty, .lg-in-box:has(> .lg-msg:not(:empty)) > .lg-form > .lg-note { display: none; } /* đang báo lỗi thì nhường chỗ cho câu báo */
+.lg-more { display: flex; justify-content: center; gap: 9px; margin: 0 4px; } .lg-more > .san-btn { flex: 1 1 auto; }
+.lg-taken { display: grid; gap: 11px; padding: 0 4px; font-size: 15px; line-height: 1.5; } .lg-taken > p:first-child { font: 800 19px/1.3 var(--font-display); overflow-wrap: anywhere; } .lg-taken > button { margin-left: 0; margin-right: 0; width: 100%; }
+
+/* ---- Tấm mã bình luận */
+.lg .san-title { justify-self: start; margin: 0 4px; font-size: 20px; }
+.lg-code { position: relative; isolation: isolate; display: grid; justify-items: center; gap: 3px; margin: 0 6px 3px; padding: 13px 10px 14px; color: var(--chu); }
+.lg-code::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 9px; background: linear-gradient(90deg, var(--h-nua) 0 15px, var(--tam) 15px calc(100% - 15px), var(--h-nua) calc(100% - 15px)); box-shadow: 0 4px 0 rgba(4, 12, 28, 0.6); transform: skewX(-6deg); }
+.lg-code > b { font: 800 clamp(27px, 10vw, 40px)/1.15 var(--font-display); letter-spacing: 0.06em; user-select: all; -webkit-user-select: all; } .lg-code > small { color: var(--chu3); font-size: 13px; font-weight: 600; }
+.lg-two { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+
+/* ---- Điện thoại nhỏ, thấp */
+@media (max-width: 359px) {
+  .san.lg { padding-left: 11px; padding-right: 11px; } .lg-tabs > button { font-size: 14.5px; } .lg-more { gap: 7px; } .lg-more > .san-btn { padding: 6px 7px 7px; font-size: 12.5px; }
+  body:is(.is-login, .is-guest) .brand-name { font-size: 15px; } .lg .san-title { font-size: 17.5px; }
+}
+@media (max-height: 640px) {
+  .san.lg { padding-top: 32px; padding-bottom: calc(12px + env(safe-area-inset-bottom)); } .lg-in-box { gap: 10px; } .lg-form { gap: 9px; } .lg-tabs > button { min-height: 40px; } .lg-in { min-height: 51px; padding-top: 3px; padding-bottom: 5px; } .lg .sid-buy { min-height: 46px; font-size: 17.5px; } .lg-note { font-size: 13px; line-height: 1.42; }
+}
+
+/* ---- Máy tính bảng dựng dọc */
+@media (min-width: 600px) and (max-aspect-ratio: 11/10) {
+  body.is-login .topbar { padding: 16px 24px; } .san.lg { padding: 52px 28px calc(34px + env(safe-area-inset-bottom)); } .lg-in-box { gap: 17px; max-width: 540px; } .lg-in { min-height: 64px; }
+}
+
+/* ---- Màn hình ngang: sân phủ cả trang, khối chéo bên phải */
+@media (min-width: 600px) and (min-aspect-ratio: 11/10) {
+  body.is-login { --lg: clamp(326px, 47vw, 380px); --xeo: 36px; } body.is-login #app { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+  .lg-stage { grid-area: 1 / 1; min-height: 100%; } .lg-stage > .home-mon { left: calc((100% - var(--lg)) / 2); width: calc(100% - var(--lg)); }
+  .san.lg { grid-area: 1 / 1; justify-self: end; display: grid; align-content: center; width: var(--lg); margin: 0; padding: 12px 16px 12px calc(var(--xeo) + 11px); clip-path: polygon(var(--xeo) 0, 100% 0, 100% 100%, 0 100%); }
+  body.is-login .topbar .top { width: calc(100% - var(--lg)); }
+  body.is-login .online-badge { margin-right: 8px; }
+}
+@media (min-width: 600px) and (min-aspect-ratio: 11/10) and (max-height: 480px) {
+  .lg-stage { --dinh: 48px; }
+  .lg-in-box { gap: 8px; } .lg-form { gap: 8px; } .lg-tabs > button { min-height: 36px; font-size: 14.5px; } .lg-in { min-height: 46px; padding-top: 2px; padding-bottom: 4px; } .lg-in > input, .lg-in > input:focus { height: 22px; font-size: 16px; } .lg-in > span { font-size: 11.5px; line-height: 1.25; }
+  .lg .sid-buy { min-height: 41px; margin-top: 1px; padding: 5px 12px 7px; font-size: 16.5px; } .lg .sid-use { min-height: 38px; padding: 5px 10px 7px; font-size: 14.5px; } .lg-more > .san-btn { min-height: 33px; padding: 4px 8px 5px; font-size: 13px; } .lg-code { padding: 7px 10px 9px; } .lg-code > b { font-size: 29px; } .lg-note { font-size: 12.5px; line-height: 1.38; }
+}
+@media (min-width: 600px) and (min-aspect-ratio: 11/10) and (max-height: 375px) {
+  .san.lg { padding-top: 7px; padding-bottom: 7px; } .lg-in-box, .lg-form { gap: 6px; } .lg-tabs > button { min-height: 32px; } .lg-in { min-height: 40px; } .lg-in > input, .lg-in > input:focus { height: 19px; } .lg-in > span { font-size: 11px; line-height: 1.15; } .lg .lg-eye, .lg .lg-eye:is(:hover, :active):not(:disabled) { min-height: 36px; }
+  .lg .sid-buy { min-height: 36px; font-size: 15.5px; } .lg-more > .san-btn { min-height: 30px; font-size: 12.5px; } .lg-note { font-size: 12px; line-height: 1.3; }
+}
+@media (min-width: 600px) and (min-aspect-ratio: 11/10) and (min-height: 481px) {
+  body.is-login { --lg: clamp(min(440px, 62vw), 42vw, 680px); --xeo: clamp(36px, 6vw, 88px); } body.is-login .topbar { padding: 20px 30px; }
+  body.is-login .brand { min-height: 48px; padding: 0 22px; } body.is-login .brand-name { font-size: 23px; } body.is-login .brand-badge, body.is-login .brand-badge svg { width: 30px; height: 30px; } body.is-login .online-badge { min-height: 44px; padding: 0 18px; font-size: 15.5px; } body.is-login .online-badge strong { font-size: 17px; }
+  .lg-stage { --be: clamp(96px, 13vh, 160px); --chan: clamp(96px, 15vh, 170px); --dinh: 92px; }
+  .san.lg { padding: 70px clamp(16px, 3vw, 44px) 40px calc(var(--xeo) + clamp(14px, 2vw, 28px)); }
+  .lg-in-box { gap: 18px; } .lg-form { gap: 15px; } .lg-tabs > button { min-height: 50px; font-size: 18px; } .lg-in { min-height: 66px; } .lg-in > span { font-size: 13.5px; } .lg-in > input, .lg-in > input:focus { height: 28px; font-size: 18.5px; } .lg .sid-buy { min-height: 58px; font-size: 21px; } .lg-more > .san-btn { min-height: 42px; font-size: 15px; } .lg-note { font-size: 14.5px; } .lg .san-title { font-size: 24px; } .lg-code { padding: 20px 14px 22px; } .lg-code > b { font-size: 44px; }
+}
+@media (min-width: 600px) and (min-aspect-ratio: 11/10) and (min-height: 481px) and (max-height: 640px) { .san.lg { padding-top: 24px; padding-bottom: 20px; } .lg-in-box { gap: 12px; } .lg-form { gap: 10px; } .lg-in { min-height: 56px; } .lg .sid-buy { min-height: 50px; } }
+
+@media (min-width: 600px) and (max-width: 1199px) and (min-aspect-ratio: 11/10) { .lg-more { gap: 7px; } .lg-more > .san-btn { padding-left: 6px; padding-right: 6px; font-size: 13px; } .lg-tabs > button { font-size: 15px; } .lg .san-title { padding-left: 11px; padding-right: 13px; font-size: 19px; } }
+@media (min-width: 600px) and (max-width: 720px) and (min-aspect-ratio: 11/10) { .lg-more > .san-btn { font-size: 12.5px; } .lg-tabs > button { font-size: 14px; } .lg .san-title { font-size: 17px; } }
+@media (min-width: 600px) and (max-width: 720px) and (min-aspect-ratio: 11/10) and (min-height: 481px) { body.is-login .online-badge { display: none !important; } } /* hẹp quá, đè lên ô nhập */
+
+/* Pokémon bước ra bệ 1 lần rồi thôi */
+@media (prefers-reduced-motion: no-preference) { .lg-stage .home-mon img { animation: home-in 420ms cubic-bezier(0.2, 1.2, 0.4, 1) backwards; } }

@@ -76,7 +76,7 @@
           ['Chat mã lên live', 'Dán đúng mã web đưa vào bình luận. Hồ sơ tự mở sau vài giây.'],
         ] },
         { h: 'Cần biết', list: [
-          'Quên mật khẩu: vào Tạo tài khoản, bấm **Lấy lại ID**, rồi chat mã bằng đúng tài khoản TikTok đó.',
+          'Quên mật khẩu: ở trang đăng nhập bấm **Quên mật khẩu?**, đặt mật khẩu mới, rồi chat mã bằng đúng tài khoản TikTok đó.',
           'Live tắt vẫn mua đồ, dùng kẹo, đổi chiêu, xếp Box và đi Chợ được. Live bật lên thì mọi thứ tự khớp.',
         ] },
       ],
