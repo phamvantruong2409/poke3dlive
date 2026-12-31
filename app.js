@@ -1,6 +1,6 @@
 // Cổng người chơi Poke3D Live — đăng ký bằng ID TikTok + mật khẩu, xác minh bằng mã bình luận, xem hồ sơ realtime.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20270101r1';
+import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20270101r2';
 
 const CFG = window.PKM_PORTAL_CONFIG || {};
 const $ = (id) => document.getElementById(id);
@@ -415,7 +415,7 @@ function preloadMonArts(mons) {
 }
 // Hộp xác nhận theo giao diện game (thay window.confirm: trình duyệt tự chèn tên trang web, không chỉnh được).
 // rows: [[nhãn, giá trị]...]. Trả true nếu bấm đồng ý; đóng / Huỷ / đổi tài khoản giữa chừng → false.
-function askConfirm({ img = '', title, rows = [], html = '', note = '', ok = 'Đồng ý', danger = false }) {
+function askConfirm({ img = '', title, rows = [], html = '', note = '', ok = 'Đồng ý', danger = false, tam = false }) {
   let dlg = $('confirmDialog');
   if (!dlg) {
     dlg = document.createElement('dialog');
@@ -425,6 +425,7 @@ function askConfirm({ img = '', title, rows = [], html = '', note = '', ok = 'Đ
     document.body.appendChild(dlg);
   }
   if (dlg.open) return Promise.resolve(false);
+  dlg.classList.toggle('is-tam', tam); // kiểu tấm của trang chủ
   const who = myId;
   dlg.innerHTML = `
     ${img ? `<div class="cf-stage"><img ${img} alt=""></div>` : ''}
@@ -4751,7 +4752,7 @@ function getOwnedFormCounts() {
 
 function loadPokedex() {
   if (cxDexEntries || cxDexLoading) return cxDexLoading;
-  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20270101r1').trim());
+  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20270101r2').trim());
   cxDexLoading = fetch(`assets/pokedex.json?v=${dexVer}`)
     .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
     .then((rows) => {
@@ -8324,6 +8325,23 @@ setInterval(() => {
   if (myId && notice.id === myId && unreadTip() && notice.tipRung !== currentTip().at) refreshNotices(); // web đang mở mà tới giờ đổi mẹo
 }, 30000);
 
+// ---- Phần chung của Champions và Thách đấu: thẻ tab, ô chọn Pokémon, đội hình. Kiểu ở cuối pages.css (.dk-*).
+const dkTabs = (attr, tabs, cur) => `<div class="cx-tabs mk-tabs dk-tabs" role="tablist">${tabs.map(([id, name, dot]) => `<button type="button" role="tab" ${attr}="${id}" aria-selected="${id === cur}"${id === cur ? ' class="on"' : ''}>${esc(name)}${dot ? '<i class="dk-dot"></i>' : ''}</button>`).join('')}</div>`;
+const dkCell = (m, { attr, at, why, where, busy }) => `<button type="button" class="mkt-cell cp-cell${at >= 0 ? ' is-on' : ''}" ${attr}="${esc(m.uid)}" aria-pressed="${at >= 0}"${why || busy ? ' disabled' : ''}>
+      ${marketCellTypes({ types: monTypeIds(m) })}${at >= 0 ? `<i class="tnum">${at + 1}</i>` : `<em class="cp-loc">${where}</em>`}<img ${monArt(m)} alt="" loading="lazy"><b>${esc(m.name)}</b><span class="mkt-cell-sub">${why && !why.startsWith('Đã đủ') ? why : `Lv.${n0(m.level)}${m.stars ? ` ★${m.stars}` : ''}`}</span></button>`;
+const dkSlots = (picked, size, attr) => Array.from({ length: size }, (_, i) => {
+  const m = picked[i];
+  return m ? `<button type="button" class="dk-slot" style="${toneCss(monTypeIds(m)[0])}" ${attr}="${esc(m.uid)}" aria-label="Bỏ ${esc(m.name)}"><img ${monArt(m)} alt=""><i class="tnum">${i + 1}</i></button>`
+    : `<span class="dk-slot is-empty"><i class="tnum">${i + 1}</i></span>`;
+}).join('');
+const dkMons = (squad) => `<span class="dk-mons">${(squad || []).map((m) => `<img ${monArt(m)} alt="${esc(m.name)}" title="${esc(m.name)}" loading="lazy">`).join('')}</span>`;
+const dkSquad = (squad) => `<div class="dk-squad">${squad.map((m) => `<span class="dk-mon" style="${toneCss(monTypeIds(m)[0])}"><img ${monArt(m)} alt="" loading="lazy"><b>${esc(m.name)}</b></span>`).join('')}</div>`;
+const dkMsg = (s) => (s.msg ? `<p class="ck-msg dk-msg${s.ok ? ' is-ok' : ''}" role="status">${esc(s.msg)}</p>` : '');
+const dkYou = (id) => (id === myId ? '<small class="you">Bạn</small>' : '');
+const dkRules = (blocks) => `<div class="dk-paper">${blocks.map(([h, body]) => `<section><h3>${h}</h3>${body}</section>`).join('')}</div>`;
+const dkUl = (rows) => `<ul class="gd-list">${rows.map((x) => `<li>${x}</li>`).join('')}</ul>`;
+const dkChat = (rows) => `<ul class="gd-chat">${rows.map(([k, t]) => `<li><kbd>${k}</kbd><span>${t}</span></li>`).join('')}</ul>`;
+
 // ---- Giải đấu Pokémon Champions 03/01/2027: đội hình + danh sách + nhánh đấu nằm ở máy chủ (supabase/portal-champions.sql).
 // Pokémon trong đội giải rời Túi / Box sang lastProfile.cup; sửa đội được tới lúc khóa sổ.
 const CHAMPION_OFF = () => ({
@@ -8392,75 +8410,65 @@ function championBlock(m, picked) {
   return '';
 }
 
-const championMon = (m) => `<span class="cp-mon"><img ${monArt(m)} alt="" loading="lazy"><b>${esc(m.name)}</b></span>`;
-
 function championSquadTab() {
   const pool = championPool();
   const byUid = new Map(pool.map((m) => [m.uid, m]));
   if (!champion.open) {
     const mine = champion.mySquad || championSaved().map((u) => byUid.get(u)).filter(Boolean);
-    return mine.length
-      ? `<p class="cp-note">Đội hình đã khóa. Pokémon về lại kho khi bạn bị loại hoặc khi giải kết thúc.</p><div class="cp-squad">${mine.map(championMon).join('')}</div>`
-      : `<p class="cp-empty">${champion.loaded ? 'Đã khóa đăng ký.' : 'Đang tải…'}</p>`;
+    return `<div class="dk-scroll">${mine.length
+      ? `<p class="dk-note">Đội hình đã khóa. Pokémon về lại kho khi bạn bị loại hoặc khi giải kết thúc.</p><div class="dk-paper">${dkSquad(mine)}</div>`
+      : `<p class="san-empty">${champion.loaded ? 'Đã khóa đăng ký.' : 'Đang tải…'}</p>`}${dkMsg(champion)}</div>`;
   }
   const hasMin = pool.length >= 10;
   if (!champion.pick) champion.pick = championSaved();
   champion.pick = champion.pick.filter((u) => byUid.has(u));
   const picked = champion.pick.map((u) => byUid.get(u));
-  const slot = (i) => {
-    const m = picked[i];
-    return m
-      ? `<button type="button" class="cp-slot" data-cp-pick="${esc(m.uid)}" aria-label="Bỏ ${esc(m.name)}"><img ${monArt(m)} alt=""><i class="tnum">${i + 1}</i></button>`
-      : `<span class="cp-slot is-empty"><i class="tnum">${i + 1}</i></span>`;
-  };
   const inBag = new Set((lastProfile?.team || []).filter(Boolean).map((m) => m.uid));
   const inCup = new Set(championSaved());
-  const rows = pool.map((m) => {
+  const cells = pool.map((m) => {
     const at = champion.pick.indexOf(m.uid);
-    const why = at >= 0 ? '' : (!hasMin ? 'Chưa đủ 10 PKM' : championBlock(m, picked));
-    const where = inCup.has(m.uid) ? 'Giải' : inBag.has(m.uid) ? 'Túi' : 'Box';
-    return `<button type="button" class="mkt-cell cp-cell${at >= 0 ? ' is-on' : ''}" data-cp-pick="${esc(m.uid)}" aria-pressed="${at >= 0}"${why || champion.busy ? ' disabled' : ''}>
-      ${at >= 0 ? `<i class="tnum">${at + 1}</i>` : `<em class="cp-loc">${where}</em>`}<img ${monArt(m)} alt="" loading="lazy"><b>${esc(m.name)}</b><span class="mkt-cell-sub">${why || `Lv.${n0(m.level)}${m.stars ? ` ★${m.stars}` : ''}`}</span></button>`;
+    return dkCell(m, {
+      attr: 'data-cp-pick', at, busy: champion.busy,
+      why: at >= 0 ? '' : (!hasMin ? 'Chưa đủ 10 con' : championBlock(m, picked)),
+      where: inCup.has(m.uid) ? 'Giải' : inBag.has(m.uid) ? 'Túi' : 'Box',
+    });
   }).join('');
   const left = 6 - picked.length;
   const dirty = championDirty();
   const full = championFull();
   const label = champion.busy ? 'Đang xử lý…' : !champion.loaded ? 'Đang tải…'
-    : full ? `Đã đủ ${champion.max} người đăng ký`
-    : !hasMin ? `Cần đủ 10 Pokémon (đang có ${fmtNum(pool.length)})`
+    : full ? `Đã đủ ${champion.max} người`
+    : !hasMin ? `Cần 10 Pokémon, đang có ${fmtNum(pool.length)}`
       : left ? `Chọn thêm ${left} Pokémon`
-        : champion.joined ? (dirty ? 'Lưu đội hình mới' : '✓ Đã gửi đội hình') : 'Đăng ký thi đấu';
+        : champion.joined ? (dirty ? 'Lưu đội hình mới' : 'Đã gửi đội hình') : 'Đăng ký thi đấu';
   const can = champion.loaded && !champion.busy && !full && hasMin && !left && (dirty || !champion.joined);
   const canCancel = champion.loaded && !champion.busy && (champion.joined || championNamed());
+  const note = full ? `Giải đã đủ <b>${champion.max} người</b>. Hẹn bạn mùa sau, hoặc vào live xem và dự đoán nhé!`
+    : !hasMin ? 'Cần ít nhất <b>10 Pokémon</b> trong Túi và Box để đăng ký. Vào live bắt thêm, hoặc mua ở Chợ.'
+      : '6 con khác loài, tối đa 1 huyền thoại. Đổi hoặc hủy được tới 00:00 ngày 03/01.';
   return `
-    <div class="cp-slots"><div><small>Mặc định Vòng 1</small><div>${[0, 1, 2].map(slot).join('')}</div></div><div><small>Thêm từ Tứ kết</small><div>${[3, 4, 5].map(slot).join('')}</div></div></div>
-    ${full ? `<p class="cp-empty">Giải đã đủ <b>${champion.max} người</b> đăng ký. Hẹn bạn mùa sau, hoặc vào live xem và dự đoán nhé!</p>` : ''}
-    <p class="cp-note">Chọn 6 con khác loài từ <b>Túi &amp; Box</b> (tối đa 1 huyền thoại/huyền ảo). Nếu Túi còn dưới 3 con, hệ thống tự kéo từ Box lên đủ 3. 6 con vào giải vẫn giữ ô trong kho, nên lúc về luôn có chỗ. Vào trận live vẫn đổi được con ra sân bằng lệnh <b>chon</b> / <b>dau</b>. Sửa hoặc hủy được tới 00:00 ngày 03/01.</p>
-    ${!hasMin ? `<div class="cp-empty cp-need">Bạn cần có đủ ít nhất <b>10 Pokémon</b> trong Túi và Box để đăng ký thi đấu (hiện có <b>${fmtNum(pool.length)}</b> con). Hãy vào live bắt tiếp hoặc vào Shop / Chợ mua thêm Pokémon!<button type="button" class="ghost btn-sm cp-shop-btn" data-cp-shop>Vào Shop / Chợ</button></div>` : ''}
-    <div class="cp-grid">${rows}</div>
-    ${championMsg()}
-    <div class="cp-actions">
-      <button type="button" class="cp-join${champion.joined && !dirty ? ' is-joined' : ''}" data-cp-save${can ? '' : ' disabled'}>${label}</button>
-      ${canCancel ? '<button type="button" class="cp-cancel" data-cp-cancel>Hủy đăng ký</button>' : ''}
+    <div class="dk-team"><small>Vòng 32: 3 con đầu</small><small>Từ vòng 16: đủ 6 con</small>${dkSlots(picked, 6, 'data-cp-pick')}</div>
+    <p class="dk-note">${note}</p>
+    <div class="cp-grid">${cells}</div>
+    <div class="dk-foot">
+      ${dkMsg(champion)}
+      <button type="button" class="sid-buy${champion.joined && !dirty ? ' is-done' : ''}" data-cp-save${can ? '' : ' disabled'}>${label}</button>
+      ${canCancel ? '<button type="button" class="sid-use" data-cp-cancel>Hủy đăng ký</button>' : ''}
+      ${!hasMin ? '<button type="button" class="sid-use" data-cp-shop>Vào Cửa hàng, Chợ</button>' : ''}
     </div>`;
 }
 
-const championMsg = () => (champion.msg ? `<p class="ck-msg${champion.ok ? ' is-ok' : ''}" role="status">${esc(champion.msg)}</p>` : '');
-
 function championListTab() {
   const { players, joined, open } = champion;
-  if (!players.length) return `<p class="cp-empty">${champion.loaded ? 'Chưa có ai đăng ký. Hãy là người đầu tiên!' : 'Đang tải…'}</p>${championMsg()}`;
-  return `
-    ${open && !joined ? '<p class="cp-note">Gửi đội hình của bạn để xem đội của mọi người.</p>' : ''}
-    <ol class="cp-list">${players.map((p, i) => {
-      const me = p.tiktokId === myId;
-      const row = `<span class="cp-no tnum">${i + 1}</span>${avatarHtml(p.name, p.avatar)}
-        <span class="bname"><b>${esc(p.name)}${me ? '<small class="you">Bạn</small>' : ''}</b>${p.squad
-          ? `<span class="cp-mini">${p.squad.map((m) => `<img ${monArt(m)} alt="${esc(m.name)}" loading="lazy">`).join('')}</span>`
-          : `<small>${p.ready ? 'Đã gửi đội hình' : 'Chưa gửi đội hình'}</small>`}</span>`;
-      return `<li class="${me ? 'is-me' : ''}">${p.squad
-        ? `<details data-cp-who="${esc(p.tiktokId)}"><summary>${row}</summary><div class="cp-squad">${p.squad.map(championMon).join('')}</div></details>` : `<div class="cp-row">${row}</div>`}</li>`;
-    }).join('')}</ol>`;
+  if (!players.length) return `<div class="dk-scroll"><p class="san-empty">${champion.loaded ? 'Chưa có ai đăng ký. Hãy là người đầu tiên!' : 'Đang tải…'}</p>${dkMsg(champion)}</div>`;
+  return `<div class="dk-scroll">
+    ${open && !joined ? '<p class="dk-note">Gửi đội hình của bạn để xem đội của mọi người.</p>' : ''}
+    <ol class="dk-list">${players.map((p, i) => {
+      const row = `<b class="dk-no tnum">${i + 1}</b>${avatarHtml(p.name, p.avatar)}
+        <span class="dk-who"><b>${esc(p.name)}${dkYou(p.tiktokId)}</b>${p.squad ? dkMons(p.squad) : `<small>${p.ready ? 'Đã gửi đội hình' : 'Chưa gửi đội hình'}</small>`}</span>`;
+      return `<li class="dk-p${p.tiktokId === myId ? ' is-me' : ''}">${p.squad
+        ? `<details data-cp-who="${esc(p.tiktokId)}"><summary class="dk-row">${row}</summary>${dkSquad(p.squad)}</details>` : `<div class="dk-row">${row}</div>`}</li>`;
+    }).join('')}</ol></div>`;
 }
 
 function championBracketDemo(animate) {
@@ -8518,11 +8526,8 @@ function championBracketDemo(animate) {
   };
   const pill = (x, y, w, text) => `<g class="cp-demo-pill" transform="translate(${x} ${y})"><rect x="${-w / 2}" y="-9.5" width="${w}" height="19" rx="9.5"/><text y="3.3">${text}</text></g>`;
   return `
-    <div class="cp-demo-head">
-      <span class="cp-demo-badge">Minh họa</span>
-      <p>Nhánh đấu chính thức mở khi giải bắt đầu, <b>20:00 Chủ Nhật 03/01</b>.</p>
-    </div>
-    <div class="cp-demo-card">
+    <p class="dk-note"><b class="dk-tag">Minh họa</b> Nhánh đấu thật mở lúc <b>20:00 Chủ Nhật 03/01</b>.</p>
+    <div class="dk-board">
       <svg class="cbk-svg cp-demo-svg" viewBox="0 0 400 390" role="img" aria-label="Minh họa nhánh đấu Pokémon Champions">
         <defs>
           <radialGradient id="cpDemoGlow" cx="50%" cy="50%" r="50%">
@@ -8560,8 +8565,7 @@ function championBracketDemo(animate) {
       <li><i class="is-cur"></i>Đang thi đấu</li>
       <li><i class="is-lost"></i>Bị loại</li>
       <li><i class="is-empty"></i>Chờ cặp đấu</li>
-    </ul>
-    <p class="cp-note cp-demo-note">Loại trực tiếp 2 nhánh hội tụ về Chung kết. Khi giải bắt đầu, ảnh và tên tuyển thủ sẽ hiện trực tiếp trên nhánh.</p>`;
+    </ul>`;
 }
 
 function championBracketTab() {
@@ -8569,64 +8573,78 @@ function championBracketTab() {
   if (!b) {
     const animate = !champion.demoSeen;
     champion.demoSeen = true;
-    return championBracketDemo(animate);
+    return `<div class="dk-scroll">${championBracketDemo(animate)}</div>`;
   }
   const cur = b.status === 'running' && b.cur !== null ? b.nodes[b.cur] : null;
   const champ = b.players.find((p) => p.place === 1);
   const won = new Set(b.nodes.filter((n) => n.w !== null).map((n) => n.id));
-  const html = window.CupBracket?.html(b, { known: champion.known || won, width: Math.max(240, ($('championDetail').clientWidth || 360) - 28) }) || '';
+  const host = $('championDetail');
+  const width = Math.max(240, (host.clientWidth || 360) - (host.clientWidth > 700 ? 54 : 40)); // trừ lề trang và viền bảng
+  const html = window.CupBracket?.html(b, { known: champion.known || won, width }) || '';
   champion.known = won;
   const peek = b.players[champion.peek];
-  return `
-    <p class="cp-now">${champ ? `Vô địch: <b>${esc(champ.name)}</b>` : cur ? `${esc(cur.name)}: <b>${esc(b.players[cur.p[0]].name)}</b> gặp <b>${esc(b.players[cur.p[1]].name)}</b>` : ''}</p>
-    ${b.dropped ? `<p class="cp-note">Do số tuyển thủ lẻ, <b>${esc(b.dropped.name)}</b> (đăng ký cuối) không có cặp thi đấu.</p>` : ''}
-    ${html}
-    ${peek ? `<div class="cp-peek"><b>${esc(peek.name)}</b><div class="cp-squad">${peek.mons.map(championMon).join('')}</div></div>` : '<p class="cp-note">Chạm vào một người để xem đội hình.</p>'}`;
+  return `<div class="dk-scroll">
+    <p class="dk-now">${champ ? `Vô địch: <b>${esc(champ.name)}</b>` : cur ? `${esc(cur.name)}: <b>${esc(b.players[cur.p[0]].name)}</b> gặp <b>${esc(b.players[cur.p[1]].name)}</b>` : 'Chờ trận tiếp theo'}</p>
+    ${b.dropped ? `<p class="dk-note">Số tuyển thủ lẻ nên <b>${esc(b.dropped.name)}</b> (đăng ký cuối) không có cặp đấu.</p>` : ''}
+    <div class="dk-board">${html}</div>
+    ${peek ? `<div class="dk-paper cp-peek"><section><h3>${esc(peek.name)}</h3>${dkSquad(peek.mons)}</section></div>` : '<p class="dk-note">Chạm vào một người để xem đội hình.</p>'}</div>`;
 }
 
 function championRulesTab() {
-  const prize = (label, items) => `<li><b>${label}</b><span>${items}</span></li>`;
-  return `
-    <ul class="cp-prizes">
+  // Quà đọc thẳng từ dòng chữ "1 Master Ball, 2 …" nên hình và chữ không bao giờ lệch nhau.
+  const art = (name) => [...BALLS, ...BAG_ITEMS].find((x) => x.name === name)?.img || '';
+  const prize = (label, items, sub = '') => `<li><b class="dk-top">${label}</b><ul>${items.split(', ').map((x) => {
+    const [, n, name] = x.match(/^(\d+) (.+)$/);
+    return `<li><img src="${art(name)}" alt=""><b class="tnum">×${n}</b><span>${name}</span></li>`;
+  }).join('')}</ul>${sub ? `<small>${sub}</small>` : ''}</li>`;
+  return `<div class="dk-scroll">
+    <ul class="dk-prizes">
       ${prize('Top 1', '1 Master Ball, 1 Premier Ball, 5 Đá Đổi Tính Cách, 2 Kẹo EXP Lớn')}
       ${prize('Top 2', '2 Premier Ball, 3 Đá Đổi Tính Cách, 1 Kẹo EXP Lớn')}
       ${prize('Top 3, 4', '1 Premier Ball, 1 Ultra Ball, 2 Đá Đổi Tính Cách, 1 Kẹo EXP Vừa')}
       ${prize('Top 8', '1 Premier Ball, 1 Đá Đổi Tính Cách')}
-      ${prize('Tham gia', '1 Premier Ball (các tuyển thủ còn lại sau khi giải kết thúc)')}
+      ${prize('Tham gia', '1 Premier Ball', 'Mọi tuyển thủ còn lại, trao khi giải xong')}
     </ul>
-    <ul class="cp-rules">
-      <li>Giới hạn <b>${champion.max} người</b> đăng ký, ai đăng ký trước có suất trước. Đã có tên thì vẫn đổi được đội hình khi giải đã đủ người, nhưng <b>đổi đội hình hoặc hủy rồi đăng ký lại sẽ bị xếp xuống cuối danh sách</b>.</li>
-      <li>Cần đủ ít nhất <b>10 Pokémon</b> (Túi + Box) để đăng ký. Chọn tự do 6 con khác loài từ Túi &amp; Box, tối đa 1 huyền thoại hoặc huyền ảo.</li>
-      <li>Loại trực tiếp, mỗi cặp đánh 1 trận. Trước mỗi trận có vòng chọn đội ra sân: Vòng 32 đội đánh <b>3v3</b> — chat <b>chon 2 3 1</b> (chọn 3 trong 6 con, ô đầu ra trước) hoặc <b>dau 2</b>; từ Vòng 16 đội đánh cả <b>6v6</b> — chat <b>dau 3</b> hoặc <b>chon 3 1 2...</b> chọn con ra đầu. Trận 3v3 kéo dài tối đa 2 phút; trận 6v6 tối đa 4 phút 30 giây.</li>
-      <li>Mọi Pokémon về Lv.50, không tiến hóa trong giải. Sao trùng sinh và bí kíp vẫn tính.</li>
-      <li>Chat <b>mega</b> để tiến hóa Mega: mỗi trận 1 con, giữ tới khi ngất hoặc bị đổi ra. Chat <b>doi 2</b> để đổi Pokémon.</li>
-      <li>Quà tặng không có tác dụng trong trận. Vắng mặt thì Pokémon vẫn tự đánh theo thứ tự mặc định.</li>
-      <li>Hòa trận thì hệ thống xét số Pokémon còn sống và tổng % máu còn lại để phân định người đi tiếp.</li>
-      <li>Giải luôn chốt nhánh <b>32 đội</b>: thiếu người thì tự bù máy cho đủ 32 suất (lực chiến máy không vượt quá người chơi). Không có vòng sơ loại hay suất miễn đấu. Tổng cộng <b>31 trận</b>.</li>
-      <li>Pokémon đã gửi tạm rời Túi / Box (nếu Túi còn dưới 3 con, hệ thống tự kéo từ Box lên đủ 3). Đăng ký và đội hình khóa lúc <b>00:00 ngày 03/01</b>; khi bị loại hoặc giải kết thúc Pokémon tự về lại kho.</li>
-    </ul>`;
+    ${dkRules([
+      ['Đăng ký', dkUl([
+        `Nhận tối đa <b>${champion.max} người</b>, ai đăng ký trước có suất trước.`,
+        'Có ít nhất <b>10 Pokémon</b> trong Túi và Box. Chọn 6 con khác loài, tối đa 1 huyền thoại hoặc huyền ảo.',
+        'Đổi đội hình, hoặc hủy rồi đăng ký lại, thì <b>xuống cuối danh sách</b>. Khóa lúc <b>00:00 ngày 03/01</b>.',
+        '6 con đã gửi tạm rời kho nhưng vẫn giữ ô, tự về khi bạn bị loại hoặc giải kết thúc. Túi còn dưới 3 con thì tự kéo từ Box lên.',
+      ])],
+      ['Cách đấu', dkUl([
+        'Loại trực tiếp, mỗi cặp đánh 1 trận, tổng cộng <b>31 trận</b>.',
+        'Luôn đủ <b>32 suất</b>: thiếu người thì máy vào thay, lực chiến máy không vượt quá người chơi.',
+        'Vòng 32: <b>3 đấu 3</b>, tối đa 2 phút. Từ vòng 16: <b>6 đấu 6</b>, tối đa 4 phút 30 giây.',
+        'Mọi Pokémon về <b>Lv.50</b> và không tiến hóa. Sao trùng sinh và bí kíp vẫn tính.',
+        'Hết giờ thì xét số Pokémon còn sống, rồi tới tổng % máu.',
+        'Vắng mặt thì Pokémon tự đánh theo thứ tự đã xếp. Quà tặng không có tác dụng trong trận.',
+      ])],
+      ['Lệnh chat', dkChat([
+        ['chon 2 3 1', 'Trước trận: chọn con ra sân và thứ tự.'],
+        ['dau 2', 'Trước trận: chỉ chọn con ra đầu.'],
+        ['doi 2', 'Trong trận: đổi Pokémon.'],
+        ['mega', 'Tiến hóa Mega, mỗi trận 1 con, giữ tới khi ngất hoặc bị đổi ra.'],
+      ])],
+    ])}</div>`;
 }
 
 function renderChampion() {
-  const tabs = [...(champion.bracket ? [['bracket', 'Nhánh đấu']] : []), ['squad', 'Đội của tôi'], ['list', `Tuyển thủ ${champion.players.length}/${champion.max}`], ['rules', 'Luật & quà'], ...(champion.bracket ? [] : [['bracket', 'Nhánh đấu']])];
+  const tabs = [...(champion.bracket ? [['bracket', 'Nhánh đấu']] : []), ['squad', 'Đội của tôi'], ['list', `Tuyển thủ ${champion.players.length}/${champion.max}`], ['rules', 'Quà, luật'], ...(champion.bracket ? [] : [['bracket', 'Nhánh đấu']])];
   if (!champion.tab && champion.loaded) champion.tab = champion.bracket ? 'bracket' : champion.open && !championFull() ? 'squad' : 'list';
   const tab = champion.tab || 'squad';
   const host = $('championDetail');
   const keep = host.dataset.tab === tab;
-  const top = keep ? host.querySelector('.cp-body')?.scrollTop || 0 : 0;
+  const top = keep ? host.querySelector('.dk-scroll')?.scrollTop || 0 : 0;
   const grid = keep ? host.querySelector('.cp-grid')?.scrollTop || 0 : 0;
   const side = keep ? host.querySelector('.cbk-scroll')?.scrollLeft : undefined;
   const openWho = keep ? [...host.querySelectorAll('details[open]')].map((x) => x.dataset.cpWho) : [];
   host.dataset.tab = tab;
   host.innerHTML = `
-    <div class="cp-hero">
-      <h2 class="ch-title"><small>Pokémon</small><b>Champions</b></h2>
-      <p class="cp-info">20:00 Chủ Nhật 03/01 trên live</p>
-      <button type="button" class="ghost btn-sm" data-cp-close aria-label="Đóng">✕</button>
-    </div>
-    <div class="cp-tabs" role="tablist">${tabs.map(([id, name]) => `<button type="button" role="tab" data-cp-tab="${id}" aria-selected="${id === tab}">${esc(name)}</button>`).join('')}</div>
-    <div class="cp-body is-${tab}">${{ squad: championSquadTab, list: championListTab, bracket: championBracketTab, rules: championRulesTab }[tab]()}</div>`;
-  host.querySelector('.cp-body').scrollTop = top;
+    <div class="mk-head dk-cup"><h2 class="san-title">Champions</h2><p>20:00 Chủ Nhật 03/01 trên live</p><button type="button" class="gd-x" data-cp-close aria-label="Đóng"></button></div>
+    ${dkTabs('data-cp-tab', tabs, tab)}
+    <div class="dk-body is-${tab}">${{ squad: championSquadTab, list: championListTab, bracket: championBracketTab, rules: championRulesTab }[tab]()}</div>`;
+  if (host.querySelector('.dk-scroll')) host.querySelector('.dk-scroll').scrollTop = top;
   if (host.querySelector('.cp-grid')) host.querySelector('.cp-grid').scrollTop = grid;
   const scroller = host.querySelector('.cbk-scroll');
   if (scroller) scroller.scrollLeft = side ?? (scroller.scrollWidth - scroller.clientWidth) / 2;
@@ -8648,10 +8666,12 @@ async function saveChampion() {
   const uids = [...champion.pick];
   const first = !champion.joined;
   if (!(await askConfirm(first ? {
+    tam: true,
     title: 'Gửi 6 Pokémon vào giải?',
-    note: 'Chúng tạm rời Túi và Box (nếu Túi còn dưới 3 con sẽ tự kéo từ Box lên). Bạn vẫn có thể đổi đội hoặc Hủy đăng ký trước 00:00 ngày 03/01, nhưng làm vậy sẽ bị xếp xuống cuối danh sách.',
+    note: '6 con tạm rời kho, tự về khi giải xong. Đổi đội hoặc hủy được tới 00:00 ngày 03/01, nhưng làm vậy thì xuống cuối danh sách.',
     ok: 'Đăng ký',
   } : {
+    tam: true,
     title: 'Lưu đội hình mới?',
     note: 'Đổi đội hình (kể cả đổi thứ tự) sẽ xếp bạn xuống cuối danh sách đăng ký, như hủy rồi đăng ký lại.',
     ok: 'Lưu đội hình',
@@ -8688,6 +8708,8 @@ async function cancelChampion() {
   if (champion.busy || !champion.open) return;
   const id = myId;
   if (!(await askConfirm({
+    tam: true,
+    danger: true,
     title: 'Hủy đăng ký giải Champions?',
     note: `Toàn bộ 6 Pokémon đã gửi sẽ quay lại Túi / Box và tên bạn sẽ được xóa khỏi danh sách tuyển thủ. Đăng ký lại sẽ xếp cuối danh sách, và có thể hết suất nếu giải đã đủ ${champion.max} người.`,
     ok: 'Hủy đăng ký',
@@ -8767,74 +8789,95 @@ function applyChallenge(data) {
 
 const chlPool = () => [...(lastProfile?.team || []), ...(lastProfile?.box || [])].filter(Boolean);
 const chlIsHost = (r) => r?.host?.id === myId;
-const chlRules = (r) => [`${r.size} đấu ${r.size}`, r.level === 'real' ? 'Cấp thật' : 'Lv.50', r.mega ? `${r.mega} lần Mega` : 'Cấm Mega',
+const chlRules = (r, size = true) => [...(size ? [`${r.size} đấu ${r.size}`] : []), r.level === 'real' ? 'Cấp thật' : 'Lv.50', r.mega ? `${r.mega} lần Mega` : 'Cấm Mega',
   Number(r.legends) >= Number(r.size) ? 'Huyền thoại tự do' : Number(r.legends) ? `Tối đa ${r.legends} huyền thoại` : 'Cấm huyền thoại'];
-const chlBet = (r) => (Number(r.bet) ? `<b class="chl-bet tnum">Cược ${fmtNum(r.bet)} xu</b>` : '<b class="chl-bet is-free">Giao hữu</b>');
-const chlMini = (squad) => `<span class="cp-mini">${(squad || []).map((m) => `<img ${monArt(m)} alt="${esc(m.name)}" title="${esc(m.name)}" loading="lazy">`).join('')}</span>`;
-const chlSide = (side, label) => (side ? `<div class="chl-side">${avatarHtml(side.name, side.avatar)}<span class="bname"><b>${esc(side.name)}${side.id === myId ? '<small class="you">Bạn</small>' : ''}</b>
-  <small>${label}</small>${chlMini(side.squad)}${Number(side.missing) ? `<em class="chl-warn">Thiếu ${n0(side.missing)} PKM trong kho</em>` : ''}</span></div>`
-  : '<div class="chl-side is-empty"><span class="bname"><b>Đang chờ đối thủ…</b></span></div>');
+const chlRuleLine = (r, size = true) => chlRules(r, size).map((x, i) => (i && !x.startsWith('Lv') ? x[0].toLowerCase() + x.slice(1) : x)).join(', ');
+const chlBet = (r) => (Number(r.bet) ? `<b class="dk-bet tnum">${SHOP_COIN_SVG}${fmtNum(r.bet)}</b>` : '<b class="dk-bet is-free">Giao hữu</b>');
+const chlBetText = (bet) => (Number(bet) ? `, cược ${fmtNum(bet)} xu` : '');
+const chlSay = (r) => (r.note ? `<p class="dk-say">“${esc(r.note)}”</p>` : '');
+const chlInvite = (r) => (r.invite ? `<em class="dk-tag">${r.invite === myId ? 'Mời riêng bạn' : `Mời @${esc(r.invite)}`}</em>` : '');
 
-function chlRoomCard(r, actions = '') {
-  return `<article class="chl-room">
-    <header><span class="chl-no tnum">#${n0(r.id)}</span>${chlBet(r)}${r.invite ? `<em class="chl-tag">Mời @${esc(r.invite)}</em>` : ''}</header>
-    <div class="chl-chips">${chlRules(r).map((x) => `<span>${esc(x)}</span>`).join('')}</div>
-    ${r.note ? `<p class="chl-note">“${esc(r.note)}”</p>` : ''}
-    <div class="chl-vs">${chlSide(r.host, 'Chủ phòng')}<b class="chl-x">VS</b>${chlSide(r.guest, 'Người thách đấu')}</div>
-    ${actions ? `<div class="chl-acts">${actions}</div>` : ''}
+// Phòng đang mở: 1 dòng gồm chủ phòng, đội, luật và mức cược.
+const chlRoomRow = (r, go = '') => `<article class="dk-room">
+    <span class="dk-room-vs">${avatarHtml(r.host?.name, r.host?.avatar)}<b>${n0(r.size)}v${n0(r.size)}</b></span>
+    <span class="dk-room-main"><b class="dk-name">${esc(r.host?.name)}</b>${chlInvite(r)}${dkMons(r.host?.squad)}</span>
+    <span class="dk-room-side">${chlBet(r)}${go}</span>
+    <span class="dk-room-rule"><small>${chlRuleLine(r, false)}</small>${chlSay(r)}</span>
+  </article>`;
+
+// Phòng của tôi: tấm đối đầu chia đôi, chủ phòng bên trái.
+function chlMatch(r) {
+  const side = (s, cls, label) => (s ? `<div class="dk-side ${cls}">${avatarHtml(s.name, s.avatar)}<span><b class="dk-name">${esc(s.name)}</b><small>${s.id === myId ? 'Bạn' : label}</small></span>${dkMons(s.squad)}${Number(s.missing) ? `<em class="dk-warn">Thiếu ${n0(s.missing)} Pokémon trong kho</em>` : ''}</div>`
+    : `<div class="dk-side ${cls} is-empty"><b class="dk-name">Chờ đối thủ</b></div>`);
+  return `<article class="dk-match">
+    <header><b>Phòng #${n0(r.id)}</b>${chlInvite(r)}${chlBet(r)}</header>
+    <div class="dk-vs">${side(r.host, 'is-a', 'Chủ phòng')}<i>VS</i>${side(r.guest, 'is-b', 'Người thách đấu')}</div>
+    <p class="dk-chips">${chlRules(r).map((x) => `<span>${esc(x)}</span>`).join('')}</p>${chlSay(r)}
   </article>`;
 }
 
-const chlMsg = () => (challenge.msg ? `<p class="ck-msg${challenge.ok ? ' is-ok' : ''}" role="status">${esc(challenge.msg)}</p>` : '');
-
 function chlMineTab() {
   const r = challenge.mine;
-  if (!r) return `<p class="cp-empty">Bạn chưa có phòng nào.</p>${chlMsg()}<div class="cp-actions"><button type="button" class="cp-join" data-chl-new>＋ Tạo phòng thách đấu</button></div>`;
+  if (!r) return `<div class="dk-scroll"><p class="san-empty">Bạn chưa có phòng nào.</p></div><div class="dk-foot">${dkMsg(challenge)}<button type="button" class="sid-buy" data-chl-new>Tạo phòng thách đấu</button></div>`;
   const host = chlIsHost(r);
   const b = challenge.busy ? ' disabled' : '';
   const status = {
-    open: host ? 'Đang chờ người vào phòng. Bạn sẽ thấy đối thủ ở đây để xác nhận.' : '',
-    pending: host ? `<b>${esc(r.guest?.name)}</b> đã vào phòng. Xem đội của họ rồi bấm <b>Xác nhận đánh</b>.` : 'Đã vào phòng. Đang chờ chủ phòng xác nhận.',
-    ready: 'Đã chốt trận! Trận nằm trong hàng chờ của chủ live và sẽ được mở trên live bất cứ lúc nào — hãy theo dõi live nhé.',
-    live: '🔴 Trận đang diễn ra trên live!',
+    open: 'Đang chờ người vào phòng. Có đối thủ thì bạn xác nhận ở đây.',
+    pending: host ? `<b>${esc(r.guest?.name)}</b> đã vào phòng. Xem đội của họ rồi xác nhận.` : 'Đã vào phòng. Đang chờ chủ phòng xác nhận.',
+    ready: 'Đã chốt trận! Chủ live sẽ mở trận trên live, hãy theo dõi nhé.',
+    live: 'Trận đang diễn ra trên live!',
   }[r.status] || '';
+  const reject = `<button type="button" class="sid-use" data-chl-reject="${n0(r.id)}"${b}>Từ chối</button>`;
   const acts = [];
-  if (host && r.status === 'pending') acts.push(`<button type="button" class="cp-join" data-chl-accept="${n0(r.id)}"${b}>⚔ Xác nhận đánh</button>`,
-    `<button type="button" class="cp-cancel" data-chl-reject="${n0(r.id)}"${b}>Từ chối người này</button>`);
-  if (host && r.status === 'ready') acts.push(`<button type="button" class="cp-cancel" data-chl-reject="${n0(r.id)}"${b}>Từ chối người này</button>`);
-  if (r.status !== 'live') acts.push(`<button type="button" class="cp-cancel" data-chl-leave="${n0(r.id)}"${b}>${host ? 'Hủy phòng (hoàn cược)' : 'Rời phòng (hoàn cược)'}</button>`);
-  return `<p class="cp-note chl-status is-${esc(r.status)}">${status}</p>${chlRoomCard(r)}${chlMsg()}<div class="cp-actions">${acts.join('')}</div>`;
+  if (host && r.status === 'pending') acts.push(`<button type="button" class="sid-buy" data-chl-accept="${n0(r.id)}"${b}>Xác nhận đánh</button>`, reject);
+  if (host && r.status === 'ready') acts.push(reject);
+  if (r.status !== 'live') acts.push(`<button type="button" class="sid-use" data-chl-leave="${n0(r.id)}"${b}>${host ? 'Hủy phòng' : 'Rời phòng'}</button>`);
+  return `<div class="dk-scroll"><p class="dk-status is-${esc(r.status)}">${status}</p>${chlMatch(r)}</div>
+    <div class="dk-foot">${dkMsg(challenge)}${acts.join('')}${r.status !== 'live' && Number(r.bet) ? '<p class="dk-note">Hủy hoặc rời phòng thì được hoàn cược.</p>' : ''}</div>`;
 }
 
 function chlRoomsTab() {
-  const busy = Boolean(challenge.mine);
-  const list = challenge.open.map((r) => chlRoomCard(r, `<button type="button" class="cp-join" data-chl-join="${n0(r.id)}"${busy || challenge.busy ? ' disabled' : ''}>${busy ? 'Bạn đang có phòng khác' : `Vào phòng${Number(r.bet) ? ` · cược ${fmtNum(r.bet)} xu` : ''}`}</button>`)).join('');
-  return `<div class="cp-actions chl-top"><button type="button" class="cp-join" data-chl-new${busy || challenge.busy ? ' disabled' : ''}>${busy ? 'Bạn đang có 1 phòng chưa xong' : '＋ Tạo phòng thách đấu'}</button></div>
-    ${chlMsg()}
-    ${list || `<p class="cp-empty">${challenge.loaded ? 'Chưa có phòng nào đang mở. Hãy tạo phòng đầu tiên!' : 'Đang tải…'}</p>`}`;
+  const mine = Boolean(challenge.mine);
+  const list = challenge.open.map((r) => chlRoomRow(r, mine ? '' : `<button type="button" class="it-go" data-chl-join="${n0(r.id)}"${challenge.busy ? ' disabled' : ''}>Vào</button>`)).join('');
+  return `<div class="dk-scroll">${list ? `<div class="dk-rooms">${list}</div>` : `<p class="san-empty">${challenge.loaded ? 'Chưa có phòng nào đang mở. Hãy tạo phòng đầu tiên!' : 'Đang tải…'}</p>`}</div>
+    <div class="dk-foot">${dkMsg(challenge)}${mine
+    ? '<button type="button" class="sid-use" data-chl-tab="mine">Về phòng của tôi</button><p class="dk-note">Mỗi người chỉ có 1 phòng chưa xong.</p>'
+    : `<button type="button" class="sid-buy" data-chl-new${challenge.busy ? ' disabled' : ''}>Tạo phòng thách đấu</button>`}</div>`;
 }
 
 function chlLiveTab() {
-  const q = challenge.queue.map((r) => chlRoomCard(r, r.status === 'live' ? '<p class="chl-live">🔴 Đang đánh trên live</p>' : '')).join('');
+  const line = (s, cls) => `<div class="dk-line ${cls}">${avatarHtml(s?.name, s?.avatar)}<b class="dk-name">${esc(s?.name)}${dkYou(s?.id)}</b>${dkMons(s?.squad)}</div>`;
+  const queue = challenge.queue.map((r) => `<article class="dk-fight"><header><b>Phòng #${n0(r.id)}</b><span>${n0(r.size)} đấu ${n0(r.size)}</span>${r.status === 'live' ? '<em class="dk-tag is-live">Đang đánh</em>' : ''}${chlBet(r)}</header>${line(r.host, 'is-a')}${line(r.guest, 'is-b')}</article>`).join('');
   const done = challenge.recent.map((r) => {
     const win = r.winner ? (r.winner === r.host?.id ? r.host : r.guest) : null;
-    return `<li><span class="chl-no tnum">#${n0(r.id)}</span><span>${esc(r.host?.name)} <b>vs</b> ${esc(r.guest?.name)}</span>
-      <em class="${win ? 'is-win' : ''}">${win ? `🏆 ${esc(win.name)}${Number(r.bet) ? ` +${fmtNum(r.bet * 2)} xu` : ''}` : 'Hòa'}</em></li>`;
+    const lose = win === r.host ? r.guest : r.host;
+    return `<li><span>${win ? `<b>${esc(win.name)}</b> thắng ${esc(lose?.name)}` : `${esc(r.host?.name)} hòa ${esc(r.guest?.name)}`}</span>
+      <em class="${win ? 'is-win' : ''}">${win ? (Number(r.bet) ? `+${fmtNum(r.bet * 2)} xu` : 'Giao hữu') : (Number(r.bet) ? 'Hoàn cược' : 'Hòa')}</em></li>`;
   }).join('');
-  return `<h3 class="chl-h">Chờ mở trên live (${challenge.queue.length})</h3>${q || '<p class="cp-empty">Chưa có trận nào được chốt.</p>'}
-    <h3 class="chl-h">Kết quả gần đây</h3>${done ? `<ol class="chl-results">${done}</ol>` : '<p class="cp-empty">Chưa có trận nào đánh xong.</p>'}`;
+  return `<div class="dk-scroll"><h3 class="gh-cat">Chờ lên live</h3>${queue ? `<div class="dk-fights">${queue}</div>` : '<p class="san-empty">Chưa có trận nào được chốt.</p>'}
+    <h3 class="gh-cat">Kết quả gần đây</h3>${done ? `<ol class="dk-results">${done}</ol>` : '<p class="san-empty">Chưa có trận nào đánh xong.</p>'}</div>`;
 }
 
 function chlRulesTab() {
-  return `<ul class="chl-rules">
-    <li><b>Tạo phòng</b>: tự chọn số Pokémon mỗi bên (1–6), số lần Mega mỗi bên trong trận, số huyền thoại / huyền ảo tối đa, cấp độ (Lv.50 cân bằng như Champions hoặc cấp thật) và mức cược.</li>
-    <li><b>Vào phòng</b>: chọn đội theo đúng luật phòng và đặt cược bằng chủ phòng. Chủ phòng bấm <b>Xác nhận đánh</b> là trận được chốt và chuyển lên live.</li>
-    <li><b>Trên live</b>: chủ live mở trận bất cứ lúc nào. Pokémon ra sân lần lượt theo thứ tự bạn xếp; vắng mặt vẫn tự đánh. Có mặt thì chat <b>mega</b> (theo số lần phòng cho) và <b>doi 2</b> để đổi Pokémon. Quà không ảnh hưởng trận.</li>
-    <li><b>Cược</b>: xu bị giữ ngay khi tạo / vào phòng. Người thắng nhận <b>cả 2 phần cược</b>. Hết giờ: bên còn nhiều Pokémon đứng hơn thắng, rồi tới bên còn nhiều % máu hơn; bằng hết thì hòa và hoàn cược.</li>
-    <li><b>Rút lui</b>: trước khi trận bắt đầu, chủ phòng hủy được phòng, khách rời được phòng — đều hoàn cược. Phòng chưa chốt sau 3 ngày tự hủy và hoàn cược.</li>
-    <li>Pokémon <b>không rời Túi / Box</b> — vẫn chơi live bình thường. Nhưng nếu bạn bán / thả / dung hợp mất con đã chọn thì trận không bắt đầu được.</li>
-    <li>Mỗi người chỉ có 1 phòng chưa xong. Không tính điểm rank, không cộng EXP.</li>
-  </ul>`;
+  return `<div class="dk-scroll">${dkRules([
+    ['Cách chơi', `<ol class="gd-steps">${[
+      ['Tạo phòng', 'Tự chọn luật, mức cược và đội hình.'],
+      ['Đối thủ vào phòng', 'Họ chọn đội đúng luật phòng và đặt cược bằng bạn.'],
+      ['Xác nhận đánh', 'Chủ phòng xác nhận là chốt trận.'],
+      ['Lên live', 'Chủ live mở trận lúc nào cũng được. Vắng mặt thì Pokémon tự đánh theo thứ tự bạn xếp.'],
+    ].map(([h, t]) => `<li><b>${h}</b><span>${t}</span></li>`).join('')}</ol>`],
+    ['Lệnh chat trong trận', dkChat([['mega', 'Tiến hóa Mega, theo số lần phòng cho.'], ['doi 2', 'Đổi Pokémon.']])],
+    ['Tiền cược', dkUl([
+      'Xu bị giữ ngay khi tạo hoặc vào phòng. Người thắng nhận <b>cả 2 phần cược</b>.',
+      'Hết giờ: bên còn nhiều Pokémon hơn thắng, rồi tới % máu. Bằng hết thì hòa và hoàn cược.',
+      'Hủy hoặc rời phòng trước khi trận bắt đầu thì được hoàn cược. Phòng chưa chốt sau 3 ngày tự hủy và hoàn cược.',
+    ])],
+    ['Cần nhớ', dkUl([
+      'Pokémon <b>không rời Túi, Box</b>, vẫn chơi live bình thường. Bán, thả hay dung hợp mất con đã chọn thì trận không bắt đầu được.',
+      'Mỗi người chỉ có 1 phòng chưa xong.',
+      'Không tính điểm hạng, không cộng EXP. Quà tặng không ảnh hưởng trận.',
+    ])],
+  ])}</div>`;
 }
 
 // Lý do không chọn được 1 Pokémon (rỗng = chọn được). Cùng luật với challenge_squad trên máy chủ.
@@ -8850,58 +8893,62 @@ function chlBlock(m, picked, size, legends) {
 function chlPicker(size, legends) {
   const pool = chlPool();
   const byUid = new Map(pool.map((m) => [m.uid, m]));
-  challenge.pick = challenge.pick.filter((u) => byUid.has(u)).slice(0, size);
-  const picked = challenge.pick.map((u) => byUid.get(u));
+  // Đổi luật sau khi đã chọn đội: bỏ những con không còn hợp luật.
+  const picked = [];
+  for (const u of challenge.pick) { const m = byUid.get(u); if (m && !chlBlock(m, picked, size, legends)) picked.push(m); }
+  challenge.pick = picked.map((m) => m.uid);
   const inBag = new Set((lastProfile?.team || []).filter(Boolean).map((m) => m.uid));
-  const slots = Array.from({ length: size }, (_, i) => {
-    const m = picked[i];
-    return m ? `<button type="button" class="cp-slot" data-chl-pick="${esc(m.uid)}" aria-label="Bỏ ${esc(m.name)}"><img ${monArt(m)} alt=""><i class="tnum">${i + 1}</i></button>`
-      : `<span class="cp-slot is-empty"><i class="tnum">${i + 1}</i></span>`;
-  }).join('');
   const cells = pool.map((m) => {
     const at = challenge.pick.indexOf(m.uid);
-    const why = at >= 0 ? '' : chlBlock(m, picked, size, legends);
-    return `<button type="button" class="mkt-cell cp-cell${at >= 0 ? ' is-on' : ''}" data-chl-pick="${esc(m.uid)}" aria-pressed="${at >= 0}"${why || challenge.busy ? ' disabled' : ''}>
-      ${at >= 0 ? `<i class="tnum">${at + 1}</i>` : `<em class="cp-loc">${inBag.has(m.uid) ? 'Túi' : 'Box'}</em>`}<img ${monArt(m)} alt="" loading="lazy"><b>${esc(m.name)}</b><span class="mkt-cell-sub">${why || `Lv.${n0(m.level)}${m.stars ? ` ★${m.stars}` : ''}`}</span></button>`;
+    return dkCell(m, { attr: 'data-chl-pick', at, busy: challenge.busy, why: at >= 0 ? '' : chlBlock(m, picked, size, legends), where: inBag.has(m.uid) ? 'Túi' : 'Box' });
   }).join('');
-  return `<p class="chl-label">Đội hình · thứ tự ra sân (bấm ô trên để bỏ)</p><div class="chl-slots" style="--n:${size}">${slots}</div>
-    <div class="cp-grid">${cells || '<p class="cp-empty">Bạn chưa có Pokémon nào trong Túi / Box.</p>'}</div>`;
+  return `<div class="dk-team" style="--n:${size}">${dkSlots(picked, size, 'data-chl-pick')}</div>
+    <p class="dk-note">Con số 1 ra sân trước. Chạm vào ô để bỏ.</p>
+    ${cells ? `<div class="cp-grid">${cells}</div>` : '<p class="san-empty">Bạn chưa có Pokémon nào trong Túi và Box.</p>'}`;
 }
 
-const chlChips = (key, opts, cur) => `<div class="chl-opts" role="group">${opts.map(([v, label, dis]) => `<button type="button" data-chl-set="${key}" data-v="${esc(v)}" aria-pressed="${String(v) === String(cur)}"${dis ? ' disabled' : ''}>${esc(label)}</button>`).join('')}</div>`;
+const chlChips = (label, key, opts, cur) => `<div class="dk-opt"><b>${label}</b><div role="group">${opts.map(([v, name, dis]) => `<button type="button" data-chl-set="${key}" data-v="${esc(v)}" aria-pressed="${String(v) === String(cur)}"${dis ? ' disabled' : ''}>${esc(name)}</button>`).join('')}</div></div>`;
+const chlCoins = () => (walletReady ? n0(wallet?.coins) : challenge.coins);
+const chlBack = (text) => `<div class="dk-back"><button type="button" class="san-btn" data-chl-back>Quay lại</button><span>${text}</span></div>`;
 
 function chlCreateView() {
   const f = challenge.form;
-  const coins = walletReady ? n0(wallet?.coins) : challenge.coins;
-  const legendOpts = [0, 1, 2, 3].filter((n) => n < f.size).map((n) => [n, n ? `Tối đa ${n}` : 'Cấm']);
+  const coins = chlCoins();
+  const legendOpts = [0, 1, 2, 3].filter((n) => n < f.size).map((n) => [n, n ? `${n}` : 'Cấm']);
   legendOpts.push([f.size, 'Tự do']);
+  const ok = coins >= f.bet;
+  return `${chlBack('Bước 1: chọn luật')}
+    <div class="dk-scroll"><div class="dk-paper dk-form">
+      ${chlChips('Số Pokémon mỗi bên', 'size', [1, 2, 3, 4, 5, 6].map((n) => [n, `${n}`]), f.size)}
+      ${chlChips('Số lần Mega mỗi bên', 'mega', Array.from({ length: f.size + 1 }, (_, n) => [n, n ? `${n}` : 'Cấm']), f.mega)}
+      ${chlChips('Huyền thoại tối đa mỗi đội', 'legends', legendOpts, f.legends)}
+      ${chlChips('Cấp độ', 'level', [['lv50', 'Lv.50 cân bằng'], ['real', 'Cấp thật']], f.level)}
+      ${chlChips('Cược mỗi người (xu)', 'bet', CHALLENGE_BETS.map((n) => [n, n ? `${n}` : 'Không', n > coins]), f.bet)}
+      <label class="dk-opt"><b>Mời riêng 1 người</b><input type="text" data-chl-input="invite" maxlength="30" placeholder="ID TikTok, bỏ trống thì ai cũng vào được" value="${esc(f.invite)}" autocomplete="off"></label>
+      <label class="dk-opt"><b>Lời thách đấu</b><input type="text" data-chl-input="note" maxlength="80" placeholder="Có thể bỏ trống" value="${esc(f.note)}" autocomplete="off"></label>
+    </div></div>
+    <div class="dk-foot">${dkMsg(challenge)}<button type="button" class="sid-buy" data-chl-next${ok ? '' : ' disabled'}>${ok ? 'Tiếp: chọn đội hình' : 'Không đủ xu để cược'}</button></div>`;
+}
+
+function chlTeamView() {
+  const f = challenge.form;
+  const picker = chlPicker(f.size, f.legends);
   const left = f.size - challenge.pick.length;
-  const can = !challenge.busy && !left && coins >= f.bet;
-  return `<button type="button" class="ghost btn-sm chl-back" data-chl-back>← Quay lại</button>
-    <h3 class="chl-h">Tạo phòng thách đấu</h3>
-    <p class="chl-label">Số Pokémon mỗi bên</p>${chlChips('size', [1, 2, 3, 4, 5, 6].map((n) => [n, `${n} con`]), f.size)}
-    <p class="chl-label">Số lần Mega mỗi bên trong trận</p>${chlChips('mega', Array.from({ length: f.size + 1 }, (_, n) => [n, n ? `${n} lần` : 'Cấm Mega']), f.mega)}
-    <p class="chl-label">Huyền thoại / huyền ảo mỗi đội</p>${chlChips('legends', legendOpts, f.legends)}
-    <p class="chl-label">Cấp độ</p>${chlChips('level', [['lv50', 'Lv.50 cân bằng'], ['real', 'Cấp thật']], f.level)}
-    <p class="chl-label">Tiền cược mỗi người <small>(bạn có ${fmtNum(coins)} xu)</small></p>${chlChips('bet', CHALLENGE_BETS.map((n) => [n, n ? `${n} xu` : 'Giao hữu', n > coins]), f.bet)}
-    <label class="chl-field"><span>Mời đích danh (tùy chọn)</span><input type="text" data-chl-input="invite" maxlength="30" placeholder="ID TikTok, bỏ trống = ai cũng vào được" value="${esc(f.invite)}" autocomplete="off"></label>
-    <label class="chl-field"><span>Lời thách đấu (tùy chọn)</span><input type="text" data-chl-input="note" maxlength="80" placeholder="VD: Ai dám đấu 3v3 không Mega?" value="${esc(f.note)}" autocomplete="off"></label>
-    ${chlPicker(f.size, f.legends)}
-    ${chlMsg()}
-    <div class="cp-actions"><button type="button" class="cp-join" data-chl-create${can ? '' : ' disabled'}>${challenge.busy ? 'Đang xử lý…' : left ? `Chọn thêm ${left} Pokémon` : coins < f.bet ? 'Không đủ xu để cược' : `Tạo phòng${f.bet ? ` · cược ${fmtNum(f.bet)} xu` : ''}`}</button></div>`;
+  const ok = chlCoins() >= f.bet;
+  return `${chlBack('Bước 2: chọn đội hình')}
+    <div class="dk-body is-pick">${picker}
+    <div class="dk-foot">${dkMsg(challenge)}<button type="button" class="sid-buy" data-chl-create${!challenge.busy && !left && ok ? '' : ' disabled'}>${challenge.busy ? 'Đang xử lý…' : left ? `Chọn thêm ${left} Pokémon` : ok ? `Tạo phòng${chlBetText(f.bet)}` : 'Không đủ xu để cược'}</button></div></div>`;
 }
 
 function chlJoinView() {
   const r = challenge.open.find((x) => Number(x.id) === challenge.joinId);
   if (!r) return '';
-  const coins = walletReady ? n0(wallet?.coins) : challenge.coins;
+  const picker = chlPicker(Number(r.size), Number(r.legends));
   const left = Number(r.size) - challenge.pick.length;
-  const can = !challenge.busy && !left && coins >= Number(r.bet);
-  return `<button type="button" class="ghost btn-sm chl-back" data-chl-back>← Quay lại</button>
-    ${chlRoomCard(r)}
-    ${chlPicker(Number(r.size), Number(r.legends))}
-    ${chlMsg()}
-    <div class="cp-actions"><button type="button" class="cp-join" data-chl-dojoin="${n0(r.id)}"${can ? '' : ' disabled'}>${challenge.busy ? 'Đang xử lý…' : left ? `Chọn thêm ${left} Pokémon` : coins < Number(r.bet) ? `Không đủ xu (cần ${fmtNum(r.bet)})` : `Vào phòng${Number(r.bet) ? ` · cược ${fmtNum(r.bet)} xu` : ''}`}</button></div>`;
+  const ok = chlCoins() >= Number(r.bet);
+  return `${chlBack('Chọn đội đúng luật phòng')}
+    <div class="dk-body is-pick">${chlRoomRow(r)}${picker}
+    <div class="dk-foot">${dkMsg(challenge)}<button type="button" class="sid-buy" data-chl-dojoin="${n0(r.id)}"${!challenge.busy && !left && ok ? '' : ' disabled'}>${challenge.busy ? 'Đang xử lý…' : left ? `Chọn thêm ${left} Pokémon` : ok ? `Vào phòng${chlBetText(r.bet)}` : `Không đủ xu, cần ${fmtNum(r.bet)}`}</button></div></div>`;
 }
 
 function renderChallenge() {
@@ -8914,27 +8961,20 @@ function renderChallenge() {
   document.querySelectorAll('[data-chl-dot]').forEach((el) => { el.hidden = !needAct; });
   const host = $('challengeDetail');
   if (!host || !$('challengeDialog')?.open) return;
-  const tabs = [['mine', `Phòng của tôi${needAct ? ' •' : ''}`], ['rooms', `Phòng đang mở (${challenge.open.length})`], ['live', 'Lịch đấu & kết quả'], ['rules', 'Luật']];
+  const tabs = [['rooms', `Phòng mở (${challenge.open.length})`], ['mine', 'Phòng của tôi', needAct], ['live', 'Lịch đấu'], ['rules', 'Luật']];
   if (!challenge.tab) challenge.tab = mine ? 'mine' : 'rooms';
-  const tab = challenge.tab;
-  const view = challenge.view;
+  const { tab, view } = challenge;
   const key = `${tab}:${view}`;
   const keep = host.dataset.key === key;
-  const top = keep ? host.querySelector('.cp-body')?.scrollTop || 0 : 0;
+  const top = keep ? host.querySelector('.dk-scroll')?.scrollTop || 0 : 0;
   const grid = keep ? host.querySelector('.cp-grid')?.scrollTop || 0 : 0;
   const active = document.activeElement?.dataset?.chlInput;
   host.dataset.key = key;
-  const body = view === 'create' ? chlCreateView() : view === 'join' ? chlJoinView()
-    : { mine: chlMineTab, rooms: chlRoomsTab, live: chlLiveTab, rules: chlRulesTab }[tab]();
   host.innerHTML = `
-    <div class="cp-hero chl-hero">
-      <h2 class="ch-title"><small>Đấu đối kháng</small><b>Thách đấu</b></h2>
-      <p class="cp-info">Tự tạo phòng · đặt luật · cược xu · đánh trên live</p>
-      <button type="button" class="ghost btn-sm" data-chl-close aria-label="Đóng">✕</button>
-    </div>
-    ${view ? '' : `<div class="cp-tabs" role="tablist">${tabs.map(([id, name]) => `<button type="button" role="tab" data-chl-tab="${id}" aria-selected="${id === tab}">${esc(name)}</button>`).join('')}</div>`}
-    <div class="cp-body chl-body">${body}</div>`;
-  host.querySelector('.cp-body').scrollTop = top;
+    <div class="mk-head"><h2 class="san-title">${view === 'join' ? `Vào phòng #${challenge.joinId}` : view ? 'Tạo phòng' : 'Thách đấu'}</h2><span class="mk-coins tnum">${SHOP_COIN_SVG}${fmtNum(chlCoins())}</span><button type="button" class="gd-x" data-chl-close aria-label="Đóng"></button></div>
+    ${view ? { create: chlCreateView, team: chlTeamView, join: chlJoinView }[view]()
+    : `${dkTabs('data-chl-tab', tabs, tab)}<div class="dk-body is-${tab}">${{ mine: chlMineTab, rooms: chlRoomsTab, live: chlLiveTab, rules: chlRulesTab }[tab]()}</div>`}`;
+  if (host.querySelector('.dk-scroll')) host.querySelector('.dk-scroll').scrollTop = top;
   if (host.querySelector('.cp-grid')) host.querySelector('.cp-grid').scrollTop = grid;
   if (active) {
     const el = host.querySelector(`[data-chl-input="${active}"]`);
@@ -8944,7 +8984,7 @@ function renderChallenge() {
 
 async function chlCall(fn, args, { confirm = null, done = '', after = null } = {}) {
   if (challenge.busy) return;
-  if (confirm && !(await askConfirm(confirm))) return;
+  if (confirm && !(await askConfirm({ tam: true, ...confirm }))) return;
   const id = myId;
   Object.assign(challenge, { busy: true, msg: '', ok: false });
   renderChallenge();
@@ -8998,7 +9038,14 @@ $('challengeDialog')?.addEventListener('click', (e) => {
   const q = (sel) => t.closest(sel);
   if (t === $('challengeDialog') || q('[data-chl-close]')) { $('challengeDialog').close(); return; }
   if (q('[data-chl-tab]')) { Object.assign(challenge, { tab: q('[data-chl-tab]').dataset.chlTab, msg: '' }); renderChallenge(); return; }
-  if (q('[data-chl-back]')) { Object.assign(challenge, { view: '', msg: '', pick: [] }); void loadChallenge(); return; }
+  if (q('[data-chl-back]')) {
+    if (challenge.view === 'team') { Object.assign(challenge, { view: 'create', msg: '' }); renderChallenge(); return; } // về bước 1, giữ đội đã chọn
+    Object.assign(challenge, { view: '', msg: '', pick: [] });
+    renderChallenge();
+    void loadChallenge();
+    return;
+  }
+  if (q('[data-chl-next]')) { Object.assign(challenge, { view: 'team', msg: '' }); renderChallenge(); return; }
   if (q('[data-chl-new]')) { Object.assign(challenge, { view: 'create', msg: '', pick: [] }); renderChallenge(); return; }
   if (q('[data-chl-join]')) { Object.assign(challenge, { view: 'join', joinId: Number(q('[data-chl-join]').dataset.chlJoin), msg: '', pick: [] }); renderChallenge(); return; }
   if (q('[data-chl-set]')) { const b = q('[data-chl-set]'); if (!b.disabled) chlSet(b.dataset.chlSet, b.dataset.v); return; }
@@ -9018,7 +9065,7 @@ $('challengeDialog')?.addEventListener('click', (e) => {
       p_size: f.size, p_mega: f.mega, p_legends: f.legends, p_level: f.level, p_bet: f.bet,
       p_uids: [...challenge.pick], p_invite: f.invite.trim() || null, p_note: f.note.trim(),
     }, {
-      confirm: { title: 'Tạo phòng thách đấu?', rows: [['Luật', chlRules(f).join(' · ')], ['Cược', f.bet ? `${fmtNum(f.bet)} xu (giữ ngay, hoàn lại nếu hủy)` : 'Giao hữu']], ok: 'Tạo phòng' },
+      confirm: { title: 'Tạo phòng thách đấu?', rows: [['Luật', chlRuleLine(f)], ['Cược', f.bet ? `${fmtNum(f.bet)} xu (giữ ngay, hoàn lại nếu hủy)` : 'Giao hữu']], ok: 'Tạo phòng' },
       done: 'Đã tạo phòng! Chờ người khác vào thách đấu.', after: () => { backToMine(); challenge.form = CHALLENGE_FORM(); },
     });
     return;
@@ -9027,7 +9074,7 @@ $('challengeDialog')?.addEventListener('click', (e) => {
     const r = challenge.open.find((x) => Number(x.id) === Number(q('[data-chl-dojoin]').dataset.chlDojoin));
     if (!r) return;
     void chlCall('challenge_join', { p_id: Number(r.id), p_uids: [...challenge.pick] }, {
-      confirm: { title: `Vào phòng #${r.id} của ${r.host?.name}?`, rows: [['Luật', chlRules(r).join(' · ')], ['Cược', Number(r.bet) ? `${fmtNum(r.bet)} xu (giữ ngay, hoàn lại nếu bị từ chối / rời phòng)` : 'Giao hữu']], ok: 'Vào phòng' },
+      confirm: { title: `Vào phòng #${r.id} của ${r.host?.name}?`, rows: [['Luật', chlRuleLine(r)], ['Cược', Number(r.bet) ? `${fmtNum(r.bet)} xu (giữ ngay, hoàn lại nếu bị từ chối / rời phòng)` : 'Giao hữu']], ok: 'Vào phòng' },
       done: 'Đã vào phòng! Chờ chủ phòng xác nhận đánh.', after: backToMine,
     });
     return;
