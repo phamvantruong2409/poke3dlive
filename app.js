@@ -1,6 +1,6 @@
 // Cổng người chơi Poke3D Live — đăng ký bằng ID TikTok + mật khẩu, xác minh bằng mã bình luận, xem hồ sơ realtime.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261231r5';
+import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261231r6';
 
 const CFG = window.PKM_PORTAL_CONFIG || {};
 const $ = (id) => document.getElementById(id);
@@ -653,13 +653,62 @@ function computeBoxUnlocked(d) {
   return Math.max(1, Math.min(BOX_COUNT, Math.max(fromServer || BOX_DEFAULT_UNLOCKED, used, bonus)));
 }
 const BOX_START = 7;
-// Sức chứa = Túi 6 ô + các Box đang mở (cùng cách tính với storageOf trong live-bridge/live-hub.mjs).
+// Pokémon của tôi đang rao trên chợ. Tải chợ thì lấy luôn từ đó; chưa mở chợ thì chỉ hỏi máy chủ khi kho gần đầy (~1 KB, 60 giây/lần).
+const STALL_MAX = 12; // số gian hàng tối đa mỗi người (market_list)
+const STALL_RECHECK_MS = 60000;
+const myStalls = { id: '', at: 0, busy: false, rows: [] }; // rows: [{ id, expiresAt }]
+function setMyStalls(rows) {
+  Object.assign(myStalls, { id: myId, at: Date.now(), rows });
+  if (!lastProfile || lastProfileId !== myId) return;
+  renderHubTeamBadge(lastProfile);
+  renderStorageWarn(lastProfile);
+}
+async function loadMyStalls(d) {
+  if (!sb || !myId || lastProfileId !== myId || myStalls.busy) return;
+  if (myStalls.id === myId && Date.now() - myStalls.at < STALL_RECHECK_MS) return;
+  if (storageOf(d).free > STALL_MAX + STORAGE_LOW_SLOTS) return; // còn rộng chỗ: có đăng đủ 12 gian hàng cũng chưa gần đầy
+  const id = myId;
+  myStalls.busy = true;
+  try {
+    const { data, error } = await sb.from('market_listings').select('id,expires_at').eq('seller_tid', id).eq('kind', 'pokemon').eq('status', 'active');
+    if (!error && id === myId) setMyStalls((data || []).map((r) => ({ id: r.id, expiresAt: Date.parse(r.expires_at || '') || 0 })));
+  } catch { /* mất mạng: lần vẽ hồ sơ sau hỏi lại */ } finally { myStalls.busy = false; }
+}
+// Sức chứa = Túi 6 ô + các Box đang mở. Pokémon ở giải, trên chợ, đi khảo sát hoặc giữ Gym vẫn giữ ô, để lúc trở về luôn có chỗ
+// (cùng luật với storageOf trong live-bridge/live-hub.mjs và prof_has_room trong supabase/portal-state.sql).
+// room = số ô đang trống thật trong Túi và Box.
 const STORAGE_LOW_SLOTS = 3;
 function storageOf(d) {
   const max = BOX_START - 1 + computeBoxUnlocked(d) * BOX_SIZE;
-  const used = (d?.team || []).filter(Boolean).length + (d?.box || []).filter(Boolean).length;
+  const here = (d?.team || []).filter(Boolean).length + (d?.box || []).filter(Boolean).length;
+  const size = (list) => (list || []).filter(Boolean).length;
+  const [cup, research, gym, gymBack] = [d?.cup?.mons, d?.research?.mons, d?.gym?.mons, d?.gym?.back].map(size);
+  const stalls = myId && lastProfileId === myId && myStalls.id === myId ? myStalls.rows : [];
+  const used = here + cup + research + gym + gymBack + stalls.length;
   const free = Math.max(0, max - used);
-  return { used, max, free, full: free === 0, low: free > 0 && free <= STORAGE_LOW_SLOTS };
+  return {
+    used, max, free, cup, research, gym, gymBack, market: stalls.length, room: Math.max(0, max - here),
+    expired: stalls.filter((l) => l.expiresAt <= Date.now()).length,
+    full: free === 0, low: free > 0 && free <= STORAGE_LOW_SLOTS,
+  };
+}
+// Dòng giải thích dưới cảnh báo kho: con nào đang giữ ô ở nơi khác, con nào đang chờ ô trống để về.
+function storageAwayText(d, st) {
+  const cupBack = d?.cup?.out ? st.cup : 0; // giải xong (hoặc bị loại) mà chưa có chỗ về
+  const lack = cupBack + st.expired + st.gymBack - st.room;
+  const waiting = lack > 0;
+  const away = [
+    [st.cup - (waiting ? cupBack : 0), 'con ở giải Champions'],
+    [st.market - (waiting ? st.expired : 0), 'con trên chợ'],
+    [st.research, 'con đi khảo sát'],
+    [st.gym + (waiting ? 0 : st.gymBack), 'con giữ Gym'],
+  ];
+  const back = [[cupBack, 'Pokémon từ giải'], [st.expired, 'Pokémon hết hạn bán ở chợ'], [st.gymBack, 'Pokémon từ Gym']];
+  const say = (list) => list.filter(([n]) => n > 0).map(([n, t]) => `${n} ${t}`).join(', ').replace(/, ([^,]*)$/, ' và $1');
+  return [
+    waiting ? `${say(back)} đang chờ về, dọn ${lack} ô trống để nhận.` : '',
+    say(away) ? `Đã tính cả ${say(away)}: chúng vẫn giữ ô để lúc về luôn có chỗ.` : '',
+  ].filter(Boolean).join(' ');
 }
 function renderStorageWarn(d) {
   const el = $('storageWarn');
@@ -669,10 +718,12 @@ function renderStorageWarn(d) {
   if (el.hidden) { el.innerHTML = ''; return; }
   el.classList.toggle('is-low', st.low);
   const canExpand = computeBoxUnlocked(d) < BOX_COUNT;
+  const away = storageAwayText(d, st);
   el.innerHTML = `
     <div class="storage-warn-text">
       <strong>${st.full ? `KHO ĐẦY ${st.used}/${st.max}` : `Kho sắp đầy: còn ${st.free} ô (${st.used}/${st.max})`}</strong>
-      <span>${st.full ? 'Bạn không ném được bóng bắt Boss trên live cho tới khi có ô trống.' : 'Khi kho đầy, bạn sẽ không ném được bóng bắt Boss trên live.'}</span>
+      <span>${st.full ? `Dọn ít nhất ${st.used - st.max + 1} ô thì mới ném được bóng bắt Boss trên live.` : 'Khi kho đầy, bạn sẽ không ném được bóng bắt Boss trên live.'}</span>
+      ${away ? `<span>${esc(away)}</span>` : ''}
     </div>
     <div class="storage-warn-actions">
       <button type="button" class="fchip" data-storage-release>Bỏ bớt PKM</button>
@@ -798,7 +849,7 @@ const ERR_VI = {
   invalid_price: 'Giá phải từ 10 xu trở lên.',
   listing_gone: 'Gian hàng không còn (đã bán, đã thu hồi hoặc hết hạn).',
   own_listing: 'Đây là món bạn đang rao bán — không tự mua được, chỉ thu hồi về kho.',
-  box_full: 'Túi và các Box đang mở đã đầy — dọn chỗ hoặc mở thêm Box rồi mua.',
+  market_box_full: 'Kho đã đầy (tính cả Pokémon ở giải, trên chợ và đi khảo sát) — dọn chỗ hoặc mở thêm Box rồi mua.',
   bikip_owned: 'Bạn đã mở khóa bí kíp này rồi.',
   bikip_all_owned: 'Bạn đã mở khóa toàn bộ bí kíp rồi — giữ lại rương nhé!',
   box_full_return: 'Túi và các Box đang mở đã đầy — dọn 1 chỗ trống rồi thu hồi Pokémon.',
@@ -838,6 +889,17 @@ const ERR_VI = {
   challenge_state: 'Phòng vừa đổi trạng thái — hãy xem lại.',
   challenge_mon_gone: 'Có Pokémon trong đội đã không còn trong Túi / Box — hủy phòng rồi tạo lại.',
   challenge_locked: 'Trận đã bắt đầu trên live, không rút được nữa.',
+  gym_not_found: 'Không tìm thấy Gym này.',
+  gym_squad_size: 'Hãy chọn đủ 6 Pokémon khác nhau.',
+  gym_type: 'Cả 6 Pokémon đều phải mang hệ của Gym này.',
+  gym_keep: 'Ngoài 6 con đi đánh Gym, bạn phải còn ít nhất 3 Pokémon khác để chơi live.',
+  gym_duplicate: 'Đội hình không được có 2 Pokémon trùng loài.',
+  gym_legendary: 'Đội đánh Gym chỉ được có tối đa 1 huyền thoại hoặc huyền ảo.',
+  gym_self: 'Bạn đang là chủ Gym này rồi.',
+  gym_busy: 'Bạn đang có 1 lượt chờ đánh Gym. Hãy đánh xong hoặc rút lượt đó trước.',
+  gym_wait: 'Bạn vừa thua Gym này, hãy chờ hết giờ nghỉ rồi thách đấu lại.',
+  gym_gone: 'Lượt đăng ký này không còn nữa.',
+  gym_locked: 'Trận đã bắt đầu trên live, không rút được nữa.',
   champion_full: 'Giải đã đủ 32 người đăng ký.',
   no_serum: 'Không còn ống huyết thanh này trong túi.',
   not_enough_serum: 'Cần đủ 10 ống huyết thanh cùng loài để ghép 1 cỗ máy.',
@@ -1946,7 +2008,8 @@ function renderTeamTab(d, prev = new Map()) {
     const parts = [`Đang mở ${boxUnlockedNow}/${BOX_COUNT} Box × 16 ô · Box 1 hiện trên Live`];
     if (bShiny) parts.push(`${bShiny} Shiny`);
     if (bReborn) parts.push(`${bReborn} Trùng sinh`);
-    if (d.cup?.mons?.length) parts.push(`${d.cup.mons.length} con đang ở giải Champions`);
+    if (d.cup?.mons?.length) parts.push(d.cup.out ? `${d.cup.mons.length} con từ giải đang chờ về` : `${d.cup.mons.length} con đang ở giải Champions`);
+    if (d.gym?.mons?.length) parts.push(`${d.gym.mons.length} con đang giữ Gym`);
     $('boxSummary').textContent = parts.join(' · ');
   }
   renderStorageWarn(d);
@@ -1987,7 +2050,7 @@ function renderProfile(tiktokId, row) {
   syncCoinDisplay(d);
   $('pUpdated').textContent = formatUpdatedAt(row?.updated_at) || 'chưa có dữ liệu';
   // Chưa có Pokémon (kể cả hồ sơ trống tạo lúc đăng ký web, chưa lên live): vẫn dùng web bình thường, chỉ nhắc vào live.
-  $('emptyMsg').hidden = Boolean(d) && [...(d.team || []), ...(d.box || []), ...(d.cup?.mons || []), ...(d.research?.mons || [])].some(Boolean);
+  $('emptyMsg').hidden = Boolean(d) && [...(d.team || []), ...(d.box || []), ...(d.cup?.mons || []), ...(d.research?.mons || []), ...gymMonsOf(d)].some(Boolean);
   $('viewProfile').classList.toggle('no-data', !d);
   if (!d) {
     lastProfile = null;
@@ -2031,6 +2094,7 @@ function renderProfile(tiktokId, row) {
   if ($('hubBadgeBikip')) $('hubBadgeBikip').textContent = `${unlockedCount}/${bikips.length}`;
 
   lastProfile = d;
+  void loadMyStalls(d);
   preloadMonArts(team);
   renderChristmasEvent(d);
   renderRocketEvent(d);
@@ -4663,6 +4727,9 @@ function dexFormChipLabel(sp) {
   return DEX_REGION_LABEL[sp.region] || suf;
 }
 
+// Pokémon đang giữ Gym hoặc chờ ô trống để trở về: vẫn là của người chơi, nhưng nằm ngoài Túi / Box.
+const gymMonsOf = (d) => [...(d?.gym?.mons || []), ...(d?.gym?.back || [])];
+
 function getCaughtDexSet() {
   return new Set([
     ...(lastProfile?.caughtDexIds || []),
@@ -4670,6 +4737,7 @@ function getCaughtDexSet() {
     ...(lastProfile?.box || []).map((m) => m.dexId),
     ...(lastProfile?.cup?.mons || []).map((m) => m.dexId),
     ...(lastProfile?.research?.mons || []).map((m) => m.dexId),
+    ...gymMonsOf(lastProfile).map((m) => m.dexId),
   ].map(Number).filter((id) => id > 0));
 }
 
@@ -4680,6 +4748,7 @@ function getCaughtFormSet() {
     ...(lastProfile?.box || []).map((m) => m?.formKey),
     ...(lastProfile?.cup?.mons || []).map((m) => m?.formKey),
     ...(lastProfile?.research?.mons || []).map((m) => m?.formKey),
+    ...gymMonsOf(lastProfile).map((m) => m?.formKey),
   ].map((k) => String(k || '').trim().toLowerCase()).filter(Boolean));
 }
 
@@ -4711,7 +4780,7 @@ function getOwnedFormCounts() {
 
 function loadPokedex() {
   if (cxDexEntries || cxDexLoading) return cxDexLoading;
-  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261231r5').trim());
+  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261231r6').trim());
   cxDexLoading = fetch(`assets/pokedex.json?v=${dexVer}`)
     .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
     .then((rows) => {
@@ -6617,6 +6686,8 @@ async function loadMarketRemote() {
     marketRemote.mine = mine;
     marketRemote.loaded = true;
     marketRemote.error = '';
+    const stalls = new Map([...active, ...mine].filter((l) => l.isMine && l.type === 'pokemon' && l.status === 'active').map((l) => [l.id, l]));
+    setMyStalls([...stalls.values()].map((l) => ({ id: l.id, expiresAt: l.expiresAt })));
   } catch (err) {
     if (seq !== marketLoadSeq) return;
     marketRemote.error = /market_listings|PGRST205|42P01/.test(`${err?.message || ''} ${err?.code || ''}`)
@@ -6645,6 +6716,9 @@ function getMyMarketListings(type) {
 }
 
 function marketStatusLine(l) {
+  if (l.status === 'active' && l.isMine && l.expiresAt <= Date.now()) {
+    return `Đã hết hạn · ${l.type === 'pokemon' && lastProfile && !storageOf(lastProfile).room ? 'Kho đầy, dọn 1 ô để nhận lại' : 'đang trả về kho'}`;
+  }
   if (l.status === 'active') return `⏳ ${marketTimeLeft(l)}`;
   if (l.status === 'sold' && l.isBought) {
     return `Bạn đã mua · ${l.message || 'đã vào kho'}`;
@@ -6746,7 +6820,8 @@ async function marketBuy(listing) {
         : (data?.unlocked ? 'Đủ mảnh — bí kíp đã tự mở khóa, Pokémon dùng được có chiêu thứ 5 ngay!' : 'Mảnh đã vào kho của bạn.')}`;
     marketState.pickId = '';
   } catch (err) {
-    Object.assign(marketState, { error: errText(err), okMsg: '' });
+    // 'box_full' của phần Khảo sát có câu riêng, nên chợ dùng câu của chợ.
+    Object.assign(marketState, { error: /box_full/.test(err?.message || '') ? ERR_VI.market_box_full : errText(err), okMsg: '' });
   } finally {
     marketBusy = false;
     renderMarketDialog();
@@ -6967,7 +7042,7 @@ function renderMarketDialog() {
         <div class="mkt-pop-detail">${picked.type === 'bikip' ? marketBikipDetailHtml(picked.move) : (picked.type === 'pokemon' ? marketMonDetailHtml(picked) : marketDetailHtml(picked.sub))}</div>
         ${picked.type === 'bikip' ? `<div class="mkt-pop-qty">Số lượng: <b>${Math.max(1, n0(picked.qty))} mảnh</b></div>` : ''}
         ${picked.type === 'rocket_serum' ? '<div class="mkt-pop-qty">Số lượng: <b>1 ống</b></div>' : ''}
-        <div class="mkt-pop-seller">${picked.isMine ? `<b class="is-mine">${picked.type === 'pokemon' ? 'Pokémon' : (picked.type === 'rocket_serum' ? 'Ống huyết thanh' : 'Mảnh bí kíp')} của bạn${picked.status === 'active' ? ' · đang rao bán' : ''}</b>` : `Người bán: <b>${esc(picked.sellerName || picked.seller)}</b>`}${!picked.isMine && picked.sellerName && picked.sellerName !== picked.seller ? ` <span class="muted">@${esc(picked.seller)}</span>` : ''}</div>
+        <div class="mkt-pop-seller">${picked.isMine ? `<b class="is-mine">${picked.type === 'pokemon' ? 'Pokémon' : (picked.type === 'rocket_serum' ? 'Ống huyết thanh' : 'Mảnh bí kíp')} của bạn${picked.status === 'active' && picked.expiresAt > Date.now() ? ' · đang rao bán' : ''}</b>` : `Người bán: <b>${esc(picked.sellerName || picked.seller)}</b>`}${!picked.isMine && picked.sellerName && picked.sellerName !== picked.seller ? ` <span class="muted">@${esc(picked.seller)}</span>` : ''}</div>
         <div class="mkt-pop-time${picked.status === 'active' ? '' : ' is-status'}">${esc(marketStatusLine(picked))}</div>
         <div class="mkt-pop-price tnum">${coinSvg} ${fmtNum(picked.price)} xu</div>
         ${popMsg ? `<p class="msg${marketState.okMsg ? ' ok' : ''}" role="alert">${esc(popMsg)}</p>` : ''}
@@ -7005,7 +7080,7 @@ function renderMarketDialog() {
         <input id="mktPriceInput" class="tool-search tnum" type="number" inputmode="numeric" min="${MARKET_MIN_PRICE}" step="1" value="${esc(marketState.price)}" aria-label="Giá bán (xu)" placeholder="Giá ≥ ${MARKET_MIN_PRICE} xu">
         <button type="button" class="primary btn-sm" id="btnMktListSubmit"${marketBusy ? ' disabled' : ''}>Đăng bán miễn phí</button>
       </div>
-      <div class="mkt-sell-note">Đăng miễn phí, bán được mới trừ ${MARKET_FEE_COINS} xu. ${isPkm ? 'Pokémon' : (isSerum ? 'Ống huyết thanh' : 'Mảnh')} rời ${isPkm ? 'Box' : 'kho'} trong lúc rao bán; sau ${MARKET_LISTING_DAYS} ngày chưa bán thì tự trở về, không mất phí.</div>
+      <div class="mkt-sell-note">Đăng miễn phí, bán được mới trừ ${MARKET_FEE_COINS} xu. ${isPkm ? 'Pokémon rời Box trong lúc rao bán nhưng vẫn giữ 1 ô' : `${isSerum ? 'Ống huyết thanh' : 'Mảnh'} rời kho trong lúc rao bán`}; sau ${MARKET_LISTING_DAYS} ngày chưa bán thì tự trở về, không mất phí.</div>
     </div>` : `<p class="muted mkt-empty">${isPkm
       ? 'Box chưa có Pokémon nào để bán (chỉ bán Pokémon trong Box — chuyển từ Túi vào Box bằng lệnh "xep" trên live).'
       : (isSerum
@@ -8297,12 +8372,14 @@ function noticeLeft(iso) {
   return h >= 48 ? `Còn ${Math.floor(h / 24)} ngày` : h >= 1 ? `Còn ${Math.floor(h)} giờ` : `Còn ${Math.max(1, Math.floor(h * 60))} phút`;
 }
 
+// Vật phẩm và bóng trong một phần quà { items, balls }, kèm hình và tên.
+const giftItems = (gift) => [[BAG_ITEMS, gift?.items], [BALLS, gift?.balls]]
+  .flatMap(([list, got]) => list.filter((it) => n0(got?.[it.id])).map((it) => ({ img: it.img, name: it.name, qty: n0(got[it.id]) })));
+
 function noticeGiftHtml(gift) {
   const chips = [];
   if (n0(gift.coins)) chips.push([SHOP_COIN_SVG, n0(gift.coins).toLocaleString('vi-VN'), 'xu']);
-  for (const [list, got] of [[BAG_ITEMS, gift.items], [BALLS, gift.balls]]) {
-    for (const it of list) if (n0(got?.[it.id])) chips.push([`<img src="${it.img}" alt="">`, `×${n0(got[it.id])}`, it.name]);
-  }
+  for (const it of giftItems(gift)) chips.push([`<img src="${it.img}" alt="">`, `×${it.qty}`, it.name]);
   return `<ul class="nt-gift">${chips.map(([art, qty, name]) => `<li>${art}<b class="tnum">${qty}</b><span>${esc(name)}</span></li>`).join('')}</ul>`;
 }
 
@@ -8541,7 +8618,7 @@ function championSquadTab() {
   return `
     <div class="cp-slots"><div><small>Mặc định Vòng 1</small><div>${[0, 1, 2].map(slot).join('')}</div></div><div><small>Thêm từ Tứ kết</small><div>${[3, 4, 5].map(slot).join('')}</div></div></div>
     ${full ? `<p class="cp-empty">Giải đã đủ <b>${champion.max} người</b> đăng ký. Hẹn bạn mùa sau, hoặc vào live xem và dự đoán nhé!</p>` : ''}
-    <p class="cp-note">Chọn 6 con khác loài từ <b>Túi &amp; Box</b> (tối đa 1 huyền thoại/huyền ảo). Nếu Túi còn dưới 3 con, hệ thống tự kéo từ Box lên đủ 3. Vào trận live vẫn đổi được con ra sân bằng lệnh <b>chon</b> / <b>dau</b>. Sửa hoặc hủy được tới 00:00 ngày 03/01.</p>
+    <p class="cp-note">Chọn 6 con khác loài từ <b>Túi &amp; Box</b> (tối đa 1 huyền thoại/huyền ảo). Nếu Túi còn dưới 3 con, hệ thống tự kéo từ Box lên đủ 3. 6 con vào giải vẫn giữ ô trong kho, nên lúc về luôn có chỗ. Vào trận live vẫn đổi được con ra sân bằng lệnh <b>chon</b> / <b>dau</b>. Sửa hoặc hủy được tới 00:00 ngày 03/01.</p>
     ${!hasMin ? `<div class="cp-empty cp-need">Bạn cần có đủ ít nhất <b>10 Pokémon</b> trong Túi và Box để đăng ký thi đấu (hiện có <b>${fmtNum(pool.length)}</b> con). Hãy vào live bắt tiếp hoặc vào Shop / Chợ mua thêm Pokémon!<button type="button" class="ghost btn-sm cp-shop-btn" data-cp-shop>Vào Shop / Chợ</button></div>` : ''}
     <div class="cp-grid">${rows}</div>
     ${championMsg()}
@@ -9160,6 +9237,27 @@ $('challengeDialog')?.addEventListener('click', (e) => {
       done: host ? 'Đã hủy phòng và hoàn cược.' : 'Đã rời phòng và hoàn cược.', after: () => { challenge.tab = 'rooms'; },
     });
   }
+});
+
+// ---- Gym (portal/gym.js + supabase/portal-gym.sql): chỉ tải khi người chơi mở lần đầu; mã, kiểu, bản đồ và dữ liệu tải cùng lúc cho nhanh.
+let gymUi = null;
+function loadGym() {
+  const ver = `?v=${encodeURIComponent(window.PKM_PORTAL_VERSION || '')}`;
+  const css = new Promise((ok) => { document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: `gym.css${ver}`, onload: ok, onerror: ok })); });
+  const first = sb.rpc('gym_status', { p_rev: null }).then((r) => r, (error) => ({ error }));
+  return Promise.all([import(`./gym.js${ver}`), import(`./gym-map.js${ver}`), css]).then(([{ createGym }, { GYM_MAP }]) => createGym({
+    dialog: $('gymDialog'), map: GYM_MAP, first, rpc: (fn, args) => sb.rpc(fn, args), myId: () => myId, profile: () => lastProfile,
+    still: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+    esc, n0, monArt, typeIcon, avatarHtml, askConfirm, errText, giftItems, TYPE_VI,
+  }));
+}
+document.querySelectorAll('[data-open-gym]').forEach((b) => {
+  b.hidden = !window.PKM_GYM_ON;
+  b.addEventListener('click', async () => {
+    if (!myId) return;
+    gymUi ||= loadGym();
+    try { (await gymUi).open(); } catch { gymUi = null; }
+  });
 });
 
 // The Noel event lives in the swipeable home banner; its full collection opens on demand.

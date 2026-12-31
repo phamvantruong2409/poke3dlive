@@ -612,7 +612,7 @@
             'Đội hình chính: 6 ô (#1–#6) — đây là các Pokémon có thể gọi ra sân bằng lệnh "doi [1-6]" và dùng để Trùng sinh.',
             'Mỗi Box có 16 ô. Mặc định mọi tài khoản được mở sẵn Box 1 và Box 2.',
             'Có thể mở tối đa 8 Box bằng vật phẩm "Mở rộng +1 Box (Vĩnh viễn)" trong Cửa hàng (150 xu/Box).',
-            'Khi Đội hình và mọi Box đang mở đều đầy, bạn không ném được bóng bắt Boss (không mất bóng, không mất lượt, không mất Pokémon). Hãy bỏ bớt, đăng bán ở Chợ hoặc mở thêm Box.',
+            'Khi Đội hình và mọi Box đang mở đều đầy, bạn không ném được bóng bắt Boss (không mất bóng, không mất lượt, không mất Pokémon). Pokémon đang ở giải Champions, rao trên Chợ hoặc đi khảo sát vẫn giữ ô, để lúc về luôn có chỗ. Hãy bỏ bớt hoặc mở thêm Box; đăng bán thì bán xong mới trống ô.',
           ],
         },
         {

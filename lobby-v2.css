@@ -4125,7 +4125,7 @@ details[open] .cp-mini { display: none; }
 .hub-codex-btn > svg { flex: none; }
 @media (max-width: 560px) {
   .hub-codex-bar { gap: 6px; }
-  .hub-codex-btn { flex-direction: column; gap: 4px; padding: 8px 4px 7px; font-size: 12px; line-height: 1.15; }
+  .hub-codex-btn { flex-direction: column; gap: 4px; padding: 8px 1px 7px; font-size: 12px; line-height: 1.15; }
   .hub-codex-btn > span { max-width: 100%; }
   .hub-codex-btn > svg { width: 18px; height: 18px; }
   .hub-codex-btn .hub-count { position: absolute; top: -6px; right: -4px; min-width: 18px; padding: 0 5px; font-size: 10.5px; line-height: 16px; border-radius: 8px; }
@@ -4135,6 +4135,8 @@ details[open] .cp-mini { display: none; }
 .hub-codex-btn.is-challenge { border-color: rgba(251, 146, 60, 0.6); color: #ffedd5; }
 .hub-codex-btn.is-challenge .hub-count { background: #fb923c; color: #2a1202; }
 .hub-codex-btn.is-challenge .hub-dot { border-color: #7c2d12; }
+.hub-codex-btn.is-gym { border-color: rgba(253, 224, 71, 0.6); color: #fef9c3; }
+.hub-codex-btn[hidden] { display: none; }
 dialog.challenge-dialog { border-color: rgba(251, 146, 60, 0.6); }
 #challengeDetail { display: flex; flex-direction: column; height: 100%; }
 #challengeDetail .ch-title { margin: 0; font-size: 29px; }

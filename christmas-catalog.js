@@ -8,7 +8,7 @@
     "baseName": "Pikachu",
     "damage": 23000,
     "thumb": "assets/christmas/thumb-25.png",
-    "modelUrl": "3D/events/christmas/025_christmas_pikachu.glb",
+    "modelUrl": "3D/pokemon/su-kien/christmas/025_christmas_pikachu.glb",
     "height": 0.47076,
     "stats": {
       "hp": 35,
@@ -29,7 +29,7 @@
     "baseName": "Eevee",
     "damage": 57500,
     "thumb": "assets/christmas/thumb-133.png",
-    "modelUrl": "3D/events/christmas/133_christmas_eevee.glb",
+    "modelUrl": "3D/pokemon/su-kien/christmas/133_christmas_eevee.glb",
     "height": 0.34268,
     "stats": {
       "hp": 55,
@@ -50,7 +50,7 @@
     "baseName": "Jigglypuff",
     "damage": 115000,
     "thumb": "assets/christmas/thumb-39.png",
-    "modelUrl": "3D/events/christmas/039_christmas_jigglypuff.glb",
+    "modelUrl": "3D/pokemon/su-kien/christmas/039_christmas_jigglypuff.glb",
     "height": 0.58244,
     "stats": {
       "hp": 115,
@@ -72,7 +72,7 @@
     "baseName": "Psyduck",
     "damage": 230000,
     "thumb": "assets/christmas/thumb-54.png",
-    "modelUrl": "3D/events/christmas/054_christmas_psyduck.glb",
+    "modelUrl": "3D/pokemon/su-kien/christmas/054_christmas_psyduck.glb",
     "height": 1.02548,
     "stats": {
       "hp": 50,
@@ -93,7 +93,7 @@
     "baseName": "Oshawott",
     "damage": 460000,
     "thumb": "assets/christmas/thumb-501.png",
-    "modelUrl": "3D/events/christmas/501_christmas_oshawott.glb",
+    "modelUrl": "3D/pokemon/su-kien/christmas/501_christmas_oshawott.glb",
     "height": 0.48977,
     "stats": {
       "hp": 55,
@@ -114,7 +114,7 @@
     "baseName": "Cubchoo",
     "damage": 1610000,
     "thumb": "assets/christmas/thumb-613.png",
-    "modelUrl": "3D/events/christmas/613_christmas_cubchoo.glb",
+    "modelUrl": "3D/pokemon/su-kien/christmas/613_christmas_cubchoo.glb",
     "height": 0.49299,
     "stats": {
       "hp": 55,
@@ -135,7 +135,7 @@
     "baseName": "Sprigatito",
     "damage": 2530000,
     "thumb": "assets/christmas/thumb-906.png",
-    "modelUrl": "3D/events/christmas/906_christmas_sprigatito.glb",
+    "modelUrl": "3D/pokemon/su-kien/christmas/906_christmas_sprigatito.glb",
     "height": 0.43156,
     "stats": {
       "hp": 40,
@@ -156,7 +156,7 @@
     "baseName": "Mimikyu",
     "damage": 3680000,
     "thumb": "assets/christmas/thumb-778.png",
-    "modelUrl": "3D/events/christmas/778_christmas_mimikyu.glb",
+    "modelUrl": "3D/pokemon/su-kien/christmas/778_christmas_mimikyu.glb",
     "height": 0.58015,
     "stats": {
       "hp": 55,
@@ -178,7 +178,7 @@
     "baseName": "Sylveon",
     "damage": 5520000,
     "thumb": "assets/christmas/thumb-700.png",
-    "modelUrl": "3D/events/christmas/700_christmas_sylveon.glb",
+    "modelUrl": "3D/pokemon/su-kien/christmas/700_christmas_sylveon.glb",
     "height": 0.97542,
     "stats": {
       "hp": 95,
@@ -199,7 +199,7 @@
     "baseName": "Mew",
     "damage": 9200000,
     "thumb": "assets/christmas/thumb-151.png",
-    "modelUrl": "3D/events/christmas/151_christmas_mew.glb",
+    "modelUrl": "3D/pokemon/su-kien/christmas/151_christmas_mew.glb",
     "height": 0.46599,
     "stats": {
       "hp": 100,
