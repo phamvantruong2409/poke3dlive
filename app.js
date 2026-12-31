@@ -1,6 +1,6 @@
 // Cổng người chơi Poke3D Live — đăng ký bằng ID TikTok + mật khẩu, xác minh bằng mã bình luận, xem hồ sơ realtime.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20270101r3';
+import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20270101r4';
 
 const CFG = window.PKM_PORTAL_CONFIG || {};
 const $ = (id) => document.getElementById(id);
@@ -415,17 +415,16 @@ function preloadMonArts(mons) {
 }
 // Hộp xác nhận theo giao diện game (thay window.confirm: trình duyệt tự chèn tên trang web, không chỉnh được).
 // rows: [[nhãn, giá trị]...]. Trả true nếu bấm đồng ý; đóng / Huỷ / đổi tài khoản giữa chừng → false.
-function askConfirm({ img = '', title, rows = [], html = '', note = '', ok = 'Đồng ý', danger = false, tam = false }) {
+function askConfirm({ img = '', title, rows = [], html = '', note = '', ok = 'Đồng ý', danger = false }) {
   let dlg = $('confirmDialog');
   if (!dlg) {
     dlg = document.createElement('dialog');
     dlg.id = 'confirmDialog';
-    dlg.className = 'detail confirm-dialog';
+    dlg.className = 'detail confirm-dialog is-tam';
     dlg.setAttribute('aria-labelledby', 'confirmTitle');
     document.body.appendChild(dlg);
   }
   if (dlg.open) return Promise.resolve(false);
-  dlg.classList.toggle('is-tam', tam); // kiểu tấm của trang chủ
   const who = myId;
   dlg.innerHTML = `
     ${img ? `<div class="cf-stage"><img ${img} alt=""></div>` : ''}
@@ -2476,413 +2475,262 @@ function stepMon(delta) {
   const idx = list.indexOf(openUid);
   if (idx < 0 || list.length <= 1) return;
   const nextIdx = (idx + delta + list.length) % list.length;
-  openMove = null;
+  openMove = openPanel = null;
   openMegaPreviewKey = null;
   openUid = list[nextIdx];
+  if (!moveSwap.busy) Object.assign(moveSwap, { uid: openUid, open: false, from: null, to: null, msg: '', tone: '' });
   renderDetail();
+}
+
+// Thẻ Pokémon ở Túi và Box, gói trong một màn hình: đầu màu theo hệ, giữa là chỉ số, đặc tính, chiêu và các dạng, đáy là việc làm được.
+// Phần dài (mô tả chiêu, đổi chiêu, chọn bí kíp, dung hợp) mở thành tấm phủ ngay trong thẻ (monSheetHtml) nên không phải cuộn.
+let openPanel = null; // 'bikip' | 'fuse'
+
+// Chỉ số khi xem trước một dạng: con có đủ chỉ số thì nhân theo dạng, không thì lấy mốc Lv.50.
+function monFormStats(m, nat, cat) {
+  const own = Boolean(!m.megaViaEvo && m.stats && Array.isArray(cat.mul));
+  const rows = STAT_ROWS.map(([k, label], i) => {
+    const mul = nat.up === k ? 1.1 : (nat.down === k ? 0.9 : 1);
+    const base = Math.max(1, Math.round(own ? n0(m.stats[k]) * (nat.fromServer ? 1 : mul) : n0(cat.s50b?.[i]) * mul));
+    const val = own ? Math.round(base * (Number(cat.mul[i]) || 1)) : Math.max(1, Math.round(n0(cat.s50m?.[i]) * mul));
+    return { k, label, val, gain: val - base, bar: k === 'hp' ? val / 4 : val, up: nat.up === k && nat.down !== k, down: nat.down === k && nat.up !== k };
+  });
+  const max = Math.max(...rows.map((r) => r.bar), 1);
+  const sum = (f) => rows.reduce((s, r) => s + r[f], 0);
+  return { title: own ? 'Chỉ số ở dạng này' : 'Chỉ số ở dạng này, Lv.50', total: sum('val'), gain: sum('gain'), rows: rows.map((r) => ({ ...r, w: Math.min(100, (r.bar / max) * 100) })) };
+}
+
+// Tấm phủ trong thẻ Pokémon: đổi chiêu > chọn bí kíp > dung hợp > mô tả 1 chiêu.
+function monSheetHtml(m, { attacks, bikips, fusions }) {
+  const head = (title, icon = '') => `<div class="pk-sh-head">${icon}<h3>${title}</h3><button type="button" class="gd-x" data-pk-close aria-label="Đóng"></button></div>`;
+  if (moveSwap.open && attacks) {
+    return { cls: moveSwap.from ? 'is-full' : '', html: `${head('Đổi chiêu')}<ul class="pk-moves is-swap">${attacks}</ul>${renderMoveSwapPanel(m)}` };
+  }
+  if (openPanel === 'bikip') {
+    const row = (id, on, body) => `<li class="${on ? 'is-on' : ''}">${body}<button type="button" class="pk-pick" data-bikip-pick="${esc(id)}"${bikipBusy || on ? ' disabled' : ''}>${on ? 'Đang dùng' : 'Chọn'}</button></li>`;
+    return { cls: 'is-full', html: `${head('Chọn bí kíp')}<p>Chiêu thứ 5, tung ra khi đầy Nộ.</p>
+      <ul class="pk-rows">
+        ${row('random', bikips.random, `<div><b>Ngẫu nhiên</b><p>Mỗi lần đầy Nộ tự lấy 1 trong ${bikips.list.length} bí kíp.</p></div>`)}
+        ${bikips.list.map((x) => row(x.id, x.on, `<div><b>${x.info.type ? typeIcon(x.info.type) : ''}${esc(x.info.name)}${x.info.power > 0 ? `<em class="tnum">${x.info.power}</em>` : ''}</b><p>${esc(moveEffectText(x.info))}${x.info.cd ? ` Hồi ${x.info.cd} giây.` : ''}</p></div>`)).join('')}
+      </ul>` };
+  }
+  if (openPanel === 'fuse') {
+    // Không báo trước ra Shiny hay thường: hình xem trước luôn là dạng thường.
+    return { cls: '', html: `${head('Dung hợp')}<p>Hai Pokémon gốc biến mất, thay bằng dạng dung hợp. Không tách lại được.</p>
+      <ul class="pk-rows">${fusions.map((f) => `<li>
+        <img alt="" ${monArt({ dexId: f.coreDexId, formKey: f.formKey, isShiny: false })}>
+        <div><b>${f.types.map((t) => typeIcon(t)).join('')}${esc(f.targetName)}</b><p>${esc(f.coreName)} + ${esc(f.partnerName)}</p></div>
+        <button type="button" class="pk-pick is-main" data-fuse-key="${esc(f.fuseKey)}" data-fuse-uid="${esc(m.uid)}"${fuseBusy ? ' disabled' : ''}>Dung hợp</button></li>`).join('')}</ul>` };
+  }
+  const info = openMove && detailMoveInfoMap.get(openMove);
+  if (!info) return { cls: '', html: '' };
+  return { cls: 'is-move', html: `${head(esc(info.name), info.type ? typeIcon(info.type) : '')}<div>${renderMoveDescHtml(info)}</div>` };
 }
 
 function renderDetail() {
   const m = openUid && findMon(openUid);
   if (!m) { closeDetail(); return; }
   detailMoveInfoMap = new Map();
-  const active = (lastProfile.team || []).includes(m) && m.slot - 1 === lastProfile.activeSlot;
   const evoChain = Array.isArray(m.evoChain) ? m.evoChain : [];
-  const megaForms = (!evoChain.length && !m.megaViaEvo && Array.isArray(m.megaForms)) ? m.megaForms : [];
-  if (!megaForms.length) openMegaPreviewKey = null;
-  const previewForm = openMegaPreviewKey
-    ? megaForms.find((f) => String(f.formKey || '').toLowerCase() === openMegaPreviewKey) || null
-    : null;
-  if (openMegaPreviewKey && !previewForm) openMegaPreviewKey = null;
-  const previewCat = previewForm ? MEGA_FORMS[openMegaPreviewKey] || null : null;
-  const isPreview = Boolean(previewForm);
-  const previewDex = previewForm ? (Number(String(previewForm.formKey || '').split(':')[0]) || m.dexId) : m.dexId;
+  const forms = (!evoChain.length && !m.megaViaEvo && Array.isArray(m.megaForms)) ? m.megaForms : [];
+  const keyOf = (f) => String(f.formKey || '').toLowerCase();
+  const form = openMegaPreviewKey ? forms.find((f) => keyOf(f) === openMegaPreviewKey) || null : null;
+  if (!form) openMegaPreviewKey = null;
+  const cat = form ? MEGA_FORMS[openMegaPreviewKey] || null : null;
+  const formDex = form ? (Number(openMegaPreviewKey.split(':')[0]) || m.dexId) : m.dexId;
 
+  // Đầu thẻ: tên, cấp, hệ, dấu đặc biệt, tính cách, EXP
   const baseTypes = (m.types || []).map((t) => String(t).toLowerCase());
-  const dispTypes = isPreview && previewCat?.t?.length ? previewCat.t : baseTypes;
-  const typeChanged = isPreview && JSON.stringify(dispTypes) !== JSON.stringify(baseTypes);
-  const types = dispTypes.map((t) => `<span>${typeIcon(t)}${esc(TYPE_VI[t] || t)}</span>`).join('')
-    + (typeChanged ? '<span class="change-pill">Đổi hệ</span>' : '');
-
-  const baseAb = resolveMonAbility(m.dexId, m.formKey, m.ability, m.abilitySlot);
-  const ab = isPreview
-    ? resolveMonAbility(previewDex, previewForm.formKey, previewForm.ability || baseAb, m.abilitySlot)
-    : baseAb;
-  const abChanged = Boolean(isPreview && ab && baseAb && ab.id !== baseAb.id);
-  const abHidden = isHiddenAbilityOf(isPreview ? previewDex : m.dexId, isPreview ? previewForm.formKey : m.formKey, m.abilitySlot, ab);
-  const abHtml = ab ? `
-    <div class="ability-card">
-      <div class="ab-head">
-        <span class="ab-ico" aria-hidden="true">${esc(ab.icon)}</span>
-        <div class="ab-names">
-          <b>${esc(ab.nameVi)}</b>
-          <small>${esc(ab.nameEn)}</small>
-        </div>
-        ${abChanged ? '<span class="change-pill">Đổi đặc tính</span>' : ''}
-        ${abHidden ? '<span class="ab-cat ab-hidden" title="Đặc tính ẩn: chỉ khoảng 10% Pokémon có">Ẩn</span>' : ''}
-        <span class="ab-cat">${esc(ABILITY_CAT_VI[ab.cat] || ab.cat)}</span>
-      </div>
-      <p class="ab-desc">${esc(ab.desc)}</p>
-    </div>` : '';
-
-  const xpPct = Math.max(0, Math.min(100, (n0(m.xp) / Math.max(1, n0(m.xpNeeded))) * 100));
+  const types = cat?.t?.length ? cat.t : baseTypes;
+  const newTypes = Boolean(form) && JSON.stringify(types) !== JSON.stringify(baseTypes);
+  const active = (lastProfile.team || []).includes(m) && m.slot - 1 === lastProfile.activeSlot;
+  const tags = [
+    ...types.map((t) => `<i>${typeIcon(t)}${esc(TYPE_VI[t] || t)}</i>`),
+    newTypes ? '<i class="is-new">Đổi hệ</i>' : '',
+    active && !form ? '<i class="is-out">Đang ra sân</i>' : '',
+    m.isShiny ? '<i class="is-rare">Shiny</i>' : '',
+    m.stars ? `<i class="is-rare" title="Trùng sinh ${m.stars}/${REBIRTH_MAX_STARS}">★${m.stars} · +${m.stars * REBIRTH_STAT_PCT_PER_STAR}% chỉ số</i>` : '',
+    monRankVi(m) ? `<i class="is-rare">${monRankVi(m)}</i>` : '',
+    monStage(m) && !form ? `<i>${monStageText(m)}</i>` : '',
+  ].join('');
   const nat = resolvePortalNature(m);
-  const natMul = (k) => (!nat.fromServer ? (nat.up === k ? 1.1 : (nat.down === k ? 0.9 : 1)) : 1);
-  const st = m.stats;
-  let statHeading = 'Chỉ số';
-  let statMeta = '';
-  let stats = '';
-  if (isPreview && previewCat) {
-    const canScaleOwn = Boolean(!m.megaViaEvo && st && Array.isArray(previewCat.mul));
-    const vals = STAT_ROWS.map(([k], i) => {
-      if (canScaleOwn) {
-        const baseV = Math.max(1, Math.round(n0(st[k]) * natMul(k)));
-        const newV = Math.round(baseV * (Number(previewCat.mul[i]) || 1));
-        return { k, label: STAT_ROWS[i][1], baseV, newV, delta: newV - baseV };
-      }
-      const baseV = Math.max(1, Math.round(n0(previewCat.s50b?.[i]) * (nat.up === k ? 1.1 : (nat.down === k ? 0.9 : 1))));
-      const newV = Math.max(1, Math.round(n0(previewCat.s50m?.[i]) * (nat.up === k ? 1.1 : (nat.down === k ? 0.9 : 1))));
-      return { k, label: STAT_ROWS[i][1], baseV, newV, delta: newV - baseV };
-    });
-    statHeading = canScaleOwn ? 'Chỉ số sau tiến hóa' : 'Chỉ số Lv.50 sau tiến hóa';
-    const baseSum = vals.reduce((s, x) => s + x.baseV, 0);
-    const newSum = vals.reduce((s, x) => s + x.newV, 0);
-    const sumDelta = newSum - baseSum;
-    statMeta = `Tổng ${fmtNum(newSum)}${sumDelta ? ` (${sumDelta > 0 ? '+' : ''}${fmtNum(sumDelta)})` : ''}`;
-    const scaled = vals.map((x) => (x.k === 'hp' ? x.newV / 4 : x.newV));
-    const maxStat = Math.max(...scaled, 1);
-    stats = vals.map((x, i) => {
-      const w = Math.min(100, (scaled[i] / maxStat) * 100);
-      const natCls = nat.up === x.k ? ' is-nat-up' : (nat.down === x.k ? ' is-nat-dn' : '');
-      const natTag = nat.up === x.k
-        ? '<span class="srow-nat-up" title="Tính cách tăng +10%">▲+10%</span>'
-        : (nat.down === x.k ? '<span class="srow-nat-dn" title="Tính cách giảm -10%">▼-10%</span>' : '');
-      const dTag = x.delta !== 0
-        ? `<span class="stat-delta ${x.delta > 0 ? 'is-up' : 'is-dn'}">${x.delta > 0 ? '+' : ''}${x.delta}</span>`
-        : '';
-      return `<div class="srow${natCls}" title="${esc(x.label)}: ${x.baseV} → ${x.newV}"><div class="srow-top"><span>${STAT_SHORT[x.k] || x.label}${natTag}</span><span class="srow-vals">${dTag}<b>${x.newV}</b></span></div><div class="sbar"><i style="width:${w.toFixed(1)}%"></i></div></div>`;
-    }).join('');
-  } else if (st) {
-    const view = monStatView(m, nat);
-    statMeta = `Tổng ${fmtNum(view.total)}`;
-    stats = view.rows.map(({ k, label, val: rawV, w }) => {
-      const natCls = nat.up === k ? ' is-nat-up' : (nat.down === k ? ' is-nat-dn' : '');
-      const natTag = nat.up === k
-        ? '<span class="srow-nat-up" title="Tính cách tăng +10%">▲+10%</span>'
-        : (nat.down === k ? '<span class="srow-nat-dn" title="Tính cách giảm -10%">▼-10%</span>' : '');
-      return `<div class="srow${natCls}" title="${esc(label)}: ${rawV}"><div class="srow-top"><span>${STAT_SHORT[k] || label}${natTag}</span><b>${rawV}</b></div><div class="sbar"><i style="width:${w.toFixed(1)}%"></i></div></div>`;
-    }).join('');
-  }
+  const natHtml = `<small>Tính cách </small><b>${esc(nat.nameVi)}</b> ${nat.up && nat.down ? `<span class="is-up">▲${NAT_STAT_SHORT[nat.up]}</span> <span class="is-dn">▼${NAT_STAT_SHORT[nat.down]}</span>` : '<span>Cân bằng</span>'}`;
+  const xpPct = Math.max(0, Math.min(100, (n0(m.xp) / Math.max(1, n0(m.xpNeeded))) * 100));
 
-  const natFx = nat.up && nat.down
-    ? `<i class="is-up">▲${NAT_STAT_SHORT[nat.up]}</i><i class="is-dn">▼${NAT_STAT_SHORT[nat.down]}</i>`
-    : '<i>Cân bằng</i>';
-  const natTitle = nat.up && nat.down
-    ? `${nat.nameVi} (${nat.nameEn}): +10% ${STAT_SHORT[nat.up]}, -10% ${STAT_SHORT[nat.down]} — Bấm để đổi tính cách`
-    : `${nat.nameVi} (${nat.nameEn}): Trung tính — Bấm để đổi tính cách`;
-  const naturePillHtml = `<button type="button" class="d-nat-pill" data-mon-item="nature" title="${esc(natTitle)}"><span class="d-nat-lbl">Tính cách</span><b>${esc(nat.nameVi)}</b>${natFx}<span class="d-nat-swap" aria-hidden="true">⇄</span></button>`;
+  // Chỉ số
+  const view = form && cat ? monFormStats(m, nat, cat) : monStatView(m, nat);
+  const statHtml = view ? `<div class="pk-h"><h3>${view.title || 'Chỉ số'}</h3><span>Tổng <b class="tnum">${fmtNum(view.total)}</b>${view.gain ? ` <em class="${view.gain > 0 ? 'is-up' : 'is-dn'}">${view.gain > 0 ? '+' : ''}${fmtNum(view.gain)}</em>` : ''}</span></div>
+    <div class="pk-stats${form ? ' is-gain' : ''}">${view.rows.map((r) => {
+      const side = form ? (r.gain ? `<em class="${r.gain > 0 ? 'is-up' : 'is-dn'}">${r.gain > 0 ? '+' : ''}${r.gain}</em>` : '')
+        : (r.up ? '<em class="is-up">▲<u>10%</u></em>' : (r.down ? '<em class="is-dn">▼<u>10%</u></em>' : ''));
+      return `<div class="pk-stat${r.up ? ' is-up' : (r.down ? ' is-dn' : '')}" style="--w:${r.w.toFixed(1)}%" title="${esc(r.label)}: ${r.val}${r.up ? ' (tính cách +10%)' : (r.down ? ' (tính cách -10%)' : '')}"><span>${esc(STAT_SHORT[r.k])}</span><b class="tnum">${fmtNum(r.val)}</b>${side}</div>`;
+    }).join('')}</div>` : '';
 
-  const swapMode = moveSwap.open && Array.isArray(m.moves) && m.moves.length > 0;
-  const moveLi = (mv, extra = '', suffix = '', opts = {}) => {
+  // Đặc tính
+  const baseAb = resolveMonAbility(m.dexId, m.formKey, m.ability, m.abilitySlot);
+  const ab = form ? resolveMonAbility(formDex, form.formKey, form.ability || baseAb, m.abilitySlot) : baseAb;
+  const abHtml = ab ? `<div class="pk-ab"><b>${esc(ab.nameVi)}</b> <small>${esc(ab.nameEn)}</small>${form && baseAb && ab.id !== baseAb.id ? ' <i class="is-new">Đổi đặc tính</i>' : ''}${isHiddenAbilityOf(formDex, form ? form.formKey : m.formKey, m.abilitySlot, ab) ? ' <i class="is-rare" title="Khoảng 10% Pokémon có đặc tính ẩn">Đặc tính ẩn</i>' : ''} <i>${esc(ABILITY_CAT_VI[ab.cat] || ab.cat)}</i>
+      <p>${esc(ab.desc)}</p></div>` : '';
+
+  // 4 chiêu và bí kíp
+  const canSwap = Array.isArray(m.moves) && m.moves.length > 0;
+  const moveBtn = (mv, opts = {}, pick = false) => {
     const info = resolveMoveInfo(mv, opts);
     const key = (opts.isReward ? 'rw:' : opts.isTactical ? 'tc:' : 'mv:') + (info.id || info.name);
     detailMoveInfoMap.set(key, info);
-    const dot = info.type ? typeIcon(info.type) : '';
-    const rightBadge = info.power > 0
-      ? `<em>${info.power}</em>`
-      : (info.cd > 0 ? `<em>${info.cd}s</em>` : '');
-    const inner = `${extra}${dot}<span>${esc(info.name)}${suffix}</span>${rightBadge}`;
-    if (swapMode && !opts.isReward) {
-      const on = moveSwap.from === info.id;
-      return `<li><button type="button" class="mv is-swap-pick${on ? ' is-swap-from' : ''}" data-swap-from="${esc(info.id)}" aria-pressed="${on ? 'true' : 'false'}">${inner}</button></li>`;
-    }
-    return `<li><button type="button" class="mv" data-mv="${esc(key)}" aria-expanded="false">${inner}</button></li>`;
+    const num = info.power > 0 ? `<em class="tnum">${info.power}</em>` : (info.cd > 0 ? `<em class="tnum">${info.cd}s</em>` : '');
+    const on = pick && moveSwap.from === info.id;
+    return `<button type="button" class="mv${on ? ' on' : ''}" ${pick ? `data-swap-from="${esc(info.id)}" aria-pressed="${on}"` : `data-mv="${esc(key)}" aria-expanded="false"`}>${info.type ? typeIcon(info.type) : ''}${opts.isReward ? '<small>Bí kíp</small>' : ''}<span>${esc(info.name)}</span>${num}</button>`;
   };
-  const moves = Array.isArray(m.moves)
-    ? m.moves.map((mv) => moveLi(mv))
-    : (m.levelMoves || []).map((mv) => moveLi({ id: mv, name: titleMove(mv) }));
+  const kit = [
+    ...(Array.isArray(m.moves) ? m.moves : (m.levelMoves || []).map((id) => ({ id, name: titleMove(id) }))).map((mv) => [mv, {}]),
+    ...(m.tactical || []).slice(0, 1).map((mv) => [{ ...mv, type: '', power: 0 }, { isTactical: true }]),
+  ];
+  const kitHtml = (pick) => kit.map(([mv, opts]) => `<li>${moveBtn(mv, opts, pick)}</li>`).join('');
   const reward = m.reward || (m.rewardMove ? { id: m.rewardMove, name: BIKIP[m.rewardMove]?.n || titleMove(m.rewardMove), type: BIKIP[m.rewardMove]?.t, power: BIKIP[m.rewardMove]?.p } : null);
-  for (const mv of (m.tactical || []).slice(0, 1)) moves.push(moveLi({ ...mv, type: '', power: 0 }, '', '', { isTactical: true }));
-  const bikipOptions = Array.isArray(m.bikipOptions) ? m.bikipOptions : [];
-  const prefBikip = String(m.preferredBikipMove || '').trim().toLowerCase();
-  const isRandomBikip = !prefBikip || prefBikip === 'random' || !bikipOptions.some((o) => o.id === prefBikip);
-  let fifth = '';
-  if (bikipOptions.length >= 2) {
-    const pickRows = bikipOptions.map((opt) => {
-      const isSel = !isRandomBikip && prefBikip === opt.id;
-      const liHtml = moveLi({ id: opt.id, name: opt.name, type: opt.type, power: opt.power }, '★ ', '', { isReward: true });
-      const pickBtn = `<button type="button" class="bikip-pick-btn${isSel ? ' on' : ''}" data-bikip-pick="${esc(opt.id)}"${bikipBusy ? ' disabled' : ''}>${isSel ? '✓ Đang dùng' : 'Chọn'}</button>`;
-      return liHtml
-        .replace('<li>', `<li class="reward bikip-pick-row${isSel ? ' is-selected' : ''}">`)
-        .replace('</li>', `${pickBtn}</li>`);
-    }).join('');
-    fifth = `<div class="d-moves-sec is-fifth">
-      <h3>Chiêu thứ 5 · Bí kíp <span class="mega-badge-multi">${bikipOptions.length} bí kíp</span></h3>
-      <p class="mega-hint">Chọn 1 Bí kíp cố định hoặc để Ngẫu nhiên mỗi lần đầy Nộ:</p>
-      <ul class="mlist bikip-pick-list">${pickRows}</ul>
-      <div class="mdesc" hidden></div>
-      <button type="button" class="mega-random-opt${isRandomBikip ? ' on' : ''}" data-bikip-pick="random"${bikipBusy ? ' disabled' : ''}>
-        <span class="mega-rand-ico" aria-hidden="true">🎲</span>
-        <span class="mega-rand-info">
-          <b>Ngẫu nhiên</b>
-          <small>Tự chọn ngẫu nhiên 1 trong ${bikipOptions.length} Bí kíp mỗi lần đầy Nộ</small>
-        </span>
-        <span class="mega-rand-state">${isRandomBikip ? '✓ Đang chọn' : 'Chọn'}</span>
-      </button>
-      <div id="bikipPrefMsg" class="mega-msg"></div>
-    </div>`;
-  } else if (reward) {
-    fifth = `<div class="d-moves-sec is-fifth"><h3>Chiêu thứ 5 · Bí kíp</h3><ul class="mlist">${moveLi(reward, '★ ', ' <small class="muted">· Nộ</small>', { isReward: true }).replace('<li>', '<li class="reward">')}</ul><div class="mdesc" hidden></div></div>`;
+  const bkList = Array.isArray(m.bikipOptions) && m.bikipOptions.length >= 2 ? m.bikipOptions : [];
+  const bkPref = String(m.preferredBikipMove || '').trim().toLowerCase();
+  const bikips = { random: !bkList.some((o) => o.id === bkPref), list: bkList.map((o) => ({ id: o.id, on: o.id === bkPref, info: resolveMoveInfo(o, { isReward: true }) })) };
+  const bkOn = bikips.list.find((x) => x.on);
+  if (openPanel === 'bikip' && !bkList.length) openPanel = null;
+  const bkHtml = bkList.length
+    ? `<li class="is-bk"><button type="button" class="mv" data-pk-panel="bikip">${bkOn?.info.type ? typeIcon(bkOn.info.type) : ''}<small>Bí kíp</small><span>${bkOn ? esc(bkOn.info.name) : `Ngẫu nhiên 1 trong ${bkList.length}`}</span><em>Chọn</em></button></li>`
+    : (reward ? `<li class="is-bk">${moveBtn(reward, { isReward: true })}</li>` : '');
+  const moveHtml = kit.length || bkHtml ? `<div class="pk-h is-kit"><h3>Chiêu</h3><span>Chạm để xem tác dụng</span></div><ul class="pk-moves">${kitHtml(false)}${bkHtml}</ul>` : '';
+
+  // Tiến hoá, hoặc các dạng biến hình (chạm để xem trước cả thẻ)
+  const pref = String(m.preferredMegaKey || '').toLowerCase();
+  const prefForm = forms.find((f) => keyOf(f) === pref) || null;
+  let formHtml = '';
+  if (evoChain.length) {
+    const next = evoChain[0];
+    const nextAb = resolveMonAbility(next.dexId, next.formKey || null, next.ability, m.abilitySlot);
+    const needLv = n0(next.atLevel);
+    const when = needLv > m.level ? `Lv.${needLv}, còn ${needLv - m.level} cấp` : (needLv ? `Đủ Lv.${needLv}, lên cấp là tiến hoá` : 'Tiến hoá khi lên cấp trên live');
+    const later = evoChain.slice(1).map((e) => `${e.name}${e.atLevel ? ` (Lv.${e.atLevel})` : ''}`).join(', ');
+    formHtml = `<div class="pk-h"><h3>Tiến hoá</h3>${later ? `<span>Sau đó ${esc(later)}</span>` : ''}</div>
+      <div class="pk-forms"><div class="pk-form is-evo"><img alt="" ${monArt({ dexId: next.dexId, formKey: next.formKey || null, isShiny: m.isShiny })}>
+        <span><b>${(next.types || []).map(typeIcon).join('')}${esc(next.name)}</b><small>${esc(when)}${nextAb ? ` · Đặc tính ${esc(nextAb.nameVi[0] + nextAb.nameVi.slice(1).toLowerCase())}` : ''}</small></span></div></div>`;
+  } else if (forms.length) {
+    const many = forms.length > 1;
+    formHtml = `<div class="pk-h"><h3>${esc(megaSectionLabel(forms))}</h3>${many ? `<span>Trên live dùng <b>${prefForm ? esc(prefForm.name) : 'ngẫu nhiên'}</b></span>` : '<span>Chạm để xem trước</span>'}</div>
+      <div class="pk-forms${forms.length > 2 ? ' is-3' : ''}">${forms.map((f) => {
+        const key = keyOf(f);
+        return `<button type="button" class="pk-form${key === openMegaPreviewKey ? ' on' : ''}" data-mega-preview="${key === openMegaPreviewKey ? '' : esc(key)}" aria-pressed="${key === openMegaPreviewKey}"><img alt="" ${megaFormArtAttr(m.dexId, f.formKey, m.isShiny)}>
+          <span><b>${esc(f.name)}</b><small>${f === prefForm ? 'Đang dùng trên live' : (many ? 'Xem và chọn' : 'Xem chỉ số, đặc tính')}</small></span></button>`;
+      }).join('')}</div>`;
+  } else {
+    formHtml = '<p class="pk-none">Dạng cuối, không có Mega</p>';
   }
+
+  // Đáy thẻ
+  const fusions = getAvailableFusions(m);
+  if (openPanel === 'fuse' && !fusions.length) openPanel = null;
+  const reb = getRebirthEligibility(m);
+  const inBag = Number(m.slot) >= 1 && Number(m.slot) < BOX_START;
+  const act = (attr, art, text, cls = '') => `<button type="button" class="pk-act${cls}" ${attr}>${art}<span>${text}</span></button>`;
+  const img = (src) => `<img src="${src}" alt="">`;
+  const isPref = Boolean(form) && form === prefForm;
+  const foot = form ? `
+      <button type="button" class="sid-use" data-mega-preview="">Về dạng gốc</button>
+      ${forms.length > 1 ? `<button type="button" class="sid-buy" data-mega-key="${isPref ? '0:random' : esc(openMegaPreviewKey)}"${megaBusy ? ' disabled' : ''}>${isPref ? 'Để ngẫu nhiên' : 'Dùng trên live'}</button>` : ''}` : [
+    walletReady && m.level < 100 ? act('data-mon-item="exp"', img(MON_ITEMS.exp_candy_5.img), 'Tăng EXP') : '',
+    reb.showTag ? act(`data-rebirth-uid="${esc(m.uid)}"${rebirthBusy ? ' disabled' : ''} title="Về Lv.1, thành ★${reb.nextStars} (+${reb.nextPct}% chỉ số)"`, `<b>★${reb.nextStars}</b>`, 'Trùng sinh', ' is-reb') : '',
+    walletReady ? act('data-mon-item="nature"', img(MON_ITEMS.nature_stone.img), 'Tính cách') : '',
+    canSwap ? act('data-toggle-movelib', img('assets/shop/move-card.webp'), 'Đổi chiêu') : '',
+    fusions.length ? act('data-pk-panel="fuse"', img('assets/shop/research-crystal.png'), 'Dung hợp') : '',
+    act(`data-release-uid="${esc(m.uid)}"${releaseBusy ? ' disabled' : ''}`, '', 'Bỏ PKM', ` is-drop${inBag && (lastProfile?.pvpLocked || (lastProfile?.team || []).length <= 2) ? ' is-off' : ''}`),
+  ].join('');
 
   const list = currentGroupUids();
   const pos = list.indexOf(m.uid);
-  const navHtml = list.length > 1 && pos >= 0
-    ? `<div class="d-nav">
-        <button type="button" class="d-nav-btn" data-step="-1" aria-label="Pokémon trước">‹</button>
-        <span class="d-nav-pos">${pos + 1} / ${list.length}</span>
-        <button type="button" class="d-nav-btn" data-step="1" aria-label="Pokémon tiếp theo">›</button>
-      </div>`
-    : '<span></span>';
-
-  const prefKey = String(m.preferredMegaKey || '').toLowerCase();
-  const megaArtAttr = (f) => megaFormArtAttr(m.dexId, f.formKey, m.isShiny);
-  const secTitle = megaSectionLabel(megaForms);
-  let megaHtml = '';
-  if (evoChain.length) {
-    const next = evoChain[0];
-    const nextArt = monArt({ dexId: next.dexId, formKey: next.formKey || null, isShiny: m.isShiny });
-    const nextAb = resolveMonAbility(next.dexId, next.formKey || null, next.ability, m.abilitySlot);
-    const nextTypes = (next.types || []).map(typeIcon).join('');
-    const needLv = Number(next.atLevel) || 0;
-    let evoHint = needLv > 0
-      ? (m.level < needLv
-        ? `Đạt Lv.${needLv} để tiến hóa (còn ${needLv - m.level} cấp).`
-        : `Sẵn sàng tiến hóa ở Lv.${needLv}.`)
-      : 'Tiến hóa khi lên cấp trên live.';
-    if (evoChain.length > 1) {
-      evoHint += ` · Sau đó: ${evoChain.slice(1).map((e) => `${e.name}${e.atLevel ? ` (Lv.${e.atLevel})` : ''}`).join(' → ')}`;
-    }
-    megaHtml = `<div class="mega-sec is-evo">
-      <h3>Tiến hóa</h3>
-      <div class="mega-single">
-        <img class="mega-opt-img" alt="" ${nextArt}>
-        <div class="mega-single-info">
-          <div class="mega-single-top">
-            <b>${esc(next.name)}</b>
-            ${nextTypes ? `<span class="evo-types">${nextTypes}</span>` : ''}
-            ${nextAb ? `<span class="mega-opt-ab" title="${esc(nextAb.nameVi)}: ${esc(nextAb.desc)}">${esc(nextAb.icon)} ${esc(nextAb.nameVi)}</span>` : ''}
-          </div>
-          <small>${esc(evoHint)}</small>
-        </div>
-        ${needLv > 0 ? `<span class="evo-lv-pill">Lv.${needLv}</span>` : ''}
-      </div>
-    </div>`;
-  } else if (!megaForms.length) {
-    megaHtml = `<div class="mega-sec is-none"><h3>Tiến hóa Mega</h3><span class="mega-none">Không có</span></div>`;
-  } else if (megaForms.length === 1) {
-    const f = megaForms[0];
-    const key = String(f.formKey || '').toLowerCase();
-    const isViewing = openMegaPreviewKey === key;
-    megaHtml = `<div class="mega-sec">
-      <div class="mega-single${isViewing ? ' is-viewing' : ''}">
-        <img class="mega-opt-img" alt="" ${megaArtAttr(f)}>
-        <div class="mega-single-info">
-          <span class="mega-sec-label">${esc(secTitle)}</span>
-          <b>${esc(f.name)}</b>
-        </div>
-        <button type="button" class="mega-preview-btn${isViewing ? ' on' : ''}" data-mega-preview="${isViewing ? '' : esc(key)}">${isViewing ? '← Gốc' : 'Xem ›'}</button>
-      </div>
-    </div>`;
-  } else {
-    const isRandomSel = !prefKey || prefKey === 'random' || prefKey.endsWith(':random');
-    megaHtml = `<div class="mega-sec">
-      <div class="mega-sec-head">
-        <h3>${esc(secTitle)} <span class="mega-badge-multi">${megaForms.length} dạng</span></h3>
-        <button type="button" class="mega-rand-chip${isRandomSel ? ' on' : ''}" data-mega-key="0:random"${megaBusy ? ' disabled' : ''}>${isRandomSel ? '✓ Ngẫu nhiên' : 'Ngẫu nhiên'}</button>
-      </div>
-      <div class="mega-grid">${megaForms.map((f) => {
-        const key = String(f.formKey || '').toLowerCase();
-        const isSel = !isRandomSel && prefKey === key;
-        const isViewing = openMegaPreviewKey === key;
-        return `<div class="mega-opt${isSel ? ' on' : ''}${isViewing ? ' is-viewing' : ''}">
-          <img class="mega-opt-img" alt="" ${megaArtAttr(f)}>
-          <div class="mega-opt-main">
-            <span class="mega-opt-name">${esc(f.name)}</span>
-            <div class="mega-opt-actions">
-              <button type="button" class="mega-act-btn${isViewing ? ' on' : ''}" data-mega-preview="${isViewing ? '' : esc(key)}">${isViewing ? '← Gốc' : 'Xem'}</button>
-              <button type="button" class="mega-act-btn is-pick${isSel ? ' on' : ''}" data-mega-key="${esc(key)}"${megaBusy ? ' disabled' : ''}>${isSel ? '✓ Đã chọn' : 'Chọn live'}</button>
-            </div>
-          </div>
-        </div>`;
-      }).join('')}</div>
-      <div id="megaPrefMsg" class="mega-msg"></div>
-    </div>`;
-  }
-
-  const headImgAttr = isPreview
-    ? megaFormArtAttr(previewDex, previewForm.formKey, m.isShiny)
-    : monArt(m);
-  const monTint = hexTint(TYPE_COLOR[dispTypes[0]] || '#eab64d', isPreview ? 0.2 : 0.16);
-  const rebornPill = m.stars
-    ? `<span class="reborn-pill" title="Trùng sinh ${m.stars}/5 · +${m.stars * 5}% toàn bộ chỉ số">★${m.stars} +${m.stars * 5}%</span>`
-    : '';
-  const groupTag = isPreview
-    ? `<span class="mega-preview-tag">${esc(MEGA_GROUP_VI[previewCat?.g || 'mega'])}</span>`
-    : '';
-  const backBtn = isPreview
-    ? `<button type="button" class="mega-back-btn" data-mega-preview="">← Dạng gốc</button>`
-    : '';
-
-  const fusionOpts = getAvailableFusions(m);
-  const fusionHtml = fusionOpts.length ? `<div class="fuse-card">
-    <div class="mega-sec-head">
-      <h3>Dung hợp Vĩnh viễn <span class="fuse-pill">Đủ điều kiện</span></h3>
-    </div>
-    <p class="fuse-desc">Bạn đang sở hữu đủ nguyên liệu để hợp nhất. <b>2 Pokémon gốc sẽ biến mất</b> và thế chỗ trực tiếp bởi dạng dung hợp này.</p>
-    <div class="fuse-list">${fusionOpts.map((f) => {
-      const fTypes = f.types.map((t) => typeIcon(t)).join('');
-      // Không báo trước ra Shiny hay thường: hình xem trước luôn là dạng thường.
-      const fArt = monArt({ dexId: f.coreDexId, formKey: f.formKey, isShiny: false });
-      return `<div class="fuse-opt-row">
-        <img class="mega-opt-img" alt="" ${fArt}>
-        <div class="fuse-opt-info">
-          <div class="fuse-opt-title"><b>${esc(f.targetName)}</b><span class="evo-types">${fTypes}</span></div>
-          <small>Cần: ${esc(f.coreName)} + ${esc(f.partnerName)} (chưa dung hợp)</small>
-        </div>
-        <button type="button" class="fuse-btn" data-fuse-key="${esc(f.fuseKey)}" data-fuse-uid="${esc(m.uid)}"${fuseBusy ? ' disabled' : ''}>✦ Dung hợp</button>
-      </div>`;
-    }).join('')}</div>
-    <div id="fuseMsg" class="mega-msg"></div>
-  </div>` : '';
-
-  const rebirthInfo = getRebirthEligibility(m);
-  const inBagMon = Number(m.slot) >= 1 && Number(m.slot) < BOX_START;
-  const bagCountNow = (lastProfile?.team || []).length;
-  const pvpLockedNow = Boolean(lastProfile?.pvpLocked);
-  const releaseDisabled = releaseBusy || (inBagMon && (pvpLockedNow || bagCountNow <= 2));
-  const releaseHint = inBagMon && pvpLockedNow
-    ? 'Đội hình đang khóa trong trận PvP — chỉ bỏ được sau khi kết thúc.'
-    : inBagMon && bagCountNow <= 2
-      ? 'Phải giữ ít nhất 2 Pokémon trong túi để tham gia PvP.'
-      : `Xóa vĩnh viễn khỏi ${inBagMon ? 'Túi' : 'Box'} (không thể hoàn tác).`;
-  const releaseHtml = !isPreview ? `<div class="d-release-sec">
-    <div class="d-release-info">
-      <h3>Bỏ Pokémon</h3>
-      <p>${esc(releaseHint)}</p>
-    </div>
-    <button type="button" class="release-btn" data-release-uid="${esc(m.uid)}"${releaseDisabled ? ' disabled' : ''}>Bỏ vĩnh viễn</button>
-    <div id="releaseMsg" class="mega-msg"></div>
-  </div>` : '';
-
+  const fb = rebirthFeedback.uid === m.uid ? rebirthFeedback : null;
+  const sheet = monSheetHtml(m, { attacks: canSwap ? kitHtml(true) : '', bikips, fusions });
   const host = $('monDetail');
-  const oldBody = host.dataset.uid === m.uid && $('monDialog').open ? host.querySelector('.d-body') : null;
-  const keep = oldBody ? { top: oldBody.scrollTop, lib: host.querySelector('.move-lib-grid')?.scrollTop || 0 } : null;
-  const oldHeight = oldBody?.clientHeight || 0;
+  const same = host.dataset.uid === m.uid && $('monDialog').open;
   const libFor = `${m.uid}|${moveSwap.from || ''}`;
+  const keep = same ? { body: host.querySelector('.pk-body')?.scrollTop || 0, rows: host.querySelector('.pk-rows')?.scrollTop || 0, lib: host.dataset.libFor === libFor ? host.querySelector('.move-lib-grid')?.scrollTop || 0 : 0 } : null;
   host.dataset.uid = m.uid;
-  host.innerHTML = `
-    <div class="d-toolbar">
-      <div class="d-toolbar-left">${navHtml}${backBtn}</div>
-      <button type="button" class="close-inline" aria-label="Đóng" data-close>×</button>
-    </div>
-    <div class="d-body">
-      <div class="d-head${isPreview ? ' is-mega-preview' : ''}" style="--mon-tint:${monTint}">
-        <div class="d-art-wrap"><img class="d-img" alt="" ${headImgAttr}></div>
-        <div class="d-head-main">
-          <h2>${esc(isPreview ? previewForm.name : m.name)}${groupTag}${m.isShiny ? '<span class="shiny-tag inline">✦ Shiny</span>' : ''}${rebornPill}</h2>
-          <div class="mon-sub">#${m.dexId} · Lv.${m.level}${active ? ' · <span class="stars">Đang ra sân</span>' : ''}${isPreview ? ` · <span class="muted">Từ ${esc(m.name)}</span>` : ''}</div>
-          <div class="d-head-row-types">
-            <div class="types">${types}</div>
-            ${naturePillHtml}
-          </div>
-          <div class="d-xp-inline">
-            <div class="d-xp"><span>EXP ${Math.round(xpPct)}%</span><span>${fmtNum(m.xp)} / ${fmtNum(m.xpNeeded)}</span></div>
-            <div class="sbar"><i style="width:${xpPct.toFixed(1)}%"></i></div>
-          </div>
-        </div>
-      </div>
-      ${!isPreview && (walletReady || rebirthInfo.showTag) ? `<div class="d-items">
-        ${walletReady && m.level < 100 ? `<button type="button" class="d-item-btn" data-mon-item="exp"><img src="${MON_ITEMS.exp_candy_5.img}" alt="">Tăng EXP</button>` : ''}
-        ${rebirthInfo.showTag ? `<button type="button" class="d-item-btn is-rebirth" data-rebirth-uid="${esc(m.uid)}"${rebirthBusy || rebirthInfo.pvpLocked ? ' disabled' : ''} title="${esc(rebirthInfo.pvpLocked ? rebirthInfo.reason : `Trùng sinh về Lv.1 → ★${rebirthInfo.nextStars} (+${rebirthInfo.nextPct}% tổng chỉ số)`)}">🔱 Trùng sinh → ★${rebirthInfo.nextStars}</button>` : ''}
-        ${walletReady ? `<button type="button" class="d-item-btn is-nature" data-mon-item="nature"><img src="${MON_ITEMS.nature_stone.img}" alt="">Đổi tính cách</button>` : ''}
-      </div>` : ''}
-      ${!isPreview && (rebirthInfo.showTag || (rebirthFeedback.uid === m.uid && rebirthFeedback.msg))
-        ? `<div id="rebirthMsg" class="mega-msg${rebirthFeedback.uid === m.uid && rebirthFeedback.tone ? ` is-${rebirthFeedback.tone}` : ''}">${esc(rebirthFeedback.uid === m.uid ? rebirthFeedback.msg : (rebirthInfo.pvpLocked ? rebirthInfo.reason : ''))}</div>`
-        : ''}
-      ${abHtml}
-      <div class="d-stats-card">
-        <div class="detail-sec-head"><h3>${esc(statHeading)}</h3>${statMeta ? `<span class="detail-sec-meta">${esc(statMeta)}</span>` : ''}</div>
-        <div class="slist">${stats}</div>
-      </div>
-      ${fusionHtml}
-      ${megaHtml}
-      ${moves.length ? `<div class="d-moves-sec${swapMode ? ' is-swapping' : ''}">
-        <div class="detail-sec-head">
-          <h3>4 chiêu <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:400">· ${swapMode ? 'chạm chiêu muốn thay' : 'bấm xem hiệu ứng'}</span></h3>
-          ${Array.isArray(m.moves) && m.moves.length ? `<button type="button" class="btn-sm ${swapMode ? 'ghost' : 'primary btn-swap-move'}" data-toggle-movelib aria-expanded="${swapMode ? 'true' : 'false'}">${swapMode ? 'Hủy' : '⇄ Đổi chiêu'}</button>` : ''}
-        </div>
-        <ul class="mlist${swapMode ? ' is-swap-mode' : ''}">${moves.join('')}</ul>
-        <div class="mdesc" hidden></div>
-        ${Array.isArray(m.moves) && m.moves.length ? renderMoveSwapPanel(m) : ''}
-      </div>` : ''}${fifth}${releaseHtml}
-    </div>`;
-  showMoveDesc(openMove, false);
-  if (keep) {
-    const grid = host.querySelector('.move-lib-grid');
-    if (grid && host.dataset.libFor === libFor) grid.scrollTop = keep.lib;
-    const body = host.querySelector('.d-body');
-    body.scrollTop = keep.top;
-    // Nội dung mới ngắn hơn cũ → chừa chỗ trống ở cuối để màn hình không tự trượt khỏi chỗ vừa bấm.
-    if (keep.top - body.scrollTop > 0.5) {
-      const tail = document.createElement('div');
-      tail.style.flex = `0 0 ${Math.ceil(keep.top + oldHeight)}px`;
-      body.append(tail);
-      const extra = body.scrollHeight - body.clientHeight - keep.top;
-      tail.style.flexBasis = `${Math.max(0, Math.ceil(keep.top + oldHeight - extra))}px`;
-      body.scrollTop = keep.top;
-    }
-  }
   host.dataset.libFor = libFor;
+  host.innerHTML = `
+    <div class="pk${form ? ' is-form' : ''}" style="${toneCss(toneType(types))}">
+      <button type="button" class="gd-x" data-close aria-label="Đóng"></button>
+      <div class="pk-top">
+        ${list.length > 1 && pos >= 0 ? `<div class="pk-nav"><button type="button" data-step="-1" aria-label="Pokémon trước"></button><span class="tnum">${pos + 1}/${list.length}</span><button type="button" data-step="1" aria-label="Pokémon tiếp theo"></button></div>` : ''}
+        <img class="pk-img" alt="" ${form ? megaFormArtAttr(formDex, form.formKey, m.isShiny) : monArt(m)}>
+        <div class="pk-id">
+          <div class="pk-name"><h2>${esc(form ? form.name : m.name)}</h2></div>
+          <p class="pk-lv"><b class="tnum">Lv.${m.level}</b> <span class="tnum">${form ? `${esc(MEGA_GROUP_VI[cat?.g || 'mega'])} của ${esc(m.name)}` : `#${m.dexId}`}</span></p>
+          <div class="pk-tags">${tags}</div>
+          <p class="pk-nat" title="${esc(nat.nameVi)} (${esc(nat.nameEn)})">${natHtml}</p>
+          <div class="pk-xp" style="--w:${xpPct.toFixed(1)}%"><span>EXP ${Math.round(xpPct)}%</span><span class="tnum">${m.level >= 100 ? 'Cấp tối đa' : `${fmtNum(m.xp)} / ${fmtNum(m.xpNeeded)}`}</span></div>
+        </div>
+      </div>
+      <div class="pk-main">
+      <div class="pk-body">${statHtml}${abHtml}${moveHtml}${formHtml}</div>
+      <div class="pk-foot${form ? ' is-2' : ''}">${foot}</div>
+      <section class="pk-sheet ${sheet.cls}"${sheet.html ? '' : ' hidden'}>${sheet.html}</section>
+      <div class="pk-msgs" role="status">
+        <p id="rebirthMsg" class="pk-msg${fb?.tone ? ` is-${fb.tone}` : ''}">${esc(fb?.msg || '')}</p><p id="megaPrefMsg" class="pk-msg"></p><p id="bikipPrefMsg" class="pk-msg"></p><p id="fuseMsg" class="pk-msg"></p><p id="releaseMsg" class="pk-msg"></p>
+      </div>
+      </div>
+    </div>`;
+  markOpenMove();
+  if (keep) {
+    host.querySelector('.pk-body').scrollTop = keep.body;
+    if (host.querySelector('.pk-rows')) host.querySelector('.pk-rows').scrollTop = keep.rows;
+    if (host.querySelector('.move-lib-grid')) host.querySelector('.move-lib-grid').scrollTop = keep.lib;
+  }
+  // Ảnh nhỏ hiện ngay, ảnh lớn (AVIF) tải xong thì thay vào.
+  const el = host.querySelector('.pk-img');
+  const big = (el.getAttribute('src') || '').replace(/^thumbs-3d\/(.*)\.webp/, 'thumbs-3d/lon/$1.avif');
+  if (!big.includes('/lon/')) return;
+  if (homeArt.has(big)) { el.src = big; return; }
+  const full = new Image();
+  full.onload = () => { homeArt.add(big); if (el.isConnected) el.src = big; };
+  full.src = big;
 }
 
+// Chiêu đang mở mô tả thì sáng lên trong thẻ.
+function markOpenMove() {
+  for (const b of $('monDetail').querySelectorAll('.mv[data-mv]')) {
+    const on = b.dataset.mv === openMove;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-expanded', String(on));
+  }
+}
+
+// Đóng tấm phủ. Trả true nếu có tấm vừa đóng.
+function closeMonSheet() {
+  if (!moveSwap.open && !openPanel && !openMove) return false;
+  if (moveSwap.busy) return true;
+  Object.assign(moveSwap, { open: false, from: null, to: null, msg: '', tone: '' });
+  openPanel = openMove = null;
+  renderDetail();
+  return true;
+}
+
+// Mô tả chiêu: các ý ngắn thành nhãn, phần chữ chỉ còn tác dụng (hệ, sức mạnh, hồi chiêu trong câu gốc đã có trên nhãn).
+function moveEffectText(info) {
+  const own = info.tags || [];
+  let text = info.mainText;
+  if (own.some((t) => /^(Đặc biệt|Vật lý)$/.test(t))) text = text.replace(/^(Đặc biệt|Vật lý) · hệ [^·.]+ · sức mạnh \d+(\.\s*| · )/, '');
+  if (own.some((t) => t.startsWith('Hồi'))) text = text.replace(/\s*Hồi chiêu ~?[\d.,]+\s?(s|giây)\./, '');
+  text = text.trim();
+  return text && text[0].toUpperCase() + text.slice(1);
+}
 function renderMoveDescHtml(info) {
   if (!info) return '';
-  const tagsHtml = info.tags?.length
-    ? `<div class="mtags">${info.tags.map((tg) => {
-        const cls = tg.includes('Bí kíp') ? 'mtag is-bk' : (tg.startsWith('Hồi') ? 'mtag is-cd' : 'mtag');
-        return `<span class="${cls}">${esc(tg)}</span>`;
-      }).join('')}</div>`
-    : '';
-  return `${tagsHtml}<div class="mdesc-main">${esc(info.mainText)}</div>`
+  const tags = [info.type ? `Hệ ${TYPE_VI[info.type] || info.type}` : '', info.power > 0 ? `Sức mạnh ${info.power}` : '', ...(info.tags || [])].filter(Boolean);
+  const text = moveEffectText(info);
+  return `${tags.length ? `<div class="mtags">${tags.map((tg) => `<span class="mtag${tg.includes('Bí kíp') ? ' is-bk' : ''}">${esc(tg)}</span>`).join('')}</div>` : ''}${text ? `<div class="mdesc-main">${esc(text)}</div>` : ''}`
     + (info.altText ? `<div class="mdesc-alt"><b>Khi dùng ở ô Hỗ trợ:</b> ${esc(info.altText)}</div>` : '')
     + (info.flavorText ? `<div class="mdesc-flavor">${esc(info.flavorText)}</div>` : '');
 }
 
-function showMoveDesc(key, scroll = true) {
-  openMove = null;
-  for (const b of $('monDetail').querySelectorAll('.mv')) {
-    const on = key != null && b.dataset.mv === key;
-    b.classList.toggle('on', on);
-    b.setAttribute('aria-expanded', on ? 'true' : 'false');
-    if (on) openMove = key;
-  }
-  for (const p of $('monDetail').querySelectorAll('.mdesc')) {
-    const sel = p.previousElementSibling?.querySelector('.mv.on');
-    if (!sel) {
-      p.hidden = true;
-      p.innerHTML = '';
-    } else {
-      p.hidden = false;
-      p.innerHTML = renderMoveDescHtml(detailMoveInfoMap.get(sel.dataset.mv));
-      if (scroll) p.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-    }
-  }
-}
-
 function openDetail(uid, group = 'team') {
   if (uid !== openUid) {
-    openMove = null;
+    openMove = openPanel = null;
     openMegaPreviewKey = null;
     Object.assign(moveSwap, { uid, open: false, from: null, to: null, msg: '', tone: '' });
   }
@@ -2895,6 +2743,7 @@ function openDetail(uid, group = 'team') {
 
 function closeDetail() {
   openUid = null;
+  openMove = openPanel = null;
   openMegaPreviewKey = null;
   if ($('monDialog').open) $('monDialog').close();
 }
@@ -2918,7 +2767,7 @@ async function submitFusionAction(monUid, fuseKey) {
     const el = $('fuseMsg');
     if (el) {
       el.textContent = txt;
-      el.className = 'mega-msg' + (tone ? ` is-${tone}` : '');
+      el.className = 'pk-msg' + (tone ? ` is-${tone}` : '');
     }
   };
   setFuseMsg(`Đang dung hợp thành ${recipe.targetName}…`, 'wait');
@@ -3519,7 +3368,7 @@ async function submitMegaPref(monUid, megaKey) {
     const el = $('megaPrefMsg');
     if (el) {
       el.textContent = txt;
-      el.className = 'mega-msg' + (tone ? ` is-${tone}` : '');
+      el.className = 'pk-msg' + (tone ? ` is-${tone}` : '');
     }
   };
   const isRand = megaKey === '0:random' || megaKey === 'random';
@@ -3558,7 +3407,7 @@ async function submitBikipPref(monUid, choice) {
     const el = $('bikipPrefMsg');
     if (el) {
       el.textContent = txt;
-      el.className = 'mega-msg' + (tone ? ` is-${tone}` : '');
+      el.className = 'pk-msg' + (tone ? ` is-${tone}` : '');
     }
   };
   const norm = String(choice).trim().toLowerCase();
@@ -3703,7 +3552,7 @@ async function submitReleaseMon(monUid, { fromDetail = false } = {}) {
   const showErr = (txt) => {
     if (fromDetail && $('releaseMsg')) {
       $('releaseMsg').textContent = txt;
-      $('releaseMsg').className = 'mega-msg is-err';
+      $('releaseMsg').className = 'pk-msg is-err';
     } else {
       updateSwapUi(txt, 'err');
     }
@@ -3808,7 +3657,7 @@ async function submitRebirthMon(monUid) {
       ['Tăng chỉ số', `+${info.nextPct}% toàn bộ chỉ số & HP (cả PvP Rank & Champions)`],
     ],
     note: 'Giống Trùng sinh trên live: giữ nguyên tính cách, chiêu đã đổi và Bí kíp. Không thể hoàn tác.',
-    ok: `🔱 Trùng sinh → ★${info.nextStars}`,
+    ok: `Trùng sinh lên ★${info.nextStars}`,
   });
   if (!ok || !lastProfile || !findMon(monUid)) return;
   rebirthBusy = true;
@@ -3936,6 +3785,11 @@ $('pBox').addEventListener('click', (e) => {
 
 $('monDialog').addEventListener('click', (e) => {
   if (e.target === $('monDialog') || e.target.closest('[data-close]')) return closeDetail();
+  const note = e.target.closest('.pk-msg');
+  if (note) { note.textContent = ''; return; }
+  if (e.target.closest('[data-pk-close]')) { closeMonSheet(); return; }
+  const panel = e.target.closest('[data-pk-panel]');
+  if (panel) { openPanel = panel.dataset.pkPanel; openMove = null; renderDetail(); return; }
   const stBtn = e.target.closest('[data-step]');
   if (stBtn) return stepMon(Number(stBtn.dataset.step));
   const prevBtn = e.target.closest('[data-mega-preview]');
@@ -3962,7 +3816,7 @@ $('monDialog').addEventListener('click', (e) => {
     moveSwap.uid = openUid;
     moveSwap.open = !moveSwap.open;
     Object.assign(moveSwap, { from: null, to: null, msg: '', tone: '' });
-    openMove = null;
+    openMove = openPanel = null;
     renderDetail();
     return;
   }
@@ -4009,13 +3863,15 @@ $('monDialog').addEventListener('click', (e) => {
     return;
   }
   const mv = e.target.closest('.mv[data-mv]');
-  if (mv) showMoveDesc(mv.dataset.mv === openMove ? null : mv.dataset.mv);
+  if (mv) { openPanel = null; openMove = mv.dataset.mv === openMove ? null : mv.dataset.mv; renderDetail(); return; }
+  if (!e.target.closest('.pk-sheet') && openMove) closeMonSheet(); // chạm ra ngoài thì cất mô tả chiêu
 });
 $('monDialog').addEventListener('keydown', (e) => {
   if (e.key === 'ArrowLeft') { e.preventDefault(); stepMon(-1); }
   else if (e.key === 'ArrowRight') { e.preventDefault(); stepMon(1); }
 });
-$('monDialog').addEventListener('close', () => { openUid = null; openMegaPreviewKey = null; });
+$('monDialog').addEventListener('close', () => { if (!$('monDialog').open) openUid = openMove = openPanel = openMegaPreviewKey = null; }); // đã mở lại con khác ngay thì thôi
+$('monDialog').addEventListener('cancel', (e) => { if (closeMonSheet()) e.preventDefault(); }); // Esc: đóng tấm phủ trước, rồi mới đóng thẻ
 
 // ---- Bảng xếp hạng tuần + Tra cứu Đặc tính / Chiêu thức / Bí kíp
 let guestReturnView = 'viewAuth';
@@ -4782,7 +4638,7 @@ function getOwnedFormCounts() {
 
 function loadPokedex() {
   if (cxDexEntries || cxDexLoading) return cxDexLoading;
-  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20270101r3').trim());
+  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20270101r4').trim());
   cxDexLoading = fetch(`assets/pokedex.json?v=${dexVer}`)
     .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
     .then((rows) => {
@@ -7656,86 +7512,47 @@ function renderRocketEvent(profile = lastProfile) {
   const getSerum = (id) => Math.max(0, n0(serumsMap[String(id)]));
   const getMachine = (id) => Math.max(0, n0(machinesMap[String(id)]));
 
-  let totalSerums = 0;
-  let totalMachines = 0;
-  let craftable = 0;
-  for (const rx of list) {
-    const s = getSerum(rx.serumId);
-    const m = getMachine(rx.serumId);
-    totalSerums += s;
-    totalMachines += m;
-    if (s >= need) craftable += 1;
-  }
+  const total = list.reduce((s, rx) => s + getSerum(rx.serumId), 0);
+  const ready = list.filter((rx) => getSerum(rx.serumId) >= need).length;
+  if ($('rocketBannerProgress')) $('rocketBannerProgress').textContent = ready ? `${ready} loài đủ ghép máy` : total ? `${fmtNum(total)} ống` : '10 mẫu vật';
+  const stage = $('rocketStage');
+  if (!stage || !$('rocketDialog').open) return;
 
-  const bannerProg = $('rocketBannerProgress');
-  if (bannerProg) {
-    bannerProg.textContent = craftable > 0 ? `${craftable} loài đủ ghép máy` : totalSerums > 0 ? `${fmtNum(totalSerums)} ống` : '10 mẫu vật';
+  // Con đứng trên bệ: con vừa chọn, không thì con đang có máy, đủ ống, hoặc nhiều ống nhất.
+  const worth = (rx) => getMachine(rx.serumId) * 1000 + getSerum(rx.serumId);
+  rocketUi.pick ||= [...list].sort((a, b) => worth(b) - worth(a))[0].serumId;
+  const cur = list.find((rx) => rx.serumId === rocketUi.pick) || list[0];
+  if (!stage.dataset.ready) {
+    stage.innerHTML = `${list.map((rx) => `<div class="rx-model" data-rx-model="${rx.dexId}" data-render-state="waiting" tabindex="0" role="img" aria-label="${esc(rx.nameVi)} 3D. Kéo ngang hoặc bấm mũi tên để xoay." hidden><img data-src="thumbs-3d/lon/${rx.formKey.replace(':', '-')}.avif" alt=""></div>`).join('')}
+      <b class="rk-name"></b><button type="button" class="san-btn" id="rocketMotionToggle" aria-pressed="false" disabled>Bật xoay 3D</button>`;
+    stage.dataset.ready = '1';
+    // Chỉ con đang đứng trên bệ mới tải mô hình 3D.
+    void import('./christmas-3d.js?v=20261220rx3d2').then((module) => module.mountRocketModels(stage, list, { pedestalColor: 0x6e1240, ringColor: 0xffffff })).catch(() => {});
   }
-  if ($('rocketTotalSerums')) $('rocketTotalSerums').textContent = `${fmtNum(totalSerums)} ống`;
-  if ($('rocketTotalMachines')) $('rocketTotalMachines').textContent = `${fmtNum(totalMachines)} máy`;
-  if ($('rocketReadySummary')) $('rocketReadySummary').textContent = `${craftable}/${list.length} loài`;
-  const modalMsg = $('rocketModalMsg');
-  if (modalMsg) {
-    modalMsg.textContent = rocketUi.msg || '';
-    modalMsg.classList.toggle('is-ok', Boolean(rocketUi.ok));
+  for (const el of stage.querySelectorAll('.rx-model')) {
+    el.hidden = Number(el.dataset.rxModel) !== cur.dexId;
+    const img = el.firstElementChild;
+    if (!el.hidden && !img.getAttribute('src')) img.src = img.dataset.src;
   }
+  stage.querySelector('.rk-name').textContent = cur.nameVi;
 
-  const host = $('rocketShowcase');
-  if (!host) return;
-  if (!host.dataset.rxReady) {
-    host.innerHTML = list.map((rx) => `<article class="rx-ev-card" data-rx-card="${rx.dexId}">
-      <div class="rx-ev-top"><span class="rx-ev-code">${esc(rx.code)}</span><span class="rx-ev-machines">PROJECT RX</span></div>
-      <div class="rx-model" data-rx-model="${rx.dexId}" data-render-state="waiting" tabindex="0" role="img" aria-label="${esc(rx.nameVi)} 3D. Kéo ngang hoặc dùng phím mũi tên để xoay.">
-        <img src="${esc(rx.thumb)}" alt="" loading="lazy" width="240" height="150">
-        <span class="rx-model-loading">Đang tải 3D…</span>
-      </div>
-      <div class="rx-ev-info">
-        <h3 title="${esc(rx.nameVi)}">${esc(rx.nameVi)}</h3>
-        <span class="rx-ev-serum-name" title="${esc(rx.serumName)}">${esc(rx.serumName)}</span>
-        <div class="rx-ev-serum-box">
-          <div class="rx-ev-serum-row"><img src="${esc(rx.serumIcon)}" alt="" width="17" height="17"><strong class="rx-ev-serum-qty tnum">0 / ${need}</strong></div>
-          <small>ống huyết thanh</small>
-          <span class="rx-ev-prog"><i style="width:0%"></i></span>
-        </div>
-      </div>
-      <div class="rx-ev-actions">
-        <button type="button" class="rx-ev-craft" data-rx-craft="${esc(rx.serumId)}" disabled>Thiếu ${need} ống</button>
-        <button type="button" class="rx-ev-use" data-rx-use="${esc(rx.serumId)}" hidden>Dùng máy</button>
-      </div>
-    </article>`).join('');
-    host.dataset.rxReady = 'rocket-shadow';
-    void import('./christmas-3d.js?v=20261220rx3d2').then(module => module.mountRocketModels(host, list)).catch(() => {
-      host.querySelectorAll('.rx-model-loading').forEach(el => { el.textContent = 'Xem ảnh Pokémon'; });
-    });
-  }
-
-  for (const rx of list) {
-    const card = host.querySelector(`[data-rx-card="${rx.dexId}"]`);
-    if (!card) continue;
-    const s = getSerum(rx.serumId);
-    const m = getMachine(rx.serumId);
-    const ready = s >= need;
-    const pct = Math.min(100, (s / need) * 100);
-    card.classList.toggle('is-ready', ready);
-    card.classList.toggle('has-machine', m > 0);
-    const machEl = card.querySelector('.rx-ev-machines');
-    if (machEl) machEl.textContent = m > 0 ? `⚙ ×${fmtNum(m)} máy` : 'PROJECT RX';
-    const qtyEl = card.querySelector('.rx-ev-serum-qty');
-    if (qtyEl) qtyEl.textContent = `${fmtNum(s)} / ${need}`;
-    const barEl = card.querySelector('.rx-ev-prog > i');
-    if (barEl) barEl.style.width = `${pct.toFixed(1)}%`;
-    const craftBtn = card.querySelector('.rx-ev-craft');
-    if (craftBtn) {
-      craftBtn.disabled = !ready || rocketUi.busy;
-      craftBtn.textContent = rocketUi.busy && ready ? 'Đang ghép…' : (ready ? `Ghép máy (${need})` : `Thiếu ${need - s} ống`);
-    }
-    const useBtn = card.querySelector('.rx-ev-use');
-    if (useBtn) {
-      useBtn.hidden = m < 1;
-      useBtn.disabled = rocketUi.busy;
-      useBtn.textContent = `Dùng máy (×${fmtNum(m)})`;
-    }
-  }
+  const s = getSerum(cur.serumId);
+  const m = getMachine(cur.serumId);
+  const off = rocketUi.busy ? ' disabled' : '';
+  const whole = (name) => esc(name).replace(/\S+$/, '<nobr>$&</nobr>'); // mã như "Pyre-V" không bị ngắt ở dấu gạch
+  $('rocketNow').innerHTML = `
+    <div><img src="${esc(cur.serumIcon)}" alt=""><span><b class="tnum">${fmtNum(s)}/${need} ống</b>${whole(cur.serumName)}</span>
+      ${s >= need ? `<button type="button" class="sid-buy" data-rx-craft="${esc(cur.serumId)}"${off}>${rocketUi.busy ? 'Đang ghép…' : 'Ghép máy'}</button>` : `<button type="button" class="sid-use" data-rk-market>Thiếu ${need - s}, mua ở Chợ</button>`}</div>
+    <div><img src="${esc(cur.machineIcon)}" alt=""><span><b class="tnum">${m ? `Có ${fmtNum(m)} máy` : 'Chưa có máy'}</b>${whole(cur.machineName)}</span>
+      <button type="button" class="sid-buy" data-rx-use="${esc(cur.serumId)}"${m && !rocketUi.busy ? '' : ' disabled'}>Tiêm máy</button></div>`;
+  $('rocketPick').innerHTML = list.map((rx) => {
+    const have = getSerum(rx.serumId);
+    const machines = getMachine(rx.serumId);
+    return `<button type="button" class="${rx === cur ? 'is-on' : ''}" data-rk-pick="${esc(rx.serumId)}" aria-pressed="${rx === cur}" style="--w:${Math.min(100, (have / need) * 100).toFixed(0)}%">
+      <img src="${esc(rx.thumb)}" alt="">${machines ? `<i>${fmtNum(machines)} máy</i>` : ''}<b>${esc(rx.baseName)}</b><span class="tnum">${fmtNum(have)}/${need}</span></button>`;
+  }).join('');
+  $('rocketModalMsg').textContent = rocketUi.msg || '';
+  $('rocketModalMsg').classList.toggle('is-ok', Boolean(rocketUi.ok));
 }
 
 function refreshBag() {
@@ -7892,7 +7709,6 @@ $('bagDialog')?.addEventListener('click', (e) => {
     openDetail(uid, (lastProfile?.team || []).some((m) => m?.uid === uid) ? 'team' : 'box');
     Object.assign(moveSwap, { uid, open: true, from: null, to: null, msg: '', tone: '' });
     renderDetail();
-    $('monDialog').querySelector('.d-moves-sec')?.scrollIntoView({ block: 'nearest' });
     return;
   }
   void useItemOnMon(bagOpenId, uid);
@@ -7965,48 +7781,37 @@ function renderCheckin() {
   const cur = checkinToday();
   const ready = canCheckin();
   const label = checkin.busy ? 'Đang nhận quà…'
-    : ready ? `Nhận ${cur.name} ×${cur.qty}`
-      : cur ? 'Hôm nay đã điểm danh'
+    : ready ? 'Nhận quà hôm nay'
+      : cur ? 'Hôm nay đã nhận'
         : !checkin.loaded ? (checkin.msg ? 'Chưa điểm danh được' : 'Đang tải…')
           : checkin.today < ev.days[0].day ? `Bắt đầu từ ${ddmm(ev.days[0].day)}` : 'Sự kiện đã kết thúc';
-  const top = $('checkinDialog').scrollTop;
-  $('checkinDialog').dataset.ev = ev.id;
+  // Quà lớn ở đầu hộp: hôm nay, hoặc ngày sắp tới nếu hôm nay không có quà.
+  const next = ev.days.find((x) => x.day > (checkin.today || vnToday()));
+  const show = cur || next;
+  const art = (x) => `<span class="ck-art" aria-hidden="true"><img src="assets/shop/${x.img}" alt="">${x.extra ? `<img class="is-extra" src="assets/shop/${x.extra}" alt="">` : ''}</span>`;
   $('checkinDialog').setAttribute('aria-label', title);
+  const top = $('checkinDetail').querySelector('.ck')?.scrollTop || 0;
   $('checkinDetail').innerHTML = `
-    <div class="ck-head">
-      <div>
+    <div class="ck">
+      <button type="button" class="gd-x" data-ck-close aria-label="Đóng"></button>
+      <div class="ck-top">
         <h2>${esc(title)}</h2>
-        <p>Mỗi ngày 1 lần, không nhận bù · Đã nhận <b class="tnum">${claimed}/${ev.days.length}</b></p>
+        ${show ? `<div class="ck-now">${art(show)}<div><small>${cur ? 'Hôm nay' : 'Sắp tới'} ${ddmm(show.day)}</small><b>${esc(show.name)} ×${show.qty}</b>${show.sub ? `<span>${esc(show.sub)}</span>` : ''}</div></div>` : ''}
       </div>
-      <button type="button" class="ghost btn-sm" data-ck-close aria-label="Đóng">✕</button>
-    </div>
-    <div class="ck-grid">
-      ${ev.days.map((x) => {
+      <div class="ck-acts">
+        <button type="button" class="sid-buy" data-ck-claim${ready && !checkin.busy ? '' : ' disabled'}>${esc(label)}</button>
+        <button type="button" class="sid-use" data-ck-bag>Túi đồ</button>
+      </div>
+      ${checkin.msg ? `<p class="ck-msg${checkin.ok ? ' is-ok' : ''}" role="status">${esc(checkin.msg)}</p>` : ''}
+      <div class="pk-h"><h3>Đã nhận ${claimed}/${ev.days.length}</h3><span>Mỗi ngày 1 lần, không nhận bù</span></div>
+      <ol class="ck-days">${ev.days.map((x) => {
         const done = checkin.claimed.includes(x.day);
         const isToday = checkin.loaded && x.day === checkin.today;
         const missed = checkin.loaded && !done && x.day < checkin.today;
-        const state = done ? 'is-done' : isToday ? 'is-today' : missed ? 'is-missed' : '';
-        return `
-        <div class="ck-card ${x.big ? 'is-big' : ''} ${x.wide ? 'is-wide' : ''} ${state}" title="${esc([x.name, x.sub].filter(Boolean).join(' · '))}"${isToday && !done ? ' data-ck-claim' : ''}>
-          <span class="ck-day tnum">${ddmm(x.day)}</span>
-          <span class="ck-art" aria-hidden="true">
-            ${x.qty > 1 ? `<img class="is-pair" src="assets/shop/${x.img}" alt="">` : ''}
-            <img src="assets/shop/${x.img}" alt="">
-            ${x.extra ? `<img class="is-extra" src="assets/shop/${x.extra}" alt="">` : ''}
-          </span>
-          <b class="ck-name">${esc(x.short || x.name)}</b>
-          ${x.big && x.sub ? `<span class="ck-sub">${esc(x.sub)}</span>` : ''}
-          <span class="ck-qty tnum">×${x.qty}</span>
-          ${done ? '<span class="ck-stamp">✓ Đã nhận</span>' : missed ? '<span class="ck-stamp is-miss">Đã lỡ</span>' : ''}
-        </div>`;
-      }).join('')}
-    </div>
-    ${checkin.msg ? `<p class="ck-msg${checkin.ok ? ' is-ok' : ''}" role="status">${esc(checkin.msg)}</p>` : ''}
-    <div class="ck-actions">
-      <button type="button" class="ck-claim" data-ck-claim${ready && !checkin.busy ? '' : ' disabled'}>${esc(label)}</button>
-      <button type="button" class="ghost" data-ck-bag>Túi đồ</button>
+        return `<li class="${done ? 'is-done' : isToday ? 'is-today' : missed ? 'is-missed' : ''}" title="${esc([x.name, x.sub].filter(Boolean).join(' · '))}"><small class="tnum">${ddmm(x.day)}<b>×${x.qty}</b></small>${art(x)}${esc(x.short || x.name)}${x.sub && x === ev.days.at(-1) ? ` <span>${esc(x.sub)}</span>` : ''}${done ? '<em>Đã nhận</em>' : missed ? '<em>Đã lỡ</em>' : ''}</li>`;
+      }).join('')}</ol>
     </div>`;
-  $('checkinDialog').scrollTop = top;
+  $('checkinDetail').querySelector('.ck').scrollTop = top;
 }
 
 async function claimCheckin() {
@@ -8101,7 +7906,7 @@ async function loadNotices() {
   const id = myId;
   if (!id) return;
   if (notice.id !== id) {
-    Object.assign(notice, { id, rows: [], busy: 0, msg: {}, seen: new Set(), fresh: new Set(), rung: 0, at: 0, tipSeen: 0, tipRung: 0, tipFresh: false });
+    Object.assign(notice, { id, rows: [], busy: 0, msg: {}, seen: new Set(), fresh: new Set(), rung: 0, at: 0, tipSeen: 0, tipRung: 0, tipFresh: false, open: '' });
     refreshNotices(); // vừa đổi tài khoản: bỏ số đỏ của tài khoản trước
   }
   notice.at = Date.now();
@@ -8228,70 +8033,72 @@ function noticeGiftHtml(gift) {
   const chips = [];
   if (n0(gift.coins)) chips.push([SHOP_COIN_SVG, n0(gift.coins).toLocaleString('vi-VN'), 'xu']);
   for (const it of giftItems(gift)) chips.push([`<img src="${it.img}" alt="">`, `×${it.qty}`, it.name]);
-  return `<ul class="nt-gift">${chips.map(([art, qty, name]) => `<li>${art}<b class="tnum">${qty}</b><span>${esc(name)}</span></li>`).join('')}</ul>`;
+  return `<ul class="nt-gift">${chips.map(([art, qty, name]) => `<li>${art}<span><b class="tnum">${qty}</b> ${esc(name)}</span></li>`).join('')}</ul>`;
 }
 
+const noticeGo = (attr, text) => `<button type="button" class="sid-use" ${attr}>${esc(text)}</button>`;
 function noticeLinkHtml(link) {
-  if (/^https:\/\//.test(link || '')) return `<a class="ghost btn-sm" href="${esc(link)}" target="_blank" rel="noopener noreferrer">Mở liên kết ↗</a>`;
+  if (/^https:\/\//.test(link || '')) return `<a class="sid-use" href="${esc(link)}" target="_blank" rel="noopener noreferrer">Mở liên kết</a>`;
   const to = NOTICE_LINKS[link];
-  return to && document.querySelector(to[1]) ? `<button type="button" class="ghost btn-sm" data-nt-go="${esc(link)}">Tới ${esc(to[0])} ›</button>` : '';
+  return to && document.querySelector(to[1]) ? noticeGo(`data-nt-go="${esc(link)}"`, `Tới ${to[0]}`) : '';
 }
 
-function tipHtml() {
+// Mỗi tin 1 dòng, chạm để mở. Điện thoại: mở ngay tại chỗ. Máy tính: danh sách bên trái, nội dung bên phải (cards.css).
+function noticeItemHtml({ key, cls = '', title, sub, tag = '', body, on }) {
+  return `<article class="nt-item ${cls}${on ? ' is-open' : ''}">
+      <button type="button" class="nt-row" data-nt-open="${esc(key)}" aria-expanded="${on}"><span><b>${esc(title)}</b><small class="tnum">${esc(sub)}</small></span>${tag}</button>
+      ${on ? `<div class="nt-full"><h3>${esc(title)}</h3>${body}</div>` : ''}
+    </article>`;
+}
+
+function tipItem(on) {
   const tip = currentTip();
   if (!tip) return '';
   const min = Math.max(1, Math.ceil((tip.at + TIP_MS - Date.now()) / 60000));
-  const go = tip.cx ? `<button type="button" class="ghost btn-sm" data-nt-cx="${esc(tip.cx)}">${esc(TIP_CX[tip.cx] || 'Tra cứu')} ›</button>`
-    : tip.guide ? `<button type="button" class="ghost btn-sm" data-nt-guide="${esc(tip.guide)}">Đọc hướng dẫn ›</button>`
-      : noticeLinkHtml(tip.link);
-  return `
-        <article class="nt-item nt-tip">
-          <p class="nt-tip-tag">💡 Có thể bạn chưa biết</p>
-          <h3>${notice.tipFresh ? '<i class="nt-new">Mới</i>' : ''}${esc(tip.title)}</h3>
-          <p class="nt-body">${esc(tip.text)}</p>
-          <div class="nt-actions">${go}<span class="nt-time tnum">Mẹo mới sau ${min >= 60 ? `${Math.round(min / 60)} giờ` : `${min} phút`}</span></div>
-        </article>`;
+  const go = tip.cx ? noticeGo(`data-nt-cx="${esc(tip.cx)}"`, TIP_CX[tip.cx] || 'Tra cứu')
+    : tip.guide ? noticeGo(`data-nt-guide="${esc(tip.guide)}"`, 'Đọc hướng dẫn') : noticeLinkHtml(tip.link);
+  return noticeItemHtml({
+    key: 'tip', cls: 'nt-tip', on, title: tip.title, sub: 'Có thể bạn chưa biết', tag: notice.tipFresh ? '<em class="nt-tag">Mới</em>' : '',
+    body: `<p class="nt-body">${esc(tip.text)}</p><div class="nt-acts">${go}<small class="tnum">Mẹo mới sau ${min >= 60 ? `${Math.round(min / 60)} giờ` : `${min} phút`}</small></div>`,
+  });
+}
+
+function noticeItem(r, on) {
+  const m = notice.msg[r.id];
+  const fresh = notice.fresh.has(r.id);
+  const act = [
+    r.gift && !r.claimed ? `<button type="button" class="sid-buy" data-nt-claim="${n0(r.id)}"${notice.busy ? ' disabled' : ''}>${notice.busy === r.id ? 'Đang nhận…' : 'Nhận quà'}</button>` : '',
+    noticeLinkHtml(r.link),
+  ].join('');
+  return noticeItemHtml({
+    key: r.id, on, title: r.title, cls: `${fresh ? 'is-new' : ''}${r.gift && !r.claimed ? ' has-gift' : ''}`,
+    sub: `${noticeAgo(r.createdAt)}${r.expiresAt && !(r.gift && r.claimed) ? ` · ${noticeLeft(r.expiresAt)}` : ''}`,
+    tag: r.gift ? (r.claimed ? '<em class="nt-tag is-done">Đã nhận quà</em>' : '<em class="nt-tag is-gift">Có quà</em>') : (fresh ? '<em class="nt-tag">Mới</em>' : ''),
+    body: `${r.body ? `<p class="nt-body">${esc(r.body)}</p>` : ''}${r.gift ? noticeGiftHtml(r.gift) : ''}${act ? `<div class="nt-acts">${act}</div>` : ''}${m ? `<p class="ck-msg${m.ok ? ' is-ok' : ''}" role="status">${esc(m.text)}</p>` : ''}`,
+  });
 }
 
 function renderNotices() {
   // Tin cần để ý (mới, quà chưa nhận) lên đầu, rồi tới mẹo chơi, rồi các tin đã xem.
   const hot = notice.rows.filter((r) => notice.fresh.has(r.id) || (r.gift && !r.claimed) || notice.msg[r.id]);
+  const rows = [...hot, null, ...notice.rows.filter((r) => !hot.includes(r))];
+  const keys = rows.map((r) => (r ? String(r.id) : 'tip'));
+  if (!notice.open || (notice.open !== 'none' && !keys.includes(notice.open))) notice.open = keys[0]; // mở sẵn tin đầu
   const muted = storeGet(NOTICE_MUTE_KEY) === '1';
-  const top = $('noticeDialog').scrollTop;
+  const top = $('noticeDetail').querySelector('.nt-list')?.scrollTop || 0;
   $('noticeDetail').innerHTML = `
-    <div class="nt-head">
-      <h2>Thông báo</h2>
-      <button type="button" class="ghost btn-sm" data-nt-mute aria-pressed="${muted}">${muted ? '🔕 Đang tắt tiếng' : '🔔 Có tiếng'}</button>
-      <button type="button" class="ghost btn-sm" data-nt-close aria-label="Đóng">✕</button>
-    </div>
-    <div class="nt-list">
-      ${[...hot, null, ...notice.rows.filter((r) => !hot.includes(r))].map((r) => {
-        if (!r) return tipHtml();
-        const m = notice.msg[r.id];
-        const busy = notice.busy === r.id;
-        const act = [
-          !r.gift ? '' : r.claimed ? '<span class="nt-done">✓ Đã nhận quà</span>'
-            : `<button type="button" class="nt-claim" data-nt-claim="${n0(r.id)}"${notice.busy ? ' disabled' : ''}>${busy ? 'Đang nhận…' : 'Nhận quà'}</button>`,
-          noticeLinkHtml(r.link),
-        ].join('');
-        return `
-        <article class="nt-item${r.gift && !r.claimed ? ' has-gift' : ''}">
-          <h3>${notice.fresh.has(r.id) ? '<i class="nt-new">Mới</i>' : ''}${esc(r.title)}</h3>
-          <p class="nt-time tnum">${noticeAgo(r.createdAt)}${r.expiresAt && !(r.gift && r.claimed) ? ` · ${noticeLeft(r.expiresAt)}` : ''}</p>
-          ${r.body ? `<p class="nt-body">${esc(r.body)}</p>` : ''}
-          ${r.gift ? noticeGiftHtml(r.gift) : ''}
-          ${act ? `<div class="nt-actions">${act}</div>` : ''}
-          ${m ? `<p class="ck-msg${m.ok ? ' is-ok' : ''}" role="status">${esc(m.text)}</p>` : ''}
-        </article>`;
-      }).join('') || '<p class="nt-empty">Chưa có thông báo nào.</p>'}
+    <div class="nt">
+      <div class="nt-head"><h2 class="san-title">Thông báo</h2><button type="button" class="san-btn" data-nt-mute aria-pressed="${muted}">Chuông: ${muted ? 'Tắt' : 'Bật'}</button></div>
+      <button type="button" class="gd-x" data-nt-close aria-label="Đóng"></button>
+      <div class="nt-list">${rows.map((r, i) => (r ? noticeItem(r, notice.open === keys[i]) : tipItem(notice.open === 'tip'))).join('') || '<p class="nt-empty">Chưa có thông báo nào.</p>'}</div>
     </div>`;
-  $('noticeDialog').scrollTop = top;
+  $('noticeDetail').querySelector('.nt-list').scrollTop = top;
 }
 
 function openNotices() {
   if ($('noticeDialog').open) return;
   hideNoticePop();
-  notice.msg = {};
+  Object.assign(notice, { msg: {}, open: '' });
   $('noticeDialog').showModal();
   refreshNotices();
   if (Date.now() - notice.at > 15000) void loadNotices();
@@ -8330,7 +8137,13 @@ $('noticeDialog').addEventListener('click', (e) => {
   const claim = e.target.closest('[data-nt-claim]');
   const go = e.target.closest('[data-nt-go]');
   const look = e.target.closest('[data-nt-cx], [data-nt-guide]');
+  const row = e.target.closest('[data-nt-open]')?.dataset.ntOpen;
   if (e.target === $('noticeDialog') || e.target.closest('[data-nt-close]')) $('noticeDialog').close();
+  else if (row) {
+    notice.open = notice.open === row && !window.matchMedia('(min-width: 800px)').matches ? 'none' : row;
+    renderNotices();
+    $('noticeDetail').querySelector('.is-open')?.scrollIntoView({ block: 'nearest' });
+  }
   else if (claim) void claimNotice(Number(claim.dataset.ntClaim));
   else if (go) {
     $('noticeDialog').close();
@@ -8696,12 +8509,10 @@ async function saveChampion() {
   const uids = [...champion.pick];
   const first = !champion.joined;
   if (!(await askConfirm(first ? {
-    tam: true,
     title: 'Gửi 6 Pokémon vào giải?',
     note: '6 con tạm rời kho, tự về khi giải xong. Đổi đội hoặc hủy được tới 00:00 ngày 03/01, nhưng làm vậy thì xuống cuối danh sách.',
     ok: 'Đăng ký',
   } : {
-    tam: true,
     title: 'Lưu đội hình mới?',
     note: 'Đổi đội hình (kể cả đổi thứ tự) sẽ xếp bạn xuống cuối danh sách đăng ký, như hủy rồi đăng ký lại.',
     ok: 'Lưu đội hình',
@@ -8738,7 +8549,6 @@ async function cancelChampion() {
   if (champion.busy || !champion.open) return;
   const id = myId;
   if (!(await askConfirm({
-    tam: true,
     danger: true,
     title: 'Hủy đăng ký giải Champions?',
     note: `Toàn bộ 6 Pokémon đã gửi sẽ quay lại Túi / Box và tên bạn sẽ được xóa khỏi danh sách tuyển thủ. Đăng ký lại sẽ xếp cuối danh sách, và có thể hết suất nếu giải đã đủ ${champion.max} người.`,
@@ -9014,7 +8824,7 @@ function renderChallenge() {
 
 async function chlCall(fn, args, { confirm = null, done = '', after = null } = {}) {
   if (challenge.busy) return;
-  if (confirm && !(await askConfirm({ tam: true, ...confirm }))) return;
+  if (confirm && !(await askConfirm(confirm))) return;
   const id = myId;
   Object.assign(challenge, { busy: true, msg: '', ok: false });
   renderChallenge();
@@ -9173,9 +8983,10 @@ $('christmasDialog')?.addEventListener('click', e => {
   }
 });
 document.querySelectorAll('[data-open-rocket]').forEach(button => button.addEventListener('click', () => {
-  renderRocketEvent(lastProfile);
   const dialog = $('rocketDialog');
   if (dialog && !dialog.open) dialog.showModal();
+  if (!rocketUi.busy) Object.assign(rocketUi, { pick: '', msg: '', ok: false });
+  renderRocketEvent(lastProfile);
 }));
 $('rocketDialog')?.addEventListener('click', e => {
   const dialog = $('rocketDialog');
@@ -9191,6 +9002,20 @@ $('rocketDialog')?.addEventListener('click', e => {
     dialog.close();
     Object.assign(rocketUi, { msg: '', ok: false });
     openBagItem(`rocket_machine:${useSid}`);
+    return;
+  }
+  const pick = e.target.closest('[data-rk-pick]')?.dataset.rkPick;
+  if (pick) {
+    Object.assign(rocketUi, { pick }, rocketUi.busy ? {} : { msg: '', ok: false });
+    renderRocketEvent(lastProfile);
+    return;
+  }
+  if (e.target.closest('[data-rk-market]')) { dialog.close(); openMarketDialog('rocket_serum'); return; }
+  if (e.target.closest('[data-rk-guide]')) {
+    dialog.close();
+    pickCodexTab('guide');
+    switchProfileTab('codex');
+    openCodexGuide('serum-machine');
     return;
   }
   if (e.target.closest('[data-open-rocket-bag]')) {

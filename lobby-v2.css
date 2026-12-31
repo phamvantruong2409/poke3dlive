@@ -434,26 +434,7 @@ dialog.confirm-dialog {
 .cf-rows dt { flex: 0 0 auto; color: #94a3b8; }
 .cf-rows dd { margin: 0; min-width: 0; text-align: right; font-weight: 700; color: #f8fafc; overflow-wrap: anywhere; }
 /* Hộp Tăng EXP / Đổi tính cách trên trang Pokémon */
-#monItemDialog { width: min(350px, calc(100vw - 24px)); }
-.mi-sub { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 10px; font-size: 12.5px; color: #cbd5e1; }
-.mi-sub span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
-.mi-sub svg { width: 14px; height: 14px; }
-.mi-candies { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
-.mi-candy { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 3px 8px; border-radius: 12px; border: 1px solid rgba(148, 163, 184, 0.28); background: rgba(15, 23, 42, 0.8); color: #f8fafc; cursor: pointer; }
-.mi-candy img { width: 58px; height: 58px; object-fit: contain; }
-.mi-candy b { font-size: 11.5px; white-space: nowrap; }
-.mi-candy small { font-size: 11px; font-weight: 600; color: #fcd34d; }
-.mi-candy small.is-have { color: #86efac; }
-.mi-candy.is-on { border-color: #38bdf8; background: rgba(56, 189, 248, 0.18); box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.5); }
-#monItemDialog .exp-change { margin: 10px 0; }
-#monItemDialog .cf-note { margin: 0 0 10px; }
-#monItemDialog .mi-evo { color: #fde68a; font-weight: 600; }
-#monItemDialog .d-item-msg { margin: 0 0 12px; text-align: left; }
-.mi-nature { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; padding: 10px 12px; border-radius: 12px; text-align: left; background: rgba(192, 132, 252, 0.1); border: 1px solid rgba(192, 132, 252, 0.34); }
-.mi-nature img { width: 64px; height: 64px; object-fit: contain; }
-.mi-nature small, .mi-nature span { display: block; font-size: 12px; color: #cbd5e1; }
-.mi-nature b { display: block; font-size: 17px; color: #fff; }
-.mi-nature i { font-style: normal; font-weight: 700; margin-right: 6px; white-space: nowrap; }
+#monItemDialog { width: min(390px, calc(100vw - 24px)); }
 /* Cấp + thanh EXP trước / sau khi dùng kẹo */
 .exp-change { margin: 8px 0 14px; padding: 10px 12px; border-radius: 12px; background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.28); text-align: left; }
 .exp-lv { display: flex; align-items: baseline; justify-content: center; gap: 8px; margin-bottom: 8px; font-size: 15px; font-weight: 700; color: #cbd5e1; }
@@ -601,20 +582,6 @@ button:focus-visible {
 .nat-up { color: #34d399; font-weight: 700; }
 .nat-dn { color: #fb7185; font-weight: 700; }
 
-.srow-nat-up, .srow-nat-dn {
-  display: inline-block;
-  margin-left: 5px;
-  font-size: 10px;
-  font-weight: 800;
-  padding: 1px 5px;
-  border-radius: 999px;
-  vertical-align: middle;
-}
-.srow-nat-up { background: rgba(52, 211, 153, 0.16); color: #6ee7b7; border: 1px solid rgba(52, 211, 153, 0.40); }
-.srow-nat-dn { background: rgba(251, 113, 133, 0.16); color: #fda4af; border: 1px solid rgba(251, 113, 133, 0.40); }
-.srow.is-nat-up b { color: #34d399; }
-.srow.is-nat-dn b { color: #fb7185; }
-
 .move-lib-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
@@ -710,15 +677,6 @@ button:focus-visible {
   border-color: rgba(110, 231, 183, 0.65);
 }
 /* Chế độ đổi chiêu: chạm chiêu trong danh sách 4 chiêu để chọn chiêu cần thay */
-.mlist.is-swap-mode li:has(> .is-swap-pick) { border-style: dashed; border-color: rgba(56, 189, 248, 0.5); }
-.mlist.is-swap-mode li:has(> .is-swap-from) {
-  border-style: solid;
-  border-color: #fb7185;
-  background: rgba(251, 113, 133, 0.14);
-  box-shadow: 0 0 0 1px rgba(251, 113, 133, 0.35);
-}
-.mlist.is-swap-mode .mv.is-swap-pick::after { content: "⇄"; color: #7dd3fc; }
-.mlist.is-swap-mode .mv.is-swap-from::after { color: #fda4af; }
 .move-swap-box {
   margin-top: 8px;
   padding: 10px;
@@ -742,14 +700,6 @@ button:focus-visible {
 .move-swap-box .move-lib-grid.is-tac { grid-template-columns: 1fr; max-height: 200px; }
 .move-swap-from { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .move-swap-go { width: 100%; margin-top: 8px; position: sticky; bottom: 0; z-index: 2; }
-/* Nút Đổi chiêu và khung 4 chiêu khi đang đổi */
-.btn-swap-move { box-shadow: 0 0 0 1px rgba(125, 211, 252, 0.55), 0 0 14px rgba(56, 189, 248, 0.45); font-weight: 700; }
-.d-moves-sec .detail-sec-head { align-items: center; }
-.d-moves-sec.is-swapping { padding: 8px; border-radius: 14px; border: 1px solid rgba(56, 189, 248, 0.6); background: rgba(56, 189, 248, 0.06); }
-/* Điện thoại: khung Pokémon bám mép trên, nội dung dài ra thì chỉ dài xuống dưới */
-/* Neo mép trên: nội dung dài ngắn thế nào khung cũng không xê dịch */
-#monDialog { --mon-top: clamp(7px, 4dvh, 40px); margin-top: var(--mon-top); max-height: calc(100dvh - 2 * var(--mon-top)); }
-@media (max-width: 560px) { #monDialog { --mon-top: 7px; } }
 /* Ghi chú chiêu trong khung đổi chiêu */
 .move-swap-desc {
   margin-top: 8px;
@@ -907,143 +857,6 @@ button:focus-visible {
   .chest-drops { grid-template-columns: 1fr; }
 }
 
-/* Compact inline Nature pill inside Pokemon detail header */
-.d-head-row-types {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  margin-top: 4px;
-}
-.d-head-row-types .types { margin-top: 0; }
-.d-nat-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  max-width: 100%;
-  padding: 3px 8px;
-  border-radius: 999px;
-  font-size: 11px;
-  line-height: 1.25;
-  white-space: nowrap;
-  background: rgba(192, 132, 252, 0.16);
-  border: 1px solid rgba(192, 132, 252, 0.42);
-  color: #e9d5ff;
-  transition: border-color 150ms var(--ease-ui), background-color 150ms var(--ease-ui);
-}
-.d-nat-pill i { font-style: normal; font-weight: 600; }
-.d-nat-pill .is-up, #monItemDialog .is-up { color: #6ee7b7; }
-.d-nat-pill .is-dn, #monItemDialog .is-dn { color: #fda4af; }
-@media (max-width: 400px) { .d-nat-lbl { display: none; } }
-@media (max-width: 345px) { .d-nat-pill { font-size: 9.5px; gap: 3px; padding: 3px 6px; } .d-nat-swap { display: none; } }
-.d-nat-pill:hover {
-  border-color: #d8b4fe;
-  background: rgba(192, 132, 252, 0.28);
-}
-.d-nat-pill b { color: #ffffff; font-weight: 700; }
-.d-nat-swap { color: #d8b4fe; font-weight: 700; margin-left: 1px; }
-
-/* Compact Mega Evolution / Form section inside Pokemon detail modal */
-#monDetail .mega-sec {
-  padding: 10px 12px;
-  margin: 8px 0;
-  border-radius: 13px;
-}
-.mega-sec-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 8px;
-}
-.mega-sec-head h3 { margin: 0; font-size: 12px; white-space: nowrap; }
-.mega-sec-head .mega-rand-chip { flex: none; white-space: nowrap; }
-.mega-rand-chip {
-  padding: 3px 9px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 700;
-  border: 1px solid rgba(148, 163, 184, 0.34);
-  background: rgba(15, 23, 42, 0.78);
-  color: #cbd5e1;
-}
-.mega-rand-chip.on {
-  background: rgba(52, 211, 153, 0.18);
-  border-color: rgba(52, 211, 153, 0.55);
-  color: #a7f3d0;
-}
-#monDetail .mega-single {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 6px 8px;
-}
-.mega-sec-label {
-  display: block;
-  font-size: 10px;
-  font-weight: 700;
-  text-transform: uppercase;
-  color: #93c5fd;
-  letter-spacing: 0.04em;
-}
-#monDetail .mega-single .mega-opt-img { width: 38px; height: 38px; }
-/* Luôn 2 dạng 2 bên: ảnh trên, tên 1 dòng, 2 nút chia đôi bên dưới */
-#monDetail .mega-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 7px;
-}
-#monDetail .mega-opt {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  min-width: 0;
-  gap: 5px;
-  padding: 8px 7px 7px;
-  border-radius: 11px;
-}
-#monDetail .mega-opt:last-child:nth-child(odd) { grid-column: 1 / -1; justify-self: center; width: calc(50% - 3.5px); }
-#monDetail .mega-opt .mega-opt-img { width: 52px; height: 52px; }
-#monDetail .mega-opt-main {
-  width: 100%;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-#monDetail .mega-opt-name {
-  font-size: 12px;
-  font-weight: 700;
-  text-align: center;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-#monDetail .mega-opt-actions {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-  gap: 4px;
-  width: 100%;
-  margin: 0;
-}
-#monDetail .mega-act-btn {
-  min-width: 0;
-  padding: 5px 2px;
-  font-size: 10.5px;
-  text-align: center;
-  border-radius: 7px;
-}
-#monDetail .mega-msg:empty { display: none; }
-@media (max-width: 345px) {
-  #monDetail .mega-sec { padding: 8px; }
-  #monDetail .mega-opt { padding: 7px 5px 6px; }
-  .mega-sec-head { gap: 5px; }
-  .mega-sec-head h3 { font-size: 10.5px; letter-spacing: 0; gap: 4px; }
-  .mega-rand-chip { padding: 3px 7px; font-size: 10px; }
-  #monDetail .mega-opt-name { font-size: 10.5px; }
-  #monDetail .mega-act-btn { font-size: 9.5px; }
-}
-
 /* ============================================================================
  * Maintenance Screen (Tạm ngưng truy cập)
  * ========================================================================== */
@@ -1102,80 +915,6 @@ button:focus-visible {
   padding-top: 12px;
   border-top: 1px dashed rgba(148, 163, 184, 0.24);
 }
-.fuse-card {
-  margin-top: 10px;
-  padding: 12px;
-  border-radius: 14px;
-  background: linear-gradient(145deg, rgba(88, 28, 135, 0.26), rgba(30, 41, 59, 0.78));
-  border: 1px solid rgba(236, 72, 153, 0.45);
-  box-shadow: 0 0 18px rgba(168, 85, 247, 0.16);
-}
-.fuse-pill {
-  display: inline-block;
-  margin-left: 6px;
-  padding: 2px 8px;
-  font-size: 10.5px;
-  font-weight: 700;
-  border-radius: 999px;
-  background: rgba(236, 72, 153, 0.2);
-  border: 1px solid rgba(244, 114, 182, 0.55);
-  color: #f9a8d4;
-}
-.fuse-desc {
-  margin: 4px 0 10px;
-  font-size: 12px;
-  line-height: 1.45;
-  color: #cbd5e1;
-}
-.fuse-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.fuse-opt-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 10px;
-  border-radius: 12px;
-  background: rgba(15, 23, 42, 0.72);
-  border: 1px solid rgba(148, 163, 184, 0.24);
-}
-.fuse-opt-info {
-  flex: 1;
-  min-width: 0;
-}
-.fuse-opt-title {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-.fuse-opt-info small {
-  display: block;
-  color: #94a3b8;
-  font-size: 11px;
-  margin-top: 2px;
-}
-.fuse-btn {
-  flex-shrink: 0;
-  padding: 7px 12px;
-  border-radius: 10px;
-  border: 1px solid rgba(244, 114, 182, 0.75);
-  background: linear-gradient(135deg, #a855f7, #ec4899);
-  color: #fff;
-  font-size: 12px;
-  font-weight: 800;
-  cursor: pointer;
-  box-shadow: 0 4px 12px rgba(236, 72, 153, 0.35);
-}
-.fuse-btn:hover:not(:disabled) {
-  filter: brightness(1.08);
-}
-.fuse-btn:disabled {
-  opacity: 0.6;
-  cursor: wait;
-}
 
 /* Cảnh báo kho đầy (đỏ) / sắp đầy (cam) */
 .storage-warn {
@@ -1217,21 +956,6 @@ button:focus-visible {
 .box-locked .btn-sm { margin-top: 4px; padding: 8px 16px; }
 
 /* ---- Dùng vật phẩm trong chi tiết Pokémon ---- */
-.d-items{display:flex;gap:6px}
-.d-item-btn{flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;gap:5px;min-height:32px;padding:3px 8px;border-radius:10px;border:1px solid rgba(56,189,248,.5);background:rgba(56,189,248,.14);color:#e0f2fe;font:inherit;font-size:12.5px;font-weight:700;white-space:nowrap;cursor:pointer}
-.d-item-btn.is-nature{border-color:rgba(192,132,252,.5);background:rgba(192,132,252,.15);color:#f3e8ff}
-.d-item-btn.is-rebirth{border-color:rgba(251,191,36,.65);background:linear-gradient(135deg,rgba(245,158,11,.24),rgba(217,119,6,.22));color:#fef3c7}
-.d-item-btn img{width:20px;height:20px;object-fit:contain}
-.d-item-btn:disabled{opacity:.5;cursor:wait}
-.d-item-btn:not(:disabled):hover{filter:brightness(1.12)}
-.d-release-sec{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 12px;margin-top:12px;padding:11px 13px;border-radius:12px;border:1px solid rgba(251,113,133,.32);background:rgba(136,19,55,.16)}
-.d-release-info{flex:1 1 180px;min-width:0}
-.d-release-info h3{margin:0 0 2px;font-size:12.5px;font-weight:700;color:#fecdd3;text-transform:uppercase;letter-spacing:.04em}
-.d-release-info p{margin:0;font-size:12px;color:#cbd5e1;line-height:1.35}
-.release-btn{padding:8px 13px;border-radius:10px;border:1px solid rgba(251,113,133,.58);background:rgba(225,29,72,.28);color:#ffe4e6;font-size:12.5px;font-weight:700;white-space:nowrap;cursor:pointer}
-.release-btn:hover:not(:disabled){background:rgba(225,29,72,.5);border-color:#fda4af}
-.release-btn:disabled{opacity:.48;cursor:not-allowed}
-.d-release-sec .mega-msg{flex-basis:100%}
 .d-item-msg{margin:4px 0 0;font-size:12.5px;line-height:1.4;padding:6px 10px;border-radius:10px;background:rgba(255,255,255,.06)}
 .d-item-msg.is-ok{color:#8fe3a3;background:rgba(80,200,120,.12)}
 .d-item-msg.is-err{color:#ff9f9f;background:rgba(230,80,80,.12)}
@@ -1254,74 +978,6 @@ html.ev-newyear .bg-grid { display: none; }
 }
 #bagGrid[hidden] { display: none; }
 
-dialog.checkin-dialog { width: min(620px, calc(100vw - 16px)); max-height: 94dvh; padding: 14px; border-radius: 18px; border-color: rgba(252, 211, 77, 0.5); background: url("assets/event/garland.svg") center 2px / 158px auto repeat-x, #070d20; overflow-y: auto; }
-dialog.checkin-dialog[data-ev="newyear"] { background: url("assets/event/newyear-bunting.svg") center 0 / 180px auto repeat-x, #070d20; }
-.ck-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0; }
-.ck-head h2 { margin: 0; font-family: var(--font-display); font-size: 19px; line-height: 1.2; color: #fff; }
-.ck-head p { margin: 2px 0 0; font-size: 12px; line-height: 1.4; color: #cbd5e1; }
-.ck-head p b { color: #fcd34d; }
-/* Ô gọn: ngày góc trái, số lượng góc phải, ảnh, tên 1 dòng */
-.ck-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; }
-.ck-card {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  min-width: 0;
-  padding: 7px 4px 7px;
-  border-radius: 11px;
-  border: 1px solid #2c4a8a;
-  background: linear-gradient(180deg, #11204a, #0a1129);
-  text-align: center;
-}
-.ck-card.is-big { border-color: #f5bd3d; }
-.ck-card.is-today { border-color: #fde047; box-shadow: 0 0 0 2px #fde047, 0 0 18px rgba(253, 224, 71, 0.35); }
-.ck-card[data-ck-claim] { cursor: pointer; }
-.ck-day { position: absolute; top: 5px; left: 5px; padding: 1px 5px; border-radius: 6px; background: #c81e2d; color: #fff; font-size: 10px; font-weight: 800; line-height: 1.4; }
-.ck-qty { position: absolute; top: 4px; right: 7px; font-family: var(--font-display); font-size: 13px; font-weight: 800; line-height: 1.35; color: #fbbf24; }
-.ck-art { position: relative; display: grid; place-items: center; width: 100%; height: 46px; margin-top: 9px; }
-.ck-art img { width: 44px; height: 44px; object-fit: contain; filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.5)); }
-.ck-art img.is-pair { position: absolute; left: calc(50% - 29px); top: 7px; width: 34px; height: 34px; }
-.ck-art img.is-pair + img { width: 37px; height: 37px; margin-left: 15px; }
-.ck-art img.is-extra { position: absolute; left: calc(50% + 9px); bottom: 0; width: 20px; height: 20px; }
-.ck-name { max-width: 100%; margin-top: 4px; font-size: 11.5px; line-height: 1.25; color: #fff; white-space: nowrap; }
-.ck-sub { font-size: 10.5px; line-height: 1.3; color: #cbd5e1; white-space: nowrap; }
-.ck-card.is-done .ck-art, .ck-card.is-missed .ck-art { opacity: 0.35; }
-.ck-card.is-missed { filter: saturate(0.35); }
-.ck-stamp { position: absolute; top: 39px; left: 50%; transform: translate(-50%, -50%) rotate(-6deg); padding: 2px 7px; border-radius: 6px; background: #15803d; color: #fff; font-size: 11px; font-weight: 800; line-height: 1.4; white-space: nowrap; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5); }
-.ck-stamp.is-miss { background: #475569; }
-.ck-msg { margin: 9px 0 0; padding: 7px 10px; border-radius: 9px; background: rgba(230, 80, 80, 0.14); color: #fecaca; font-size: 12.5px; font-weight: 600; text-align: center; }
-.ck-msg.is-ok { background: rgba(34, 197, 94, 0.16); color: #bbf7d0; }
-.ck-actions { position: sticky; bottom: -14px; z-index: 2; display: flex; gap: 8px; margin: 10px -14px -14px; padding: 8px 14px 12px; background: #070d20; }
-.ck-actions button { min-height: 42px; border-radius: 11px; font: inherit; font-size: 14px; font-weight: 800; }
-.ck-actions .ghost { flex: 0 0 auto; padding: 0 14px; }
-.ck-claim { flex: 1; border: 1px solid #fcd34d; background: linear-gradient(180deg, #dc2637, #a31526); color: #fff; cursor: pointer; }
-.ck-claim:disabled { background: #1e293b; border-color: #475569; color: #cbd5e1; opacity: 1; cursor: default; }
-/* Năm Mới 11 ô: 6 ngày / mùng 1 + 3 ngày / ngày cuối (điện thoại: 3 + 3 / mùng 1 / 3 / ngày cuối) */
-[data-ev="newyear"] .ck-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-[data-ev="newyear"] .ck-card.is-wide { grid-column: span 3; display: grid; grid-template-columns: 64px auto; justify-content: center; align-items: center; justify-items: start; column-gap: 8px; padding: 6px 34px; text-align: left; }
-[data-ev="newyear"] .ck-card.is-wide:last-child { grid-column: 1 / -1; }
-.ck-card.is-wide .ck-day { white-space: nowrap; }
-[data-ev="newyear"] .is-wide .ck-art { grid-row: 1 / span 2; margin: 0; }
-[data-ev="newyear"] .is-wide .ck-name { margin: 0; align-self: end; font-size: 12.5px; }
-[data-ev="newyear"] .is-wide .ck-sub { align-self: start; }
-@media (max-width: 560px) {
-  .ck-grid, [data-ev="newyear"] .ck-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-  [data-ev="newyear"] .ck-card.is-wide { grid-column: 1 / -1; padding-inline: 44px; }
-  [data-ev="newyear"] .is-wide .ck-stamp { top: auto; bottom: 7px; left: auto; right: 8px; transform: none; }
-  /* Ngày cuối: 1 ô ngang cả hàng */
-  .ck-card:last-child { grid-column: 1 / -1; display: grid; grid-template-columns: 70px auto; justify-content: center; align-items: center; justify-items: start; column-gap: 8px; padding: 6px 44px; text-align: left; }
-  .ck-card:last-child .ck-art { grid-row: 1 / span 2; margin: 0; }
-  .ck-card:last-child .ck-name { margin: 0; align-self: end; font-size: 12.5px; }
-  .ck-card:last-child .ck-sub { align-self: start; }
-  .ck-card:last-child .ck-stamp { top: auto; bottom: 7px; left: auto; right: 8px; transform: none; }
-}
-@media (max-width: 345px) {
-  .ck-head h2 { font-size: 17px; }
-  .ck-head p { font-size: 10px; white-space: nowrap; }
-  .ck-name { font-size: 9.8px; }
-  .ck-card:last-child { grid-template-columns: 50px auto; column-gap: 4px; justify-content: start; padding: 6px 10px 6px 38px; }
-}
 /* Thanh đầu trang trên điện thoại: đủ chỗ cho số xu lớn + nút Đăng xuất */
 @media (max-width: 440px) {
   .coin-badge .coin-label { display: none; }
