@@ -18,7 +18,7 @@
   <script>
     // Phiên bản cổng web & tự động tải lại khi có bản mới (tránh người chơi giữ tab/cache cũ).
     (function () {
-      const CUR = '20261231r9';
+      const CUR = '20261231r10';
       window.PKM_PORTAL_VERSION = CUR;
       if (location.protocol !== 'http:' && location.protocol !== 'https:') return;
       const RELOAD_KEY = 'pkm_portal_reloaded_v';
@@ -184,14 +184,14 @@
       };
     }
   </script>
-  <link rel="stylesheet" href="style.css?v=20261231r9">
-  <link rel="stylesheet" href="lobby-v2.css?v=20261231r9">
-  <link rel="stylesheet" href="christmas-event.css?v=20261231r9">
-  <link rel="stylesheet" href="rocket-event.css?v=20261231r9">
-  <link rel="stylesheet" href="cup-bracket.css?v=20261231r9">
-  <link rel="stylesheet" href="research.css?v=20261231r9">
-  <link rel="stylesheet" href="notices.css?v=20261231r9">
-  <link rel="stylesheet" href="home.css?v=20261231r9">
+  <link rel="stylesheet" href="style.css?v=20261231r10">
+  <link rel="stylesheet" href="lobby-v2.css?v=20261231r10">
+  <link rel="stylesheet" href="christmas-event.css?v=20261231r10">
+  <link rel="stylesheet" href="rocket-event.css?v=20261231r10">
+  <link rel="stylesheet" href="cup-bracket.css?v=20261231r10">
+  <link rel="stylesheet" href="research.css?v=20261231r10">
+  <link rel="stylesheet" href="notices.css?v=20261231r10">
+  <link rel="stylesheet" href="home.css?v=20261231r10">
 </head>
 <body>
   <div class="bg-grid" aria-hidden="true"></div>
@@ -1012,14 +1012,16 @@
     <dialog id="challengeDialog" class="detail champion-dialog challenge-dialog" aria-label="Thách đấu"><div id="challengeDetail"></div></dialog>
     <dialog id="gymDialog" class="detail gym-dialog" aria-label="Hội Quán"></dialog>
 
-    <section id="viewMaintenance" class="card center maint-card" hidden>
-      <div class="maint-ico" aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="34" height="34"><path d="M12 2.8 2.8 19.2A1.5 1.5 0 0 0 4.1 21.5h15.8a1.5 1.5 0 0 0 1.3-2.3L12 2.8ZM12 9v5.2m0 3.2h.01" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <section id="viewMaintenance" class="maint-page" aria-labelledby="maintTitle" hidden>
+      <div class="maint-scene">
+        <img class="maint-snorlax" src="thumbs-3d/lon/143.avif" alt="Snorlax đang nghỉ ngơi" fetchpriority="high">
       </div>
-      <span class="maint-badge">Tạm ngưng truy cập</span>
-      <h1 id="maintTitle">Hệ thống đang bảo trì &amp; nâng cấp</h1>
-      <p id="maintDesc">Poke3D Live đang tạm ngưng truy cập để cập nhật phiên bản mới. Vui lòng quay lại sau!</p>
-      <div class="maint-foot">Poke3D Live · Bảo trì định kỳ</div>
+      <div class="maint-stripe" aria-hidden="true"></div>
+      <div class="maint-copy">
+        <h1 id="maintTitle">WEB ĐANG BẢO TRÌ</h1>
+        <p id="maintDesc">Web đang được nâng cấp. Pokémon, xu và đồ của bạn vẫn còn nguyên. Xong là trang này tự mở lại nhé!</p>
+        <button id="maintRetry" type="button"><span>Thử vào lại</span></button>
+      </div>
     </section>
 
     <section id="viewLoading" class="card center loading-card">
@@ -1029,20 +1031,22 @@
   </main>
   </div>
 
-  <script src="config.js?v=20261231r9"></script>
-  <script src="thumbs-3d/index.js?v=20261231r9"></script>
-  <script src="rank-medals.js?v=20261231r9"></script>
-  <script src="pvp-abilities.js?v=20261231r9"></script>
-  <script src="move-effects-catalog.js?v=20261231r9"></script>
-  <script src="bikip-catalog.js?v=20261231r9"></script>
-  <script src="mega-forms-catalog.js?v=20261231r9"></script>
-  <script src="type-chart.js?v=20261231r9"></script>
-  <script src="exp-rules.js?v=20261231r9"></script>
-  <script src="cup-bracket.js?v=20261231r9"></script>
-  <script src="rocket-shadow-catalog.js?v=20261231r9"></script>
-  <script src="christmas-catalog.js?v=20261231r9"></script>
-  <script src="game-guide.js?v=20261231r9"></script>
-  <script src="tips.js?v=20261231r9"></script>
-  <script type="module" src="app.js?v=20261231r9"></script>
+  <script src="config.js?v=20261231r10"></script>
+  <link rel="stylesheet" href="maintenance.css?v=20261231r10">
+  <script src="maintenance.js?v=20261231r10"></script>
+  <script src="thumbs-3d/index.js?v=20261231r10"></script>
+  <script src="rank-medals.js?v=20261231r10"></script>
+  <script src="pvp-abilities.js?v=20261231r10"></script>
+  <script src="move-effects-catalog.js?v=20261231r10"></script>
+  <script src="bikip-catalog.js?v=20261231r10"></script>
+  <script src="mega-forms-catalog.js?v=20261231r10"></script>
+  <script src="type-chart.js?v=20261231r10"></script>
+  <script src="exp-rules.js?v=20261231r10"></script>
+  <script src="cup-bracket.js?v=20261231r10"></script>
+  <script src="rocket-shadow-catalog.js?v=20261231r10"></script>
+  <script src="christmas-catalog.js?v=20261231r10"></script>
+  <script src="game-guide.js?v=20261231r10"></script>
+  <script src="tips.js?v=20261231r10"></script>
+  <script type="module" src="app.js?v=20261231r10"></script>
 </body>
 </html>

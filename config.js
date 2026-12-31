@@ -5,8 +5,8 @@ window.PKM_PORTAL_CONFIG = {
   // Email nội bộ ngẫu nhiên cho Supabase Auth (người chơi không thấy, không cần email thật).
   emailDomain: 'players.poke3dlive.app',
   // Chế độ tạm ngưng truy cập (bảo trì): chỉ cho phép localhost hoặc URL có ?admin=tdaynha
-  maintenanceMode: false,
-  maintenanceTitle: 'Hệ thống đang bảo trì & nâng cấp',
-  maintenanceMessage: 'Poke3D Live đang bảo trì server để cập nhật phiên bản mới và sự kiện giải đấu Pokémon Champions. Vui lòng quay lại sau!',
+  maintenanceMode: true,
+  maintenanceTitle: 'WEB ĐANG BẢO TRÌ',
+  maintenanceMessage: 'Web đang được nâng cấp. Pokémon, xu và đồ của bạn vẫn còn nguyên. Xong là trang này tự mở lại nhé!',
   maintenanceAdminKey: 'tdaynha',
 };
