@@ -1,6 +1,6 @@
 // Cổng người chơi Poke3D Live — đăng ký bằng ID TikTok + mật khẩu, xác minh bằng mã bình luận, xem hồ sơ realtime.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261231r17';
+import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261231r18';
 
 const CFG = window.PKM_PORTAL_CONFIG || {};
 const $ = (id) => document.getElementById(id);
@@ -466,17 +466,21 @@ function show(view) {
   if ($('noticeWrap')) $('noticeWrap').hidden = view !== 'viewProfile' || !$('noticeWrap').dataset.ready;
 }
 // Đội hình, Box, Túi đồ, Tra cứu: cùng sân nền và thanh Poké Ball với trang chủ (pages.css).
-const SAN_TABS = new Set(['team', 'bag', 'codex']);
+const SAN_TABS = new Set(['team', 'bag', 'codex', 'shop', 'me', 'player']);
+const SHOP_DOCK_TABS = new Set(['shop', 'me', 'player']); // các trang dùng thanh đáy giống hệt trang chủ (#shopDock)
+let shopCat = 'all'; // 'markets' = trang Chợ
 function syncSan() {
   const guest = !$('viewCodexGuest').hidden;
   const on = guest || (!$('viewProfile').hidden && SAN_TABS.has(activeProfileTab));
+  const side = SHOP_DOCK_TABS.has(activeProfileTab);
   document.body.classList.toggle('is-san', on);
   document.body.classList.toggle('is-guest', guest);
   if (guest) setHomeTone('water');
-  $('pageDock').hidden = !on || guest;
-  const now = activeProfileTab === 'team' ? activeMeTab : activeProfileTab;
-  for (const b of $('pageDock').children) {
-    if ((b.dataset.meTab || b.dataset.goTab) === now) b.setAttribute('aria-current', 'page');
+  $('pageDock').hidden = !on || guest || side;
+  $('shopDock').hidden = !on || guest || !side;
+  const now = { shop: shopCat === 'markets' ? 'markets' : 'all', player: 'board' }[activeProfileTab] || activeProfileTab;
+  for (const b of document.querySelectorAll('.page-dock > button')) {
+    if ((b.dataset.goShopCat || b.dataset.goTab) === now) b.setAttribute('aria-current', 'page');
     else b.removeAttribute('aria-current');
   }
 }
@@ -648,7 +652,6 @@ let boxType = 'all';
 let boxSort = 'default';
 let bkFilter = 'all';
 let activeProfileTab = 'home';
-let activeMeTab = 'team';
 let renderedBoxUids = [];
 const BOX_COUNT = 8;
 const BOX_SIZE = 16;
@@ -672,7 +675,7 @@ function computeBoxUnlocked(d) {
   return Math.max(1, Math.min(BOX_COUNT, Math.max(fromServer || BOX_DEFAULT_UNLOCKED, used, bonus)));
 }
 const BOX_START = 7;
-const boxInView = () => activeProfileTab === 'team' && activeMeTab === 'box';
+const boxInView = () => activeProfileTab === 'team';
 // Pokémon của tôi đang rao trên chợ. Tải chợ thì lấy luôn từ đó; chưa mở chợ thì chỉ hỏi máy chủ khi đang xem Hộp chứa
 // hoặc kho gần đầy (~2 KB, 60 giây/lần).
 const STALL_MAX = 12; // số gian hàng tối đa mỗi người (market_list)
@@ -867,6 +870,18 @@ $('homeBall').addEventListener('click', () => $('homeMenu').showModal());
 $('homeMenu').addEventListener('click', (e) => {
   if (e.target === $('homeMenu') || e.target.closest('button')) $('homeMenu').close();
 }, true); // đóng bảng trước, rồi mục vừa bấm mới mở
+// Cài đặt: giao diện sáng hoặc tối, nhớ trên máy này. Thẻ <script> đầu trang bật sẵn .is-toi trước khi vẽ để không nháy trắng.
+function setTheme(name) {
+  document.documentElement.classList.toggle('is-toi', name === 'toi');
+  document.querySelectorAll('[data-theme-pick]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.themePick === name)));
+}
+setTheme(document.documentElement.classList.contains('is-toi') ? 'toi' : 'sang');
+document.querySelector('[data-open-settings]').addEventListener('click', () => $('settingsDialog').showModal());
+$('settingsDialog').addEventListener('click', (e) => {
+  const pick = e.target.closest('[data-theme-pick]')?.dataset.themePick;
+  if (pick) { storeSet('pkm_giao_dien', pick); setTheme(pick); return; }
+  if (e.target === $('settingsDialog') || e.target.closest('.hm-close')) $('settingsDialog').close();
+});
 document.querySelector('[data-home-logout]').addEventListener('click', () => $('btnLogout').click());
 
 // ---- Vào mục không khựng. Lần đầu mở một mục, máy phải dựng thẻ, giải nén ảnh và dịch hiệu ứng cho card đồ họa: đứng hình 0,1-0,3 giây.
@@ -954,27 +969,27 @@ document.addEventListener('pointerdown', () => { homeBusyAt = performance.now();
 // Ghi nhớ tab / sub-tab đang mở (URL hash + sessionStorage) để F5 / reload vẫn ở đúng trang đó.
 const NAV_STORAGE_KEY = 'pkm_portal_nav_v1';
 const PERSIST_PROFILE_TABS = new Set(['home', 'me', 'team', 'bikip', 'shop', 'bag', 'board', 'player', 'topup', 'codex']);
-const PERSIST_ME_TABS = new Set(['team', 'box']);
 const PERSIST_CX_TABS = new Set(['abilities', 'moves', 'pokedex', 'types', 'guide']);
 
 function readSavedNav() {
   let tab = '';
-  let meTab = '';
   let boxTab = '';
   let cx = '';
   let peerId = '';
+  let market = false;
   const rawHash = String(location.hash || '').replace(/^#/, '').trim();
   if (rawHash && !rawHash.includes('=')) {
     const parts = rawHash.split('/').filter(Boolean);
     if (PERSIST_PROFILE_TABS.has(parts[0])) {
       tab = parts[0];
       if (tab === 'team') {
-        if (PERSIST_ME_TABS.has(parts[1])) meTab = parts[1];
-        if (meTab === 'box' && parts[2]) {
+        if (parts[1] === 'box' && parts[2]) {
           boxTab = parts[2] === 'all' ? 'all' : String(Math.max(1, Math.min(BOX_COUNT, Number(parts[2]) || 1)));
         }
       } else if (tab === 'codex' && PERSIST_CX_TABS.has(parts[1])) {
         cx = parts[1];
+      } else if (tab === 'shop') {
+        market = parts[1] === 'cho';
       } else if (tab === 'player' && parts[1]) {
         try {
           const pid = cleanId(decodeURIComponent(parts[1]));
@@ -986,8 +1001,7 @@ function readSavedNav() {
   try {
     const saved = JSON.parse(sessionStorage.getItem(NAV_STORAGE_KEY) || 'null');
     if (saved && typeof saved === 'object') {
-      if (!tab && PERSIST_PROFILE_TABS.has(saved.tab)) tab = saved.tab;
-      if (!meTab && PERSIST_ME_TABS.has(saved.meTab)) meTab = saved.meTab;
+      if (!tab && PERSIST_PROFILE_TABS.has(saved.tab)) { tab = saved.tab; market = Boolean(saved.market); }
       if (!boxTab && saved.boxTab != null) {
         boxTab = saved.boxTab === 'all' ? 'all' : String(Math.max(1, Math.min(BOX_COUNT, Number(saved.boxTab) || 1)));
       }
@@ -1001,10 +1015,10 @@ function readSavedNav() {
   const safeTab = tab === 'player' && !peerId ? 'board' : (PERSIST_PROFILE_TABS.has(tab) ? tab : 'home');
   return {
     tab: safeTab,
-    meTab: PERSIST_ME_TABS.has(meTab) ? meTab : 'team',
     boxTab: boxTab === 'all' ? 'all' : Math.max(1, Math.min(BOX_COUNT, Number(boxTab) || 1)),
     cxTab: PERSIST_CX_TABS.has(cx) ? cx : 'abilities',
     peerId,
+    shopCat: market ? 'markets' : 'all',
   };
 }
 
@@ -1013,21 +1027,23 @@ function saveNavState({ guestCodex = false } = {}) {
     ? 'codex'
     : (activeProfileTab === 'invoice' ? 'topup' : (PERSIST_PROFILE_TABS.has(activeProfileTab) ? activeProfileTab : 'home'));
   if (tab === 'player' && !validId(activePeerId)) tab = 'board';
-  const meTab = PERSIST_ME_TABS.has(activeMeTab) ? activeMeTab : 'team';
   const boxTab = activeBoxTab === 'all' ? 'all' : Math.max(1, Math.min(BOX_COUNT, Number(activeBoxTab) || 1));
   const cx = PERSIST_CX_TABS.has(cxTab) ? cxTab : 'abilities';
   const peerId = tab === 'player' ? activePeerId : '';
+  const market = tab === 'shop' && shopCat === 'markets';
   if (!guestCodex) {
     try {
-      sessionStorage.setItem(NAV_STORAGE_KEY, JSON.stringify({ tab, meTab, boxTab, cxTab: cx, peerId }));
+      sessionStorage.setItem(NAV_STORAGE_KEY, JSON.stringify({ tab, boxTab, cxTab: cx, peerId, market }));
     } catch { /* ignore */ }
   }
   if (String(location.hash || '').includes('=')) return; // không ghi đè hash OAuth / auth token
   let hash = '';
   if (tab === 'team') {
-    hash = meTab === 'box' ? (boxTab === 1 ? '#team/box' : `#team/box/${boxTab}`) : '#team';
+    hash = boxTab === 1 ? '#team' : `#team/box/${boxTab}`;
   } else if (tab === 'codex') {
     hash = cx === 'abilities' ? '#codex' : `#codex/${cx}`;
+  } else if (market) {
+    hash = '#shop/cho';
   } else if (tab === 'player' && peerId) {
     hash = `#player/${encodeURIComponent(peerId)}`;
   } else if (tab !== 'home') {
@@ -1302,12 +1318,11 @@ async function route() {
     activeBoxTab = nav.boxTab;
     cxTab = nav.cxTab;
     document.querySelectorAll('[data-cx-tab]').forEach((x) => x.classList.toggle('on', x.dataset.cxTab === cxTab));
-    switchMeTab(nav.meTab, { save: false });
     syncOnlinePresence({ tiktokId: acc.tiktok_id, tab: nav.tab });
     if (nav.tab === 'player' && nav.peerId) {
       void openPlayerProfile(nav.peerId, { fromNav: true });
     } else {
-      switchProfileTab(nav.tab);
+      switchProfileTab(nav.tab, { cat: nav.shopCat });
     }
     startProfileWatch(acc.tiktok_id, uid);
     startWalletWatch(acc.tiktok_id);
@@ -1481,16 +1496,6 @@ function stopLive() {
   clearInterval(boardTimer); boardTimer = null;
 }
 
-function switchMeTab(name, { save = true } = {}) {
-  activeMeTab = name || 'team';
-  document.querySelectorAll('#tabTeam [data-me-panel], #tabTeam [data-me-title]').forEach((el) => {
-    el.hidden = (el.dataset.mePanel || el.dataset.meTitle) !== activeMeTab;
-  });
-  syncSan();
-  if (save) saveNavState();
-  if (lastProfile && boxInView()) void loadMyStalls(lastProfile);
-}
-
 function resetFilters() {
   boxFilter = 'all';
   boxQuery = '';
@@ -1509,7 +1514,6 @@ function resetFilters() {
   if ($('boxSort')) $('boxSort').value = 'default';
   document.querySelectorAll('[data-box-filter]').forEach((b) => b.classList.toggle('on', b.dataset.boxFilter === 'all'));
   document.querySelectorAll('[data-bk-filter]').forEach((b) => b.classList.toggle('on', b.dataset.bkFilter === 'all'));
-  switchMeTab('team', { save: false });
   updateSwapUi();
 }
 
@@ -1855,7 +1859,7 @@ function updateSwapUi(msgText = undefined, msgTone = '') {
       if (swapBusy) {
         textEl.textContent = 'Đang đổi chỗ…';
       } else if (swapSource) {
-        textEl.innerHTML = `Đã chọn <b>${esc(swapSource.label)}</b>. Bấm ô muốn đặt, ở Đội hình hay Box đều được.`;
+        textEl.innerHTML = `Đã chọn <b>${esc(swapSource.label)}</b>. Bấm ô muốn đặt.`;
       } else {
         textEl.textContent = pvpLocked
           ? 'Bấm con muốn chuyển. Đang khóa PvP nên chỉ xếp được trong Box.'
@@ -1879,7 +1883,7 @@ function renderBoxTabs(box, away) {
   $('boxTabs').innerHTML = counts.map((n, i) => (i + 1 > boxUnlockedNow
     ? `<button type="button" class="is-locked"${on(i + 1)} aria-label="Box ${i + 1}, đang khóa"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.6" fill="currentColor"/><path d="M5.2 7V5.2a2.8 2.8 0 0 1 5.6 0V7" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button>`
     : `<button type="button"${on(i + 1)} aria-label="Box ${i + 1}, ${n}/${BOX_SIZE} ô" style="--n:${n / BOX_SIZE}">${i + 1}</button>`)).join('')
-    + `<button type="button" class="is-all"${on('all')}>Tất cả</button>`;
+    + `<button type="button" class="is-all"${on('all')}>Tất cả<small class="tnum">${box.length + away.size}/${boxUnlockedNow * BOX_SIZE}</small></button>`;
   const name = activeBoxTab === 'all' ? 'Tất cả' : `Box ${activeBoxTab}`;
   $('boxName').innerHTML = activeBoxTab === 'all' || activeBoxTab > boxUnlockedNow ? name : `${name} <small class="tnum">${counts[activeBoxTab - 1]}/${BOX_SIZE}</small>`;
 }
@@ -2019,9 +2023,8 @@ function profileSummaryOf(d) {
 }
 
 function buildBallsHtml(d) {
-  return [['premier', 'Premier'], ['ultra', 'Ultra'], ['master', 'Master']]
-    .filter(([k]) => n0(d?.balls?.[k]) > 0)
-    .map(([k, label]) => `<span class="ball-chip ball-${k}"><b>${fmtNum(d.balls[k])}</b> ${label}</span>`)
+  return ['premier', 'ultra', 'master'].filter((k) => n0(d?.balls?.[k]) > 0)
+    .map((k) => `<span title="${k === 'premier' ? 'Premier' : (k === 'ultra' ? 'Ultra' : 'Master')} Ball"><img src="assets/shop/${k}-ball.svg" alt="">${fmtNum(d.balls[k])}</span>`)
     .join('');
 }
 
@@ -2031,127 +2034,38 @@ function buildKpisHtml(d) {
   const wins = n0(d.wins);
   const losses = n0(d.losses);
   const battles = wins + losses;
-  const wrPct = battles > 0 ? ((wins / battles) * 100) : 0;
-  const bkPct = sum.bikipTotal ? Math.round((sum.bikipUnlocked / sum.bikipTotal) * 100) : 0;
-  return `
-    <div class="kpi-tile">
-      <span class="kpi-label">Tỉ lệ thắng</span>
-      <div class="kpi-val">${battles ? `${wrPct.toFixed(1)}%` : '—'}<small>${fmtNum(wins)}T · ${fmtNum(losses)}B</small></div>
-      <div class="kpi-bar is-ok"><i style="width:${wrPct.toFixed(1)}%"></i></div>
-    </div>
-    <div class="kpi-tile">
-      <span class="kpi-label">Đã thu phục</span>
-      <div class="kpi-val">${fmtNum(d.captures)}<small>lượt</small></div>
-      <div class="kpi-sub">${fmtNum(sum.ownedCount)} đang giữ${sum.shinyCount ? ` · ${sum.shinyCount} Shiny` : ''}</div>
-    </div>
-    <div class="kpi-tile">
-      <span class="kpi-label">Đội hình</span>
-      <div class="kpi-val">${sum.teamCount}<small>/ 6 ô</small></div>
-      <div class="kpi-sub">${sum.teamCount ? `Cấp TB Lv.${sum.teamAvgLevel.toFixed(1)}` : 'Chưa có đội hình'}</div>
-    </div>
-    <div class="kpi-tile">
-      <span class="kpi-label">Bí kíp</span>
-      <div class="kpi-val">${sum.bikipUnlocked}<small>/ ${sum.bikipTotal}</small></div>
-      <div class="kpi-bar"><i style="width:${bkPct}%"></i></div>
-    </div>`;
+  const tile = (value, label, sub) => `<div><b class="tnum">${value}</b><span>${label}</span><small>${sub}</small></div>`;
+  return [
+    tile(battles ? `${Math.round((wins / battles) * 100)}%` : '0', 'Tỉ lệ thắng', battles ? `${fmtNum(wins)} thắng, ${fmtNum(losses)} thua` : 'Chưa đấu trận nào'),
+    tile(fmtNum(d.captures), 'Lần bắt được', `Đang giữ ${fmtNum(sum.ownedCount)}${sum.shinyCount ? `, ${fmtNum(sum.shinyCount)} Shiny` : ''}`),
+    tile(`${sum.teamCount}/6`, 'Đội hình', sum.teamCount ? `Trung bình Lv.${Math.round(sum.teamAvgLevel)}` : 'Chưa có Pokémon'),
+    tile(`${sum.bikipUnlocked}`, 'Bí kíp đã mở', `Đang gom ${fmtNum(Math.max(0, sum.bikipTotal - sum.bikipUnlocked))}`),
+  ].join('');
 }
 
-function buildRankHistoryHtml(d, { gradId = 'sparkFill' } = {}) {
-  const weeks = (d?.rankWeeks || []).slice().reverse();
-  if (!weeks.length) {
-    return '<p class="muted">Chưa có lịch sử đấu PvP theo tuần.</p>';
-  }
-  const rowsHtml = weeks.map((w) => {
-    const t = tierOf(w.points);
-    const total = n0(w.wins) + n0(w.draws) + n0(w.losses);
-    const wr = total > 0 ? Math.round((n0(w.wins) / total) * 100) : 0;
-    return `<tr>
-      <td>${esc(fmtWeek(w.week))}</td>
-      <td class="tier-cell">${RANK ? RANK.medalSvg(t.id, 'mini-medal') : ''}<span style="color:${t.c2}">${esc(t.name)}</span></td>
-      <td class="num"><b>${n0(w.points)}</b></td>
-      <td class="num">${n0(w.wins)} / ${n0(w.draws)} / ${n0(w.losses)}</td>
-      <td class="num"><span class="wr-inline"><span>${total ? `${wr}%` : '—'}</span><span class="wr-mini"><i style="width:${wr}%"></i></span></span></td>
-    </tr>`;
-  }).join('');
-
-  const tableHtml = `
-    <div class="table-card">
-      <table class="rank">
-        <thead><tr><th>Tuần</th><th>Bậc</th><th class="num">Điểm</th><th class="num">T / H / B</th><th class="num">Tỉ lệ</th></tr></thead>
-        <tbody>${rowsHtml}</tbody>
-      </table>
-    </div>`;
-
-  // Biểu đồ tiến trình (gồm các tuần trước + tuần hiện tại nếu đã có điểm)
-  const chrono = (d.rankWeeks || []).map((w) => ({
-    label: fmtWeek(w.week).slice(0, 5),
-    points: n0(w.points),
-    wins: n0(w.wins),
-    draws: n0(w.draws),
-    losses: n0(w.losses),
-  }));
+// Rank theo tuần: cột điểm từng tuần, rồi mỗi tuần 1 dòng (mới nhất ở trên).
+function buildRankHistoryHtml(d) {
   const cur = currentRank(d);
-  if (cur.points > 0 || cur.wins + cur.draws + cur.losses > 0) {
-    chrono.push({ label: 'Tuần này', points: n0(cur.points), wins: n0(cur.wins), draws: n0(cur.draws), losses: n0(cur.losses) });
-  }
-  const peakPts = Math.max(...chrono.map((x) => x.points), 0);
-  const peakTier = tierOf(peakPts);
-  const sumW = chrono.reduce((s, x) => s + x.wins, 0);
-  const sumM = chrono.reduce((s, x) => s + x.wins + x.draws + x.losses, 0);
-  const sumWr = sumM > 0 ? Math.round((sumW / sumM) * 100) : 0;
-
-  let sparkHtml = '';
-  if (chrono.length >= 2) {
-    const W = 280; const H = 88; const padX = 12; const padY = 14;
-    const maxP = Math.max(peakPts, 10);
-    const pts = chrono.map((item, i) => {
-      const x = padX + (i / (chrono.length - 1)) * (W - padX * 2);
-      const y = H - padY - (item.points / maxP) * (H - padY * 2);
-      return { ...item, x, y, tier: tierOf(item.points) };
-    });
-    const lineD = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
-    const areaD = `${lineD} L${pts[pts.length - 1].x.toFixed(1)},${H - 4} L${pts[0].x.toFixed(1)},${H - 4} Z`;
-    const dots = pts.map((p) => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4" fill="${p.tier.c2}" stroke="#13161e" stroke-width="2"><title>${esc(p.label)}: ${p.points} điểm (${esc(p.tier.name)})</title></circle>`).join('');
-    sparkHtml = `
-      <div class="spark-wrap">
-        <svg class="spark-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Biểu đồ điểm rank theo tuần">
-          <defs>
-            <linearGradient id="${esc(gradId)}" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="#eab64d" stop-opacity="0.24"/>
-              <stop offset="100%" stop-color="#eab64d" stop-opacity="0"/>
-            </linearGradient>
-          </defs>
-          <line x1="0" y1="${H - 4}" x2="${W}" y2="${H - 4}" stroke="rgba(255,255,255,0.06)" stroke-width="1"/>
-          <path d="${areaD}" fill="url(#${esc(gradId)})"/>
-          <path d="${lineD}" fill="none" stroke="#eab64d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-          ${dots}
-        </svg>
-        <div class="spark-labels">
-          <span>${esc(chrono[0].label)}</span>
-          <span>${esc(chrono[chrono.length - 1].label)}</span>
-        </div>
-      </div>`;
-  }
-
-  const insightsHtml = `
-    <div class="rank-insights">
-      <div class="ri-head">
-        <span class="ri-title">Tổng quan PvP</span>
-        <span style="font-size:12px;font-weight:600;color:${peakTier.c2}">${esc(peakTier.name)}</span>
-      </div>
-      <div class="ri-stats">
-        <div class="ri-box"><small>Đỉnh cao</small><b>${fmtNum(peakPts)} đ</b></div>
-        <div class="ri-box"><small>Tổng trận</small><b>${fmtNum(sumM)}</b></div>
-        <div class="ri-box"><small>Tỉ lệ thắng</small><b>${sumM ? `${sumWr}%` : '—'}</b></div>
-      </div>
-      ${sparkHtml}
+  const past = (d?.rankWeeks || []).filter((w) => w.week !== cur.week).map((w) => ({ label: fmtWeek(w.week), points: n0(w.points), wins: n0(w.wins), draws: n0(w.draws), losses: n0(w.losses) }));
+  const head = '<h3 class="gh-cat">Các tuần trước</h3>';
+  if (!past.length) return `${head}<p class="san-note">Chưa có tuần nào.</p>`;
+  const now = { label: 'Tuần này', points: n0(cur.points), wins: n0(cur.wins), draws: n0(cur.draws), losses: n0(cur.losses) };
+  const all = now.points || now.wins + now.draws + now.losses ? [...past, now] : past;
+  const peak = Math.max(...all.map((w) => w.points), 0);
+  const bars = all.length < 2 ? '' : `
+    <div class="pf-chart" role="img" aria-label="Điểm từng tuần, cao nhất ${fmtNum(peak)} điểm">
+      ${all.map((w) => `<span style="--h:${Math.round((w.points / Math.max(peak, 1)) * 100)}%;--t:${tierOf(w.points).c2}"><b class="tnum">${fmtNum(w.points)}</b><i></i><small>${esc(w === now ? 'Nay' : w.label.slice(0, 5))}</small></span>`).join('')}
     </div>`;
-
-  return `<div class="rank-grid">${tableHtml}${insightsHtml}</div>`;
-}
-
-function renderRankHistory(d) {
-  $('pRank').innerHTML = buildRankHistoryHtml(d, { gradId: 'sparkFill' });
+  const rows = past.slice().reverse().map((w) => {
+    const t = tierOf(w.points);
+    const total = w.wins + w.draws + w.losses;
+    return `
+      <li>${RANK ? RANK.medalSvg(t.id, 'pf-mini') : ''}
+        <span><b>${esc(t.name)}</b><small>Tuần ${esc(w.label)}</small></span>
+        <span class="is-num tnum"><b>${fmtNum(w.points)} điểm</b><small>${w.wins} thắng, ${w.losses} thua${w.draws ? `, ${w.draws} hoà` : ''}${total ? ` (${Math.round((w.wins / total) * 100)}%)` : ''}</small></span>
+      </li>`;
+  }).join('');
+  return `${head}${bars}<ol class="pf-weeks">${rows}</ol>`;
 }
 
 function renderMeTab(row, d) {
@@ -2161,10 +2075,10 @@ function renderMeTab(row, d) {
   renderRankHead(r, d);
   if ($('pBalls')) $('pBalls').innerHTML = buildBallsHtml(d);
   $('pKpis').innerHTML = buildKpisHtml(d);
-  renderRankHistory(d);
-  if ($('meBadgeRank')) $('meBadgeRank').textContent = (d.rankWeeks || []).length ? String(d.rankWeeks.length) : '';
+  $('pRank').innerHTML = buildRankHistoryHtml(d);
 }
 
+const TEAM_EMPTY = '<p class="san-empty">Vào live chat <kbd>vao</kbd> để nhận 3 Pokémon đầu tiên.</p>';
 function renderTeamTab(d, prev = new Map()) {
   profileDirty.team = false;
   if (!d) return;
@@ -2172,29 +2086,19 @@ function renderTeamTab(d, prev = new Map()) {
   const box = d.box || [];
   if ($('teamManageBar')) $('teamManageBar').hidden = false;
   boxUnlockedNow = computeBoxUnlocked(d);
-  const boxUsed = box.length + awaySlots(d).size;
 
   const pvpLocked = Boolean(d.pvpLocked);
   $('teamCount').textContent = `${team.length}/6`;
   $('teamSummary').hidden = !pvpLocked;
   $('teamSummary').textContent = 'Đang trong vòng PvP: tạm khóa đổi chỗ trong Đội hình.';
-  if (swapMode) {
-    const byTeamSlot = new Map(team.map((m) => [Number(m.slot), m]));
-    const slotsHtml = [];
-    for (let s = 1; s < BOX_START; s++) {
-      const m = byTeamSlot.get(s);
-      slotsHtml.push(m
-        ? squadCard(m, s - 1, s - 1 === d.activeSlot, prev, { pvpLocked, teamCount: team.length })
-        : emptySquadSlotCard(s, { pvpLocked }));
-    }
-    $('pTeam').innerHTML = slotsHtml.join('');
-  } else {
-    $('pTeam').innerHTML = team.length
-      ? team.map((m, idx) => squadCard(m, idx, m.slot - 1 === d.activeSlot, prev, { pvpLocked, teamCount: team.length })).join('')
-      : '<p class="san-empty">Vào live chat <kbd>vao</kbd> để nhận 3 Pokémon đầu tiên.</p>';
-  }
+  const byTeamSlot = new Map(team.map((m) => [Number(m.slot), m]));
+  $('pTeam').innerHTML = team.length || box.length
+    ? Array.from({ length: BOX_START - 1 }, (_, i) => {
+      const m = byTeamSlot.get(i + 1);
+      return m ? squadCard(m, i, i === d.activeSlot, prev, { pvpLocked, teamCount: team.length }) : emptySquadSlotCard(i + 1, { pvpLocked });
+    }).join('')
+    : TEAM_EMPTY;
 
-  $('boxCount').textContent = `${boxUsed}/${boxUnlockedNow * BOX_SIZE}`;
   renderStorageWarn(d);
   syncBoxTypeOptions(box);
   renderBoxList(box, prev);
@@ -2231,10 +2135,12 @@ function renderProfile(tiktokId, row) {
   $('pName').textContent = displayName;
   $('pHandle').textContent = '@' + tiktokId;
   syncCoinDisplay(d);
-  $('pUpdated').textContent = formatUpdatedAt(row?.updated_at) || 'chưa có dữ liệu';
+  $('pUpdated').textContent = formatUpdatedAt(row?.updated_at);
+  $('pUpdated').parentElement.hidden = !$('pUpdated').textContent;
   // Chưa có Pokémon (kể cả hồ sơ trống tạo lúc đăng ký web, chưa lên live): vẫn dùng web bình thường, chỉ nhắc vào live.
   $('emptyMsg').hidden = Boolean(d) && [...(d.team || []), ...(d.box || []), ...(d.cup?.mons || []), ...(d.research?.mons || []), ...gymMonsOf(d)].some(Boolean);
   $('viewProfile').classList.toggle('no-data', !d);
+  $('boxSec').hidden = !d;
   if (!d) {
     lastProfile = null;
     profileDirty.me = false;
@@ -2244,9 +2150,10 @@ function renderProfile(tiktokId, row) {
     renderStorageWarn(null);
     renderHome(null);
     refreshBag();
-    for (const id of ['pKpis', 'pBalls', 'pBikip', 'bikipCount', 'teamCount', 'teamSummary', 'boxCount', 'pRank', 'pTeam', 'pBox', 'pRankNow', 'boxTabs', 'boxName', 'meBadgeBikip', 'meBadgeRank']) {
+    for (const id of ['pKpis', 'pBalls', 'pBikip', 'bikipCount', 'teamCount', 'teamSummary', 'pRank', 'pTeam', 'pBox', 'pRankNow', 'boxTabs', 'boxName', 'meBadgeBikip']) {
       if ($(id)) $(id).innerHTML = '';
     }
+    $('pTeam').innerHTML = TEAM_EMPTY;
     if ($('boxTabs')) $('boxTabs').hidden = true;
     if ($('teamManageBar')) $('teamManageBar').hidden = true;
     swapMode = false;
@@ -2327,8 +2234,8 @@ document.addEventListener('click', (e) => {
 // Dải cảnh báo kho đầy → mở Hộp chứa ở chế độ Bỏ PKM
 $('storageWarn')?.addEventListener('click', (e) => {
   if (!e.target.closest('[data-storage-release]')) return;
-  switchMeTab('box');
   if (!releaseMode) $('btnReleaseMode')?.click();
+  $('boxSec').scrollIntoView({ block: 'start', behavior: 'smooth' });
 });
 $('boxSearch')?.addEventListener('input', (e) => {
   boxQuery = e.target.value || '';
@@ -2384,36 +2291,20 @@ function buildRankNowHtml(d) {
   const pct = next ? Math.max(3, Math.min(100, ((r.points - t.minPoints) / (next.minPoints - t.minPoints)) * 100)) : 100;
   const left = r.resetAt ? fmtLeft(r.resetAt - Date.now()) : '';
   const tot = n0(r.wins) + n0(r.draws) + n0(r.losses);
-  const wp = tot ? (n0(r.wins) / tot) * 100 : 0;
-  const dp = tot ? (n0(r.draws) / tot) * 100 : 0;
-  const lp = tot ? (n0(r.losses) / tot) * 100 : 0;
-  const wr = tot ? `${Math.round(wp)}% thắng` : '';
-
   return `
-    <div class="rn-top" style="--rk-c2:${t.c2};--rk-c3:${t.c3}">
-      <div class="rn-medal-box">${RANK ? RANK.medalSvg(t.id, 'rn-medal') : ''}</div>
-      <div class="rn-head-meta">
-        <div class="rn-tier-row">
-          <span class="rn-tier">${esc(t.name)}</span>
-          ${r.place ? `<span class="rn-place">#${r.place}</span>` : ''}
-        </div>
-        <div class="rn-pts"><b>${fmtNum(r.points)}</b> điểm tuần</div>
-      </div>
-    </div>
-    <div class="rn-wld-row">
-      <span><span class="w-ok">${r.wins} thắng</span> · ${r.draws} hoà · <span class="w-bad">${r.losses} thua</span></span>
-      ${wr ? `<span class="rn-wr">${wr}</span>` : ''}
-    </div>
-    ${tot ? `<div class="wld-bar"><span class="seg-w" style="width:${wp.toFixed(1)}%"></span><span class="seg-d" style="width:${dp.toFixed(1)}%"></span><span class="seg-l" style="width:${lp.toFixed(1)}%"></span></div>` : ''}
-    <div class="sbar"><i style="width:${pct.toFixed(1)}%;background:${t.c2}"></i></div>
-    <div class="rn-next">${next ? `Còn ${next.minPoints - r.points} điểm lên ${esc(next.name)}` : 'Bậc cao nhất'}${left ? ` · reset sau ${left}` : ''}</div>`;
+    ${RANK ? RANK.medalSvg(t.id, 'pf-medal') : ''}
+    <div class="pf-tier"><b>${esc(t.name)}</b>${r.place ? `<em>Hạng ${fmtNum(r.place)}</em>` : ''}</div>
+    <div class="pf-pts tnum"><b>${fmtNum(r.points)}</b> điểm tuần này</div>
+    <div class="pf-bar"><i style="width:${pct.toFixed(1)}%"></i></div>
+    <p>${next ? `Còn ${fmtNum(next.minPoints - r.points)} điểm lên ${esc(next.name)}` : 'Bậc cao nhất'}${left ? `. Tính lại sau ${left}` : ''}</p>
+    <p>${tot ? `${fmtNum(r.wins)} thắng, ${fmtNum(r.losses)} thua${n0(r.draws) ? `, ${fmtNum(r.draws)} hoà` : ''}` : 'Tuần này chưa đấu Rank'}</p>`;
 }
 
 function renderRankHead(row, d) {
   const r = currentRank(d);
   const name = row?.display_name || myId || '';
   const t = tierOf(r.points);
-  $('profileHero')?.style.setProperty('--hero-tint', hexTint(t.c2, d ? 0.1 : 0.05));
+  $('profileHero').style.cssText = `--t1:${t.c1};--t2:${t.c2}`;
   $('pFrame').innerHTML = RANK
     ? RANK.avatarFrameHtml({ points: r.points }, { variant: 'portal', name, avatarUrl: row?.avatar_url || '' })
     : '';
@@ -2493,21 +2384,19 @@ function squadCard(m, idx, active, prev, { pvpLocked = false, teamCount = 0 } = 
   const isSrc = swapMode && swapSource?.slot === slot;
   const isLocked = (swapMode && pvpLocked) || (releaseMode && (pvpLocked || teamCount <= 2));
   return `
-  <button type="button" class="tm${changed ? ' flash' : ''}${isSrc ? ' is-src' : ''}${isLocked ? ' is-lock' : ''}" style="${toneCss(toneType(m.types))}" data-uid="${esc(m.uid)}" data-slot="${slot}" data-name="${esc(m.name)}" data-group="team">
+  <button type="button" class="tm${changed ? ' flash' : ''}${isSrc ? ' is-src' : ''}${isLocked ? ' is-lock' : ''}" style="${toneCss(toneType(m.types))}" data-uid="${esc(m.uid)}" data-slot="${slot}" data-name="${esc(m.name)}" data-group="team" title="${esc(m.name)}">
     <img class="tm-img" decoding="async" fetchpriority="high" alt="" ${monArt(m)}>
-    <span class="tm-info">
-      <b class="tm-name">${esc(m.name)}</b>
-      <span class="tm-lv"><b class="tnum">Lv.${m.level}</b>${monTypes(m)}</span>
-      <span class="tm-xp" title="EXP ${fmtNum(m.xp)}/${fmtNum(m.xpNeeded)}"><i style="width:${xpPct.toFixed(1)}%"></i></span>
-      ${reward ? `<small class="tm-bk">Bí kíp ${esc(reward.name)}</small>` : ''}
-    </span>
-    <span class="tm-tags">${active ? '<em class="tg is-out">Ra sân</em>' : ''}${monTags(m)}</span>
+    ${monTypes(m)}<span class="tm-tags">${active ? '<em class="tg is-out">Ra sân</em>' : ''}${monTags(m, true)}</span>
+    <b class="tm-name">${esc(m.name)}</b>
+    <small class="tm-lv tnum">Lv.${m.level}</small>
+    <span class="tm-xp" title="EXP ${fmtNum(m.xp)}/${fmtNum(m.xpNeeded)}"><i style="width:${xpPct.toFixed(1)}%"></i></span>
+    ${reward ? `<small class="tm-bk">Bí kíp ${esc(reward.name)}</small>` : ''}
   </button>`;
 }
 
 function emptySquadSlotCard(slotNum, { pvpLocked = false } = {}) {
   return `
-  <button type="button" class="tm is-empty${pvpLocked ? ' is-lock' : ''}" data-slot="${slotNum}" data-empty="1" data-group="team">Ô ${slotNum} đang trống</button>`;
+  <button type="button" class="tm is-empty${pvpLocked ? ' is-lock' : ''}" data-slot="${slotNum}" data-empty="1" data-group="team"><span>Ô ${slotNum}<br>trống</span></button>`;
 }
 
 function boxCard(m, prev, showBoxPrefix = false) {
@@ -3970,6 +3859,11 @@ $('btnSwapMode')?.addEventListener('click', () => {
   if (swapMode && activeBoxTab === 'all') activeBoxTab = 1;
   if (lastProfile) renderTeamTab(lastProfile);
   updateSwapUi('', '');
+  if (swapMode) { // kéo tới chỗ thấy đủ cả đội (đang dính trên đầu) lẫn 16 ô của Box
+    const above = $('storageWarn').hidden ? document.querySelector('#tabTeam .san-head') : $('storageWarn');
+    const top = above.getBoundingClientRect().bottom + window.scrollY + 8;
+    if (window.scrollY < top) window.scrollTo({ top, behavior: 'smooth' });
+  }
 });
 $('btnReleaseMode')?.addEventListener('click', () => {
   releaseMode = !releaseMode;
@@ -4102,9 +3996,10 @@ $('monDialog').addEventListener('close', () => { openUid = null; openMegaPreview
 // ---- Bảng xếp hạng tuần + Tra cứu Đặc tính / Chiêu thức / Bí kíp
 let guestReturnView = 'viewAuth';
 
-function switchProfileTab(name, { restoreScrollY = null } = {}) {
+function switchProfileTab(name, { restoreScrollY = null, cat = 'all' } = {}) {
   mountCodexPanel(false);
   const target = name || 'home';
+  if (target === 'shop') shopCat = cat;
   if (target !== 'team' && (swapMode || releaseMode)) {
     swapMode = false;
     releaseMode = false;
@@ -4184,9 +4079,8 @@ document.querySelectorAll('[data-go-tab]').forEach((b) => b.addEventListener('cl
     shopCat = b.dataset.goShopCat;
     applyShopCat();
   }
-  void enterFromHome(b, warmJob(b.dataset.goTab), () => switchProfileTab(b.dataset.goTab));
+  void enterFromHome(b, warmJob(b.dataset.goTab), () => switchProfileTab(b.dataset.goTab, { cat: b.dataset.goShopCat }));
 }));
-document.querySelectorAll('[data-me-tab]').forEach((t) => t.addEventListener('click', () => switchMeTab(t.dataset.meTab)));
 $('coinBadge')?.addEventListener('click', () => switchProfileTab('topup'));
 $('hubLab')?.addEventListener('pointerenter', () => { if (window.PKM_RESEARCH_ON && atHome()) void researchJob(); });
 $('hubLab')?.addEventListener('click', () => {
@@ -4371,84 +4265,47 @@ function renderPeerProfile(tiktokId, row, { loading = false, error = '' } = {}) 
 
   if (!heroData && loading) {
     host.innerHTML = `
-      <div class="card center peer-state">
-        <div class="spinner" aria-hidden="true"></div>
-        <p>Đang tải hồ sơ <b>@${esc(tiktokId)}</b>…</p>
-      </div>`;
+      <p class="san-empty">Đang tải hồ sơ <b>@${esc(tiktokId)}</b>…</p>`;
     return;
   }
 
   if (!heroData && error) {
     host.innerHTML = `
-      <div class="card center peer-state">
-        <p class="peer-err">${esc(error)}</p>
-        <div class="peer-state-actions">
-          <button type="button" class="primary btn-sm" data-peer-retry>Thử lại</button>
-          <button type="button" class="ghost btn-sm" data-peer-back>← Quay lại Xếp hạng</button>
-        </div>
+      <div class="san-empty"><p>${esc(error)}</p>
+        <button type="button" class="san-btn is-white" data-peer-retry>Thử lại</button>
       </div>`;
     return;
   }
 
   const r = currentRank(heroData);
   const t = tierOf(r.points);
-  const heroTint = hexTint(t.c2, heroData ? 0.1 : 0.05);
   const frameHtml = RANK
     ? RANK.avatarFrameHtml({ points: r.points }, { variant: 'portal', name: displayName, avatarUrl: merged.avatar_url || '' })
     : '';
   const ballsHtml = d ? buildBallsHtml(d) : '';
   const rankNowHtml = heroData ? buildRankNowHtml(heroData) : '';
   const kpisHtml = d ? buildKpisHtml(d) : '';
-  const weeksCount = (d?.rankWeeks || []).length;
 
-  let lowerHtml = '';
-  if (d) {
-    lowerHtml = `
-      <section class="panel-sec">
-        <div class="sec-bar">
-          <div class="sec-title-wrap">
-            <h2 class="sec">Lịch sử xếp hạng ${weeksCount ? `<span class="count-pill">${weeksCount}</span>` : ''}</h2>
-          </div>
-        </div>
-        <div class="rank-section">${buildRankHistoryHtml(d, { gradId: 'sparkFillPeer' })}</div>
-      </section>`;
-  } else if (loading) {
-    lowerHtml = `
-      <section class="panel-sec peer-loading-sec">
-        <div class="spinner" aria-hidden="true"></div>
-        <span>Đang tải chỉ số &amp; lịch sử xếp hạng…</span>
-      </section>`;
-  } else if (error) {
-    lowerHtml = `
-      <section class="panel-sec peer-msg-sec">
-        <p class="peer-err">${esc(error)}</p>
-        <button type="button" class="ghost btn-sm" data-peer-retry>Thử lại</button>
-      </section>`;
-  } else {
-    lowerHtml = `
-      <section class="panel-sec peer-msg-sec">
-        <p class="muted">Người chơi này chưa có dữ liệu hồ sơ chi tiết.</p>
-      </section>`;
-  }
+  const retry = '<button type="button" class="san-btn is-white" data-peer-retry>Thử lại</button>';
+  const lowerHtml = d ? buildRankHistoryHtml(d)
+    : loading ? '<p class="san-empty">Đang tải chỉ số và lịch sử xếp hạng…</p>'
+      : error ? `<div class="san-empty"><p>${esc(error)}</p>${retry}</div>`
+        : '<p class="san-empty">Người chơi này chưa có hồ sơ chi tiết.</p>';
 
   host.innerHTML = `
-    <div class="profile-hero" style="--hero-tint:${heroTint}">
-      <div class="hero-top">
-        <div class="hero-id">
-          <div class="pframe">${frameHtml}</div>
-          <div class="ph-main">
-            <div class="ph-title-row">
-              <h1>${esc(displayName)}</h1>
-              ${updatedText ? `<span class="live-pill" title="Cập nhật tự động theo trận live"><span class="dot"></span><span>Trực tiếp · ${esc(updatedText)}</span></span>` : ''}
-            </div>
-            <div class="handle">@${esc(tiktokId)}</div>
-            <div class="hero-balls">${ballsHtml}</div>
-          </div>
+    <div class="pf" style="--t1:${t.c1};--t2:${t.c2}">
+      <div class="pf-card">
+        <div class="pf-frame">${frameHtml}</div>
+        <div class="pf-who">
+          <h1>${esc(displayName)}</h1>
+          <span>@${esc(tiktokId)}</span>
+          ${updatedText ? `<small>Cập nhật ${esc(updatedText)}</small>` : ''}
         </div>
-        ${rankNowHtml ? `<div class="rank-now">${rankNowHtml}</div>` : ''}
+        <div class="pf-balls">${ballsHtml}</div>
       </div>
-      <div class="kpi-grid">${kpisHtml}</div>
+      ${rankNowHtml ? `<div class="pf-rank">${rankNowHtml}</div>` : ''}
     </div>
+    <div class="pf-nums">${kpisHtml}</div>
     ${lowerHtml}`;
 }
 
@@ -4628,8 +4485,6 @@ $('btnPlayerBack')?.addEventListener('click', () => {
 $('peerProfileHost')?.addEventListener('click', (e) => {
   if (e.target.closest('[data-peer-retry]') && activePeerId) {
     void openPlayerProfile(activePeerId, { force: true, fromNav: true });
-  } else if (e.target.closest('[data-peer-back]')) {
-    switchProfileTab('board', { restoreScrollY: boardReturnScrollY });
   }
 });
 
@@ -4936,7 +4791,7 @@ function getOwnedFormCounts() {
 
 function loadPokedex() {
   if (cxDexEntries || cxDexLoading) return cxDexLoading;
-  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261231r17').trim());
+  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261231r18').trim());
   cxDexLoading = fetch(`assets/pokedex.json?v=${dexVer}`)
     .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
     .then((rows) => {
@@ -5714,16 +5569,16 @@ const MON_ITEMS = {
 };
 const EXP_CANDY_IDS = ['exp_candy_1', 'exp_candy_5', 'exp_candy_10'];
 const SHOP_ITEMS = [
-  { id: 'exp_candy_1', img: 'assets/shop/exp-candy-s.webp', tone: 'cyan', name: 'Kẹo EXP Nhỏ (+1.000 EXP)', cost: 10, tag: 'Nâng cấp', desc: 'Cộng ngay +1.000 EXP cho 1 Pokémon trong Đội hình hoặc Box.' },
-  { id: 'exp_candy_5', img: 'assets/shop/exp-candy.webp', tone: 'cyan', name: 'Kẹo EXP Vừa (+5.000 EXP)', cost: 30, tag: 'Nâng cấp', desc: 'Cộng ngay +5.000 EXP cho 1 Pokémon trong Đội hình hoặc Box.' },
-  { id: 'exp_candy_10', img: 'assets/shop/exp-candy-l.webp', tone: 'cyan', name: 'Kẹo EXP Lớn (+10.000 EXP)', cost: 50, tag: 'Nâng cấp', desc: 'Cộng ngay +10.000 EXP cho 1 Pokémon trong Đội hình hoặc Box.' },
-  { id: 'research_crystal_20', img: 'assets/shop/research-crystal.png', tone: 'violet', name: '20 Tinh thể Thức tỉnh', cost: 10, tag: 'Nghiên cứu', isCrystal: true, crystalQty: 20, unitLabel: 'Tinh thể', researchOnly: true, desc: 'Nhận ngay +20 Tinh thể vào kho Trung tâm nghiên cứu để kết tinh Đá Mega hoặc ghép Kẹo EXP.' },
-  { id: 'nature_stone', img: 'assets/shop/nature-stone.webp', tone: 'emerald', name: 'Đá Đổi Tính Cách Ngẫu Nhiên', cost: 10, tag: 'Tính cách', desc: 'Đổi ngẫu nhiên 1 trong 25 tính cách chuẩn Pokémon (+10% / -10% chỉ số).' },
-  { id: 'bikip_chest', img: 'assets/shop/bikip-chest.webp', tone: 'gold', name: 'Rương Mảnh Bí Kíp Ngẫu Nhiên', cost: 30, tag: 'Bí kíp', chestModal: true, desc: 'Mở ra ngẫu nhiên 3 mảnh bí kíp bất kỳ với hiệu ứng mở hòm.' },
-  { id: 'move_relearn', img: 'assets/shop/move-card.webp', tone: 'blue', name: 'Thẻ Đổi Chiêu Thức', cost: 10, tag: 'Chiến thuật', desc: 'Mỗi thẻ thay 1 trong 4 chiêu của Pokémon: chiêu tấn công đổi sang chiêu tấn công khác, chiêu hỗ trợ đổi sang chiêu hỗ trợ khác — miễn là nằm trong bộ skill của loài (không gồm Bí kíp). Dùng thẻ trong chi tiết Pokémon → Đổi chiêu. Đổi lỗi thì không mất thẻ.' },
-  { id: 'expand_box', art: 'box', tone: 'indigo', name: 'Mở rộng +1 Box (Vĩnh viễn)', cost: 150, tag: 'Tiện ích', desc: 'Mở khóa thêm 1 Box (16 ô) vĩnh viễn trên web & live. Mặc định mở sẵn Box 1–2, tối đa 8 Box — mỗi lần mua mở thêm 1 Box. Nếu game không mở được thì tự hoàn xu.' },
-  { id: 'move_relearn_10', grantId: 'move_relearn', packQty: 10, unitLabel: 'Thẻ Đổi Chiêu', unitShort: 'thẻ', img: 'assets/shop/move-card.webp', tone: 'blue', name: 'Gói 10 Thẻ Đổi Chiêu', cost: 50, listCost: 100, badge: '−50%', tag: 'Gói ưu đãi', desc: 'Nhận ngay 10 Thẻ Đổi Chiêu Thức vào túi (chỉ 5 xu/thẻ, tiết kiệm 50 xu so với mua lẻ 10 xu/thẻ). Mỗi thẻ thay 1 trong 4 chiêu của Pokémon bằng chiêu khác trong bộ skill của loài.' },
-  { id: 'nature_stone_10', grantId: 'nature_stone', packQty: 10, unitLabel: 'Đá Đổi Tính Cách', unitShort: 'viên', img: 'assets/shop/nature-stone.webp', tone: 'emerald', name: 'Gói 10 Đá Đổi Tính Cách', cost: 50, listCost: 100, badge: '−50%', tag: 'Gói ưu đãi', desc: 'Nhận ngay 10 Đá Đổi Tính Cách Ngẫu Nhiên vào túi (chỉ 5 xu/viên, tiết kiệm 50 xu so với mua lẻ 10 xu/viên). Đổi ngẫu nhiên sang 1 trong 25 tính cách chuẩn Pokémon (+10% / -10% chỉ số).' },
+  { id: 'exp_candy_1', img: 'assets/shop/exp-candy-s.webp', tone: 'cyan', name: 'Kẹo EXP Nhỏ (+1.000 EXP)', shortName: 'Kẹo EXP Nhỏ', subHint: '+1.000 EXP', cost: 10, tag: 'Nâng cấp', desc: 'Cộng ngay +1.000 EXP cho 1 Pokémon trong Đội hình hoặc Box.' },
+  { id: 'exp_candy_5', img: 'assets/shop/exp-candy.webp', tone: 'cyan', name: 'Kẹo EXP Vừa (+5.000 EXP)', shortName: 'Kẹo EXP Vừa', subHint: '+5.000 EXP', cost: 30, tag: 'Nâng cấp', desc: 'Cộng ngay +5.000 EXP cho 1 Pokémon trong Đội hình hoặc Box.' },
+  { id: 'exp_candy_10', img: 'assets/shop/exp-candy-l.webp', tone: 'cyan', name: 'Kẹo EXP Lớn (+10.000 EXP)', shortName: 'Kẹo EXP Lớn', subHint: '+10.000 EXP', cost: 50, tag: 'Nâng cấp', desc: 'Cộng ngay +10.000 EXP cho 1 Pokémon trong Đội hình hoặc Box.' },
+  { id: 'research_crystal_20', img: 'assets/shop/research-crystal.png', tone: 'violet', name: '20 Tinh thể Thức tỉnh', shortName: '20 Tinh thể', subHint: 'Dùng ở Nghiên cứu', cost: 10, tag: 'Nghiên cứu', isCrystal: true, crystalQty: 20, unitLabel: 'Tinh thể', researchOnly: true, desc: 'Nhận ngay +20 Tinh thể vào kho Trung tâm nghiên cứu để kết tinh Đá Mega hoặc ghép Kẹo EXP.' },
+  { id: 'nature_stone', img: 'assets/shop/nature-stone.webp', tone: 'emerald', name: 'Đá Đổi Tính Cách Ngẫu Nhiên', shortName: 'Đá Đổi Tính Cách', subHint: 'Tính cách ngẫu nhiên', cost: 10, tag: 'Tính cách', desc: 'Đổi ngẫu nhiên 1 trong 25 tính cách chuẩn Pokémon (+10% / -10% chỉ số).' },
+  { id: 'bikip_chest', img: 'assets/shop/bikip-chest.webp', tone: 'gold', name: 'Rương Mảnh Bí Kíp Ngẫu Nhiên', shortName: 'Rương Mảnh Bí Kíp', subHint: '3 mảnh ngẫu nhiên', cost: 30, tag: 'Bí kíp', chestModal: true, desc: 'Mở ra ngẫu nhiên 3 mảnh bí kíp bất kỳ với hiệu ứng mở hòm.' },
+  { id: 'move_relearn', img: 'assets/shop/move-card.webp', tone: 'blue', name: 'Thẻ Đổi Chiêu Thức', shortName: 'Thẻ Đổi Chiêu', subHint: 'Thay 1 chiêu', cost: 10, tag: 'Chiến thuật', desc: 'Mỗi thẻ thay 1 trong 4 chiêu của Pokémon: chiêu tấn công đổi sang chiêu tấn công khác, chiêu hỗ trợ đổi sang chiêu hỗ trợ khác — miễn là nằm trong bộ skill của loài (không gồm Bí kíp). Dùng thẻ trong chi tiết Pokémon → Đổi chiêu. Đổi lỗi thì không mất thẻ.' },
+  { id: 'expand_box', art: 'box', tone: 'indigo', name: 'Mở rộng +1 Box (Vĩnh viễn)', shortName: 'Thêm 1 Box', subHint: '16 ô, dùng mãi mãi', cost: 150, tag: 'Tiện ích', desc: 'Mở khóa thêm 1 Box (16 ô) vĩnh viễn trên web & live. Mặc định mở sẵn Box 1–2, tối đa 8 Box — mỗi lần mua mở thêm 1 Box. Nếu game không mở được thì tự hoàn xu.' },
+  { id: 'move_relearn_10', grantId: 'move_relearn', packQty: 10, unitLabel: 'Thẻ Đổi Chiêu', unitShort: 'thẻ', img: 'assets/shop/move-card.webp', tone: 'blue', name: 'Gói 10 Thẻ Đổi Chiêu', shortName: 'Thẻ Đổi Chiêu', subHint: '5 xu/thẻ', cost: 50, listCost: 100, badge: '−50%', tag: 'Gói ưu đãi', desc: 'Nhận ngay 10 Thẻ Đổi Chiêu Thức vào túi (chỉ 5 xu/thẻ, tiết kiệm 50 xu so với mua lẻ 10 xu/thẻ). Mỗi thẻ thay 1 trong 4 chiêu của Pokémon bằng chiêu khác trong bộ skill của loài.' },
+  { id: 'nature_stone_10', grantId: 'nature_stone', packQty: 10, unitLabel: 'Đá Đổi Tính Cách', unitShort: 'viên', img: 'assets/shop/nature-stone.webp', tone: 'emerald', name: 'Gói 10 Đá Đổi Tính Cách', shortName: 'Đá Đổi Tính Cách', subHint: '5 xu/viên', cost: 50, listCost: 100, badge: '−50%', tag: 'Gói ưu đãi', desc: 'Nhận ngay 10 Đá Đổi Tính Cách Ngẫu Nhiên vào túi (chỉ 5 xu/viên, tiết kiệm 50 xu so với mua lẻ 10 xu/viên). Đổi ngẫu nhiên sang 1 trong 25 tính cách chuẩn Pokémon (+10% / -10% chỉ số).' },
   { id: 'ball_ultra_10', ballKind: 'ultra', packQty: 10, unitLabel: 'Ultra Ball', unitShort: 'bóng', img: 'assets/shop/ultra-ball.svg', tone: 'gold', name: 'Ultra Ball (×10)', shortName: 'Ultra Ball', subHint: '1 xu/bóng', cost: 10, tag: 'Bóng bắt', desc: 'Nhận ngay 10 Ultra Ball vào kho bóng (1 xu/bóng). Tỉ lệ bắt Boss cao hơn bóng thường; dùng khi chat "bat" trên live.' },
   { id: 'ball_premier_5', ballKind: 'premier', packQty: 5, unitLabel: 'Premier Ball', unitShort: 'bóng', img: 'assets/shop/premier-ball.svg', tone: 'rose', name: 'Premier Ball (×5)', shortName: 'Premier Ball', subHint: '6 xu/bóng', cost: 30, tag: 'Bóng bắt', desc: 'Nhận ngay 5 Premier Ball (Premium Ball) vào kho bóng (6 xu/bóng). Tỉ lệ bắt Boss rất cao; dùng khi chat "bat" trên live.' },
   { id: 'ball_master_1', ballKind: 'master', packQty: 1, unitLabel: 'Master Ball', unitShort: 'bóng', img: 'assets/shop/master-ball.svg', tone: 'violet', name: 'Master Ball', shortName: 'Master Ball', subHint: 'Bắt 100%', cost: 100, tag: 'Bóng bắt', desc: 'Nhận ngay 1 Master Ball vào kho bóng. Thu phục Boss chắc chắn 100%, kể cả Pokémon Huyền thoại.' },
@@ -5733,8 +5588,8 @@ const shopPackQty = (it) => Math.max(1, n0(it?.packQty || 1));
 // Sàn trao đổi: không phải hàng bán — vào xem miễn phí, chỉ tính phí khi đăng bán.
 const SHOP_MARKETS = [
   { type: 'pokemon', art: 'trade', tone: 'emerald', name: 'Pokémon' },
-  { type: 'bikip', img: 'assets/shop/bikip-shard.webp', tone: 'gold', name: 'Mảnh Bí Kíp' },
-  { type: 'rocket_serum', img: 'assets/rocket-shadow/serum-vial.png', tone: 'rocket', name: 'Huyết Thanh R' },
+  { type: 'bikip', img: 'assets/shop/bikip-shard.webp', tone: 'gold', name: 'Mảnh bí kíp' },
+  { type: 'rocket_serum', img: 'assets/rocket-shadow/serum-vial.png', tone: 'rocket', name: 'Huyết thanh' },
 ];
 
 let currentCoins = 0;
@@ -5879,102 +5734,47 @@ function shopArtHtml(it) {
 const SHOP_MAX_QTY = { mega_stone_3h: 1, bikip_chest: 5, expand_box: 1 };
 const shopMaxQty = (it) => SHOP_MAX_QTY[it.id] ?? 99;
 const shopSel = { id: null, qty: 1, msg: '', ok: false };
-let shopCat = 'all';
 
 function applyShopCat() {
+  const market = shopCat === 'markets';
+  $('shopTitle').textContent = market ? 'Chợ' : 'Cửa hàng';
+  $('shopCatTabs').hidden = market;
   document.querySelectorAll('#shopCatTabs [data-shop-cat]').forEach((b) => {
     const on = b.dataset.shopCat === shopCat;
     b.classList.toggle('on', on);
     b.setAttribute('aria-selected', on ? 'true' : 'false');
   });
+  // data-shop-only: chỉ hiện khi mở đúng mục đó, không hiện ở "Tất cả".
   document.querySelectorAll('#tabShop [data-shop-sec]').forEach((sec) => {
-    const key = sec.dataset.shopSec;
-    const empty = (key === 'balls' && !$('shopBalls')?.childElementCount)
-      || (key === 'bundles' && !$('shopBundles')?.childElementCount);
-    // data-shop-only: chỉ hiện khi mở đúng mục đó, không hiện ở "Tất cả".
-    sec.hidden = empty || (shopCat === 'all' ? sec.hasAttribute('data-shop-only') : shopCat !== key);
+    sec.hidden = shopCat === 'all' ? sec.hasAttribute('data-shop-only') : shopCat !== sec.dataset.shopSec;
   });
+  syncSan();
   refreshMarketHistory();
 }
 
-function renderShop() {
-  const grid = $('shopGrid');
-  if (!grid) return;
-  const visibleShop = SHOP_ITEMS.filter((it) => !it.researchOnly || window.PKM_RESEARCH_ON);
-  const balls = visibleShop.filter((it) => Boolean(it.ballKind));
-  const bundles = visibleShop.filter((it) => !it.ballKind && shopPackQty(it) > 1);
-  const singles = visibleShop.filter((it) => !it.ballKind && shopPackQty(it) <= 1);
-  const ballsSec = $('shopBallsSec');
-  const ballsHost = $('shopBalls');
-  if (ballsSec && ballsHost) {
-    ballsHost.innerHTML = balls.map((it) => {
-      const pack = shopPackQty(it);
-      return `
-      <button type="button" class="shop-ball-card tone-${esc(it.tone || 'gold')}" data-shop-item="${esc(it.id)}" aria-haspopup="dialog">
-        <span class="shop-ball-art" aria-hidden="true">
-          <span class="shop-art-halo"></span>
-          <span class="shop-art-ring"></span>
-          ${shopArtHtml(it)}
-          <span class="shop-bundle-qty tnum">×${fmtNum(pack)}</span>
-        </span>
-        <span class="shop-ball-body">
-          <span class="shop-ball-name">${esc(it.shortName || it.name)}</span>
-          <span class="shop-ball-sub">${esc(it.subHint || '')}</span>
-          <span class="shop-price tnum">${SHOP_COIN_SVG}<span>${fmtNum(it.cost)} xu</span></span>
-        </span>
-      </button>`;
-    }).join('');
-    ballsSec.hidden = !balls.length;
-  }
-  const bundleSec = $('shopBundlesSec');
-  const bundleHost = $('shopBundles');
-  if (bundleSec && bundleHost) {
-    bundleSec.hidden = !bundles.length;
-    bundleHost.innerHTML = bundles.map((it) => `
-      <button type="button" class="shop-bundle tone-${esc(it.tone || 'blue')}" data-shop-item="${esc(it.id)}" aria-haspopup="dialog">
-        ${it.badge ? `<span class="shop-bundle-badge">${esc(it.badge)}</span>` : ''}
-        <span class="shop-bundle-art" aria-hidden="true">
-          <span class="shop-bundle-halo"></span>
-          <span class="shop-bundle-ring"></span>
-          <img class="shop-bundle-ghost" src="${esc(it.img)}" alt="" loading="lazy" decoding="async" draggable="false">
-          <img class="shop-bundle-img" src="${esc(it.img)}" alt="" loading="lazy" decoding="async" draggable="false">
-          <span class="shop-bundle-qty tnum">×${fmtNum(it.packQty)}</span>
-        </span>
-        <span class="shop-bundle-body">
-          <span class="shop-bundle-tag">${esc(it.tag)}</span>
-          <span class="shop-bundle-name">${esc(it.name)}</span>
-          <span class="shop-bundle-sub">${fmtNum(Math.round(it.cost / it.packQty))}\u00a0xu/${esc(it.unitShort || 'cái')} · lợi ${fmtNum(Math.max(0, n0(it.listCost) - it.cost))}\u00a0xu</span>
-          <span class="shop-bundle-price tnum">
-            ${it.listCost ? `<s>${fmtNum(it.listCost)} xu</s>` : ''}
-            <span class="shop-bundle-now">${SHOP_COIN_SVG}<b>${fmtNum(it.cost)} xu</b></span>
-          </span>
-        </span>
-      </button>`).join('');
-  }
-  const megaRemSec = getMegaRentalRemainingSec(lastProfile);
-  grid.innerHTML = singles.map((it) => {
-    const isMegaLocked = it.id === 'mega_stone_3h' && megaRemSec > 0;
-    return `
-    <button type="button" class="shop-card tone-${esc(it.tone || 'cyan')}${it.locked ? ' is-locked' : ''}" data-shop-item="${esc(it.id)}" aria-haspopup="dialog">
-      <span class="shop-tag">${esc(it.tag)}</span>
-      <span class="shop-art" aria-hidden="true">
-        <span class="shop-art-halo"></span>
-        <span class="shop-art-ring"></span>
-        ${shopArtHtml(it)}
-      </span>
-      <span class="shop-card-info">
-        <span class="shop-name">${esc(it.name)}</span>
-        <span class="shop-price tnum">${SHOP_COIN_SVG}<span>${fmtNum(it.cost)} xu</span></span>
-        ${it.locked ? '<span class="shop-state is-locked">🔒 Tạm khóa</span>' : ''}
-        ${!it.locked && isMegaLocked ? `<span class="shop-state">Đang thuê · ${esc(fmtHoursLeft(megaRemSec))}</span>` : ''}
-        ${it.id === 'expand_box' && lastProfile ? `<span class="shop-state">${boxUnlockedNow >= BOX_COUNT ? `Đã mở đủ ${BOX_COUNT}/${BOX_COUNT} Box` : `Đang mở ${boxUnlockedNow}/${BOX_COUNT} Box`}</span>` : ''}
-      </span>
+const shopCardHtml = (it) => {
+  const pack = shopPackQty(it);
+  const hint = it.locked ? 'Tạm khóa' : (it.id === 'expand_box' && lastProfile ? `Đang mở ${boxUnlockedNow}/${BOX_COUNT} Box` : it.subHint);
+  return `
+    <button type="button" class="sh tone-${esc(it.tone)}${it.locked ? ' is-locked' : ''}" data-shop-item="${esc(it.id)}" aria-haspopup="dialog">
+      <span class="sh-art" aria-hidden="true">${shopArtHtml(it)}${pack > 1 ? `<i class="sh-qty tnum">×${fmtNum(pack)}</i>` : ''}</span>
+      <span class="sh-text"><b>${esc(it.shortName || it.name)}</b><small>${esc(hint || '')}</small>
+        <em class="sh-price tnum">${SHOP_COIN_SVG}${it.listCost ? `<s>${fmtNum(it.listCost)}</s>` : ''}${fmtNum(it.cost)} xu</em></span>
+      ${it.badge ? `<i class="tg sh-off">${esc(it.badge)}</i>` : ''}
     </button>`;
-  }).join('');
+};
+
+function renderShop() {
+  if (!$('shopGrid')) return;
+  const goods = SHOP_ITEMS.filter((it) => !it.researchOnly || window.PKM_RESEARCH_ON);
+  const put = (id, list) => { $(id).innerHTML = list.map(shopCardHtml).join(''); };
+  put('shopBalls', goods.filter((it) => it.ballKind));
+  put('shopBundles', goods.filter((it) => !it.ballKind && shopPackQty(it) > 1));
+  put('shopGrid', goods.filter((it) => !it.ballKind && shopPackQty(it) <= 1));
   $('shopMarkets').innerHTML = SHOP_MARKETS.map((x) => `
-    <button type="button" class="mk-door tone-${x.tone}" data-open-market="${x.type}" aria-haspopup="dialog" aria-label="Vào sàn ${x.name}">
-      <span class="mk-door-art" aria-hidden="true">${shopArtHtml(x)}</span>
-      <span class="mk-door-text"><b>${x.name}</b><span>Vào sàn ›</span></span>
+    <button type="button" class="sh is-door tone-${x.tone}" data-open-market="${x.type}" aria-haspopup="dialog">
+      <span class="sh-art" aria-hidden="true">${shopArtHtml(x)}</span>
+      <span class="sh-text"><b>${x.name}</b><em class="sh-go">Vào chợ</em></span>
     </button>`).join('');
   applyShopCat();
 }
@@ -6009,44 +5809,33 @@ function renderShopItemDialog() {
   const noteHtml = max === 1
     ? (it.id === 'mega_stone_3h'
       ? `<p class="sid-note">${megaRem > 0 ? `Gói hiện tại còn ${esc(fmtHoursLeft(megaRem))} — chỉ mua được gói mới khi hết giờ.` : 'Mỗi lần mua 1 gói (3 giờ online live).'}</p>`
-      : (it.id === 'expand_box'
-        ? `<p class="sid-note">Mỗi lần mua mở khóa vĩnh viễn +1 Box (16 ô), tối đa ${BOX_COUNT} Box.</p>`
-        : ''))
+      : '')
     : '';
+  const owned = it.isCrystal ? `Kho Nghiên cứu: <b id="sidOwned" class="tnum">${fmtSamples(rsState.data?.sampleCent || 0)}</b> Tinh thể`
+    : it.ballKind ? (lastProfile ? `Đang có <b id="sidOwned" class="tnum">${fmtNum(ballCount(it.ballKind))}</b> ${esc(it.unitLabel || '')}` : '')
+      : (walletReady && it.id !== 'expand_box' ? `Đang có <b id="sidOwned" class="tnum">${fmtNum(walletItemCount(gid))}</b>` : '');
+  const unit = it.isCrystal ? `/ ${fmtNum(it.crystalQty)} Tinh thể` : (pack > 1 ? `/ gói ${fmtNum(pack)} ${esc(it.unitShort || 'cái')}` : (it.ballKind ? '/ 1 bóng' : ''));
+  const chests = walletReady && it.id === 'bikip_chest' ? walletItemCount('bikip_chest') : 0;
   host.innerHTML = `
     <div class="sid tone-${esc(it.tone || 'cyan')}">
-      <button type="button" class="sid-close" data-sid-close aria-label="Đóng">
-        <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-      </button>
+      <button type="button" class="gd-x" data-sid-close aria-label="Đóng"></button>
       <div class="sid-hero">
-        <span class="shop-art sid-art" aria-hidden="true">
-          <span class="shop-art-halo"></span>
-          <span class="shop-art-ring"></span>
-          ${shopArtHtml(it)}
-          ${pack > 1 ? `<span class="shop-bundle-qty tnum">×${fmtNum(pack)}</span>` : ''}
-        </span>
-        <div class="sid-hero-text">
-          <span class="shop-tag">${esc(it.tag)}</span>
-          <h2 class="sid-name">${esc(it.name)}</h2>
-          <span class="shop-price tnum">${it.listCost ? `<s class="sid-list-price">${fmtNum(it.listCost)}\u00a0xu</s>` : ''}<span class="sid-price-now">${SHOP_COIN_SVG}<span>${fmtNum(it.cost)}\u00a0xu</span></span><small>${it.isCrystal ? `/ ${fmtNum(it.crystalQty)} Tinh thể` : (it.ballKind ? (pack > 1 ? `/ gói ${pack} bóng` : '/ 1 bóng') : (pack > 1 ? '/ gói' : '/ 1 vật phẩm'))}</small>${it.badge ? `<span class="sid-off">${esc(it.badge)}</span>` : ''}</span>
-          ${it.isCrystal ? `<span class="sid-owned">Kho Nghiên cứu: <b id="sidOwned" class="tnum">${fmtSamples(rsState.data?.sampleCent || 0)}</b> Tinh thể</span>` : ''}
-          ${!it.isCrystal && it.ballKind && lastProfile ? `<span class="sid-owned">Trong kho bóng: <b id="sidOwned" class="tnum">${fmtNum(ballCount(it.ballKind))}</b> ${esc(it.unitLabel || '')}</span>` : ''}
-          ${!it.isCrystal && !it.ballKind && walletReady ? `<span class="sid-owned">Trong túi: <b id="sidOwned" class="tnum">${fmtNum(walletItemCount(gid))}</b>${pack > 1 ? ` ${esc(it.unitLabel || '')}` : ''}</span>` : ''}
-        </div>
+        <span class="sid-art" aria-hidden="true">${shopArtHtml(it)}${pack > 1 ? `<i class="sh-qty tnum">×${fmtNum(pack)}</i>` : ''}</span>
+        <h2 class="sid-name">${esc(it.name)}</h2>
+        <span class="sid-price tnum">${SHOP_COIN_SVG}${it.listCost ? `<s>${fmtNum(it.listCost)}</s>` : ''}<b>${fmtNum(it.cost)} xu</b><small>${unit}</small></span>
+        ${owned ? `<span class="sid-owned">${owned}</span>` : ''}
       </div>
       <p class="sid-desc">${esc(it.desc)}</p>
-      ${qtyHtml}
+      ${!it.isCrystal && !it.ballKind && (EXP_CANDY_IDS.includes(gid) || gid === 'nature_stone') ? '<p class="sid-note">Dùng ở Túi đồ, hoặc mở 1 Pokémon rồi bấm Tăng EXP, Đổi tính cách.</p>' : ''}
       ${noteHtml}
+      ${qtyHtml}
       <div class="sid-sum" id="sidSum"></div>
       <div class="sid-actions">
         <button type="button" class="sid-buy" id="sidBuy" data-sid-buy></button>
         ${it.isCrystal && window.PKM_RESEARCH_ON ? '<button type="button" class="sid-use" data-sid-go-research>Mở Nghiên cứu</button>' : ''}
-        ${it.ballKind ? '<button type="button" class="sid-use" data-sid-go-bag-ball>Mở Túi đồ → Bóng</button>' : ''}
-        ${walletReady && it.id === 'bikip_chest' && walletItemCount('bikip_chest') > 0 ? `<button type="button" class="sid-use" data-sid-open-chest>Mở rương (còn ${fmtNum(walletItemCount('bikip_chest'))})</button>` : ''}
+        ${it.ballKind ? '<button type="button" class="sid-use" data-sid-go-bag-ball>Chọn bóng để ném</button>' : ''}
+        ${chests > 0 ? `<button type="button" class="sid-use" data-sid-open-chest>Mở rương (còn ${fmtNum(chests)})</button>` : ''}
       </div>
-      ${it.isCrystal ? '<p class="sid-note">Cách dùng: vào Trung tâm nghiên cứu để kết tinh Đá Mega hoặc ghép Kẹo EXP.</p>' : ''}
-      ${it.ballKind ? '<p class="sid-note">Cách dùng: vào Túi đồ → Bóng để chọn loại bóng ưu tiên ném khi chat "bat" trên live.</p>' : ''}
-      ${!it.isCrystal && !it.ballKind && walletReady && (EXP_CANDY_IDS.includes(gid) || gid === 'nature_stone') ? '<p class="sid-note">Cách dùng: mở chi tiết 1 Pokémon (Đội hình / Box) → bấm Tăng EXP hoặc Đổi tính cách.</p>' : ''}
       <p class="msg sid-msg" id="sidMsg" role="status"></p>
     </div>`;
   updateShopItemTotals();
@@ -7084,14 +6873,13 @@ function renderMarketDialog() {
   if (!host) return;
   if (!walletReady || !myId) {
     host.innerHTML = `
-      <div class="mkt-head"><div><h2>Chợ Trao Đổi</h2></div>
-        <button type="button" class="ghost btn-sm" data-mkt-close aria-label="Đóng">✕</button></div>
-      <p class="muted mkt-empty">Đăng nhập tài khoản đã gắn ID TikTok để mua bán trên chợ.</p>`;
+      <div class="mk-head"><h2 class="san-title">Chợ</h2><button type="button" class="gd-x" data-mkt-close aria-label="Đóng"></button></div>
+      <p class="san-empty">Đăng nhập tài khoản đã gắn ID TikTok để mua bán trên chợ.</p>`;
     return;
   }
   const isPkm = marketState.type === 'pokemon';
   const isSerum = marketState.type === 'rocket_serum';
-  const title = isPkm ? 'Chợ Trao Đổi Pokémon' : (isSerum ? 'Chợ Trao Đổi Huyết Thanh Rocket' : 'Chợ Trao Đổi Mảnh Bí Kíp');
+  const title = isPkm ? 'Chợ Pokémon' : (isSerum ? 'Chợ Huyết thanh' : 'Chợ Mảnh bí kíp');
   const items = getMarketInventory(marketState.type);
   // Chưa chọn gì thì trỏ sẵn món đầu. Món đã chọn mà vừa rời kho thì KHÔNG tự nhảy sang món khác (dễ bán nhầm), phải chọn lại.
   if (!marketState.selectedKey) marketState.selectedKey = items[0]?.key || '';
@@ -7109,14 +6897,13 @@ function renderMarketDialog() {
   if (marketState.sort === 'price_asc') filtered = filtered.slice().sort((a, b) => a.price - b.price);
   else if (marketState.sort === 'price_desc') filtered = filtered.slice().sort((a, b) => b.price - a.price);
 
-  const coinSvg = '<svg class="coin-svg-sm" viewBox="0 0 20 20" width="12" height="12" aria-hidden="true"><circle cx="10" cy="10" r="7.5" fill="#f59e0b" stroke="#b45309" stroke-width="1.5"/><circle cx="10" cy="10" r="4.5" fill="none" stroke="#fef3c7" stroke-width="1.2"/></svg>';
   const cellName = (name) => String(name || '').replace(/^Mảnh\s+/i, '');
   const picked = filtered.find((l) => l.id === marketState.pickId) || null;
 
   const boardBody = `
-    <div class="mkt-toolbar">
-      <input id="mktSearch" class="tool-search" type="search" value="${esc(marketState.query)}" placeholder="Tìm tên / @người bán" aria-label="Tìm trong chợ">
-      <select id="mktFilter" class="tool-select" aria-label="Lọc"${isSerum ? ' hidden' : ''}>
+    <div class="cx-tools mk-tools">
+      <input id="mktSearch" class="tool-search" type="search" value="${esc(marketState.query)}" placeholder="Tìm tên, @ID" aria-label="Tìm trong chợ">
+      <select id="mktFilter" class="tool-select" aria-label="Lọc"${isSerum || marketState.filter === 'mine' ? ' hidden' : ''}>
         <option value="all"${marketState.filter === 'all' ? ' selected' : ''}>Tất cả</option>
         <option value="special"${marketState.filter === 'special' ? ' selected' : ''}>${isPkm ? 'Shiny' : 'Huyền thoại'}</option>
       </select>
@@ -7140,36 +6927,43 @@ function renderMarketDialog() {
               ${tag}
               <img ${stallImgAttr(l)} alt="" loading="lazy">
               <b>${esc(cellName(l.name))}</b>
-              <span class="mkt-cell-price tnum">${coinSvg}${fmtNum(l.price)}</span>
+              <span class="mkt-cell-price tnum">${SHOP_COIN_SVG}${fmtNum(l.price)}</span>
             </button>`;
         }).join('')}
       </div>
-` : `<p class="muted mkt-empty">${marketRemote.error ? esc(marketRemote.error)
+` : `<p class="san-empty">${marketRemote.error ? esc(marketRemote.error)
     : (!marketRemote.loaded ? 'Đang tải chợ…'
-      : (marketState.filter === 'mine' ? 'Bạn chưa có gian hàng hay giao dịch nào.' : 'Chưa có gian hàng nào khớp bộ lọc.'))}</p>`}
+      : (marketState.filter === 'mine' ? 'Bạn chưa bán hay mua món nào.' : (q || marketState.filter !== 'all' ? 'Không có món nào khớp.' : 'Chưa ai bán món nào.')))}</p>`}
   `;
 
   const popMsg = marketState.error || marketState.okMsg;
+  // Thẻ chi tiết: đầu màu theo hệ, giá nằm ngay trên nút Mua.
+  const popTone = !picked ? '' : (picked.type === 'pokemon' ? toneType(picked.mon?.types) : (picked.type === 'bikip' ? BIKIP[picked.move]?.t : 'poison'));
+  const popThing = !picked ? '' : (picked.type === 'pokemon' ? 'Pokémon' : (picked.type === 'rocket_serum' ? 'Ống huyết thanh' : 'Mảnh bí kíp'));
   const popHtml = marketState.tab === 'board' && picked ? `
     <div class="mkt-pop" data-mkt-pop-bg>
-      <div class="mkt-pop-card${picked.isShiny || picked.legendary ? ' is-rare' : ''}" role="dialog" aria-label="${esc(picked.name)}">
-        <button type="button" class="ghost btn-sm mkt-pop-x" data-mkt-pop-close aria-label="Đóng">✕</button>
-        <div class="mkt-pop-stage"><img ${stallImgAttr(picked)} alt=""></div>
-        <strong class="mkt-pop-name">${esc(picked.name)}${picked.isShiny ? ' <em>✦ Shiny</em>' : (picked.legendary ? ' <em>★ Huyền thoại</em>' : '')}</strong>
-        <div class="mkt-pop-detail">${picked.type === 'bikip' ? marketBikipDetailHtml(picked.move) : (picked.type === 'pokemon' ? marketMonDetailHtml(picked) : marketDetailHtml(picked.sub))}</div>
-        ${picked.type === 'bikip' ? `<div class="mkt-pop-qty">Số lượng: <b>${Math.max(1, n0(picked.qty))} mảnh</b></div>` : ''}
-        ${picked.type === 'rocket_serum' ? '<div class="mkt-pop-qty">Số lượng: <b>1 ống</b></div>' : ''}
-        <div class="mkt-pop-seller">${picked.isMine ? `<b class="is-mine">${picked.type === 'pokemon' ? 'Pokémon' : (picked.type === 'rocket_serum' ? 'Ống huyết thanh' : 'Mảnh bí kíp')} của bạn${picked.status === 'active' && picked.expiresAt > Date.now() ? ' · đang rao bán' : ''}</b>` : `Người bán: <b>${esc(picked.sellerName || picked.seller)}</b>`}${!picked.isMine && picked.sellerName && picked.sellerName !== picked.seller ? ` <span class="muted">@${esc(picked.seller)}</span>` : ''}</div>
-        <div class="mkt-pop-time${picked.status === 'active' ? '' : ' is-status'}">${esc(marketStatusLine(picked))}</div>
-        <div class="mkt-pop-price tnum">${coinSvg} ${fmtNum(picked.price)} xu</div>
-        ${popMsg ? `<p class="msg${marketState.okMsg ? ' ok' : ''}" role="alert">${esc(popMsg)}</p>` : ''}
-        ${picked.status !== 'active' ? ''
-          : picked.isMine
-            ? `<button type="button" class="btn-block mkt-recall" data-mkt-cancel="${esc(picked.id)}"${marketBusy ? ' disabled' : ''}>Thu hồi, không bán nữa</button>
-              <div class="mkt-recall-note">${picked.feeOnSale ? `Thu hồi không mất phí. Bán được thì bạn nhận ${fmtNum(picked.price - picked.fee)} xu (trừ ${picked.fee} xu phí).` : `Phí đăng ${picked.fee} xu đã trả khi đăng bán, thu hồi không được hoàn.`}</div>`
-            : (picked.type === 'bikip' && bikipAlreadyUnlocked(picked.move)
-              ? '<button type="button" class="ghost btn-block" disabled>Bạn đã mở khóa bí kíp này</button>'
-              : `<button type="button" class="primary btn-block" data-mkt-buy="${esc(picked.id)}"${marketBusy ? ' disabled' : ''}>Mua ngay · ${fmtNum(picked.price)} xu</button>`)}
+      <div class="mkt-pop-card" style="${toneCss(popTone)}" role="dialog" aria-label="${esc(picked.name)}">
+        <button type="button" class="gd-x" data-mkt-pop-close aria-label="Đóng"></button>
+        <div class="mkt-pop-top">
+          <img ${stallImgAttr(picked)} alt="">
+          <strong class="mkt-pop-name">${esc(picked.name)}</strong>
+          ${picked.isShiny ? '<em class="tg is-shiny">Shiny</em>' : (picked.legendary ? '<em class="tg is-star">Huyền thoại</em>' : '')}
+        </div>
+        <div class="mkt-pop-body">
+          ${picked.type === 'bikip' ? marketBikipDetailHtml(picked.move) : (picked.type === 'pokemon' ? marketMonDetailHtml(picked) : marketDetailHtml(picked.sub))}
+          ${picked.type === 'pokemon' ? '' : `<p>Số lượng: <b>1 ${picked.type === 'bikip' ? 'mảnh' : 'ống'}</b></p>`}
+          <p>${picked.isMine ? `<b>${popThing} của bạn</b>` : `Người bán: <b>${esc(picked.sellerName || picked.seller)}</b>${picked.sellerName && picked.sellerName !== picked.seller ? ` @${esc(picked.seller)}` : ''}`}</p>
+          <p>${esc(marketStatusLine(picked))}</p>
+          ${picked.status !== 'active' || picked.isMine ? `<p class="mkt-pop-price tnum">${SHOP_COIN_SVG}${fmtNum(picked.price)} xu</p>` : ''}
+          ${popMsg ? `<p class="msg${marketState.okMsg ? ' ok' : ''}" role="alert">${esc(popMsg)}</p>` : ''}
+          ${picked.status !== 'active' ? ''
+            : picked.isMine
+              ? `<button type="button" class="sid-use mkt-recall" data-mkt-cancel="${esc(picked.id)}"${marketBusy ? ' disabled' : ''}>Thu hồi, không bán nữa</button>
+                <p class="mkt-small">${picked.feeOnSale ? `Thu hồi không mất phí. Bán được thì bạn nhận ${fmtNum(picked.price - picked.fee)} xu (trừ ${picked.fee} xu phí).` : `Phí đăng ${picked.fee} xu đã trả khi đăng bán, thu hồi không được hoàn.`}</p>`
+              : (picked.type === 'bikip' && bikipAlreadyUnlocked(picked.move)
+                ? '<button type="button" class="sid-buy" disabled>Bạn đã mở khóa bí kíp này</button>'
+                : `<button type="button" class="sid-buy" data-mkt-buy="${esc(picked.id)}"${marketBusy ? ' disabled' : ''}>Mua · ${fmtNum(picked.price)} xu</button>`)}
+        </div>
       </div>
     </div>` : '';
 
@@ -7188,37 +6982,36 @@ function renderMarketDialog() {
     </div>
     <div class="mkt-sell-box">
       <div class="mkt-sell-head">
-        <span>Bán: <strong>${esc(selected?.name || 'chưa chọn')}</strong>${!isPkm && selected ? ` <span class="muted">× 1 ${isSerum ? 'ống' : 'mảnh'}</span>` : ''}</span>
-        <span class="muted">Bán được nhận: <strong id="mktNetRecv"${priceOk ? '' : ' style="color:var(--bad-muted)"'}>${priceOk ? `${fmtNum(price - MARKET_FEE_COINS)} xu` : `Giá tối thiểu ${MARKET_MIN_PRICE} xu`}</strong></span>
+        <strong>${esc(selected?.name || 'Chọn 1 món ở trên')}${!isPkm && selected ? ` × 1 ${isSerum ? 'ống' : 'mảnh'}` : ''}</strong>
+        <span>Bạn nhận <b id="mktNetRecv" class="${priceOk ? '' : 'is-low'}">${priceOk ? `${fmtNum(price - MARKET_FEE_COINS)} xu` : `giá từ ${MARKET_MIN_PRICE} xu`}</b></span>
       </div>
       ${selected ? `<div class="mkt-sell-detail">${isPkm ? marketMonDetailHtml(selected) : (isSerum ? marketDetailHtml(selected.sub) : marketBikipDetailHtml(selected.move))}</div>` : ''}
       ${msgHtml}
       <div class="mkt-sell-row">
         <input id="mktPriceInput" class="tool-search tnum" type="number" inputmode="numeric" min="${MARKET_MIN_PRICE}" step="1" value="${esc(marketState.price)}" aria-label="Giá bán (xu)" placeholder="Giá ≥ ${MARKET_MIN_PRICE} xu">
-        <button type="button" class="primary btn-sm" id="btnMktListSubmit"${marketBusy ? ' disabled' : ''}>Đăng bán miễn phí</button>
+        <button type="button" class="sid-buy" id="btnMktListSubmit"${marketBusy ? ' disabled' : ''}>Đăng bán miễn phí</button>
       </div>
-      <div class="mkt-sell-note">Đăng miễn phí, bán được mới trừ ${MARKET_FEE_COINS} xu. ${isPkm ? 'Pokémon rời Box trong lúc rao bán nhưng vẫn giữ 1 ô' : `${isSerum ? 'Ống huyết thanh' : 'Mảnh'} rời kho trong lúc rao bán`}; sau ${MARKET_LISTING_DAYS} ngày chưa bán thì tự trở về, không mất phí.</div>
-    </div>` : `<p class="muted mkt-empty">${isPkm
-      ? 'Box chưa có Pokémon nào để bán (chỉ bán Pokémon trong Box — chuyển từ Túi vào Box bằng lệnh "xep" trên live).'
+      <p class="mkt-small">Bán được mới trừ ${MARKET_FEE_COINS} xu. ${isPkm ? 'Trong lúc rao, Pokémon rời Box nhưng vẫn giữ 1 ô.' : `Trong lúc rao, ${isSerum ? 'ống' : 'mảnh'} rời kho.`} Sau ${MARKET_LISTING_DAYS} ngày chưa ai mua thì tự về, không mất phí.</p>
+    </div>` : `<p class="san-empty">${isPkm
+      ? 'Chỉ bán được Pokémon trong Box, mà Box của bạn đang trống. Vào Đội hình, bấm Xếp PKM để chuyển Pokémon sang Box.'
       : (isSerum
-          ? 'Bạn chưa có ống huyết thanh nào để bán (trở thành người hạ gục boss cuối cùng ở Boss Rocket trên live để nhận ống).'
-          : 'Chưa có mảnh bí kíp nào bán được (bán được mảnh đang gom và mảnh thừa của bí kíp đã mở khóa).')}</p>`;
+          ? 'Bạn chưa có ống huyết thanh nào. Ra đòn cuối hạ Boss Rocket trên live để nhận ống.'
+          : 'Bạn chưa có mảnh bí kíp nào để bán. Bán được mảnh đang gom, và mảnh thừa của bí kíp đã mở khóa.')}</p>`;
 
   const oldCells = host.querySelector('.mkt-cells');
   const oldTop = oldCells && host.dataset.tab === marketState.tab ? oldCells.scrollTop : 0;
+  const tab = marketState.tab === 'sell' ? 'sell' : (marketState.filter === 'mine' ? 'mine' : 'board');
+  const tabBtn = (key, attr, label) => `<button type="button" role="tab" aria-selected="${tab === key}" class="${tab === key ? 'on' : ''}" ${attr}>${label}</button>`;
   host.innerHTML = `
-    <div class="mkt-head">
-      <div>
-        <h2>${esc(title)}</h2>
-        <div class="mkt-rules">Đăng miễn phí · Bán được trừ ${MARKET_FEE_COINS} xu · Giá tối thiểu ${MARKET_MIN_PRICE} xu · Tối đa ${MARKET_LISTING_DAYS} ngày</div>
-      </div>
-      <button type="button" class="ghost btn-sm" data-mkt-close aria-label="Đóng">✕</button>
+    <div class="mk-head">
+      <h2 class="san-title">${title}</h2>
+      <span class="mk-coins tnum">${SHOP_COIN_SVG}${fmtNum(currentCoins)}</span>
+      <button type="button" class="gd-x" data-mkt-close aria-label="Đóng"></button>
     </div>
-    <div class="mkt-promo-banner" role="note">🎉 <b>Đăng bán miễn phí</b> — bán được mới trừ <b>${MARKET_FEE_COINS} xu</b>!</div>
-    <div class="mkt-tabs" role="tablist">
-      <button type="button" class="fchip${marketState.tab === 'board' && marketState.filter !== 'mine' ? ' on' : ''}" data-mkt-tab="board">Đang bán (${allListings.length})</button>
-      <button type="button" class="fchip${marketState.tab === 'board' && marketState.filter === 'mine' ? ' on' : ''}" data-mkt-mine>Của tôi (${myListings.length})</button>
-      <button type="button" class="fchip${marketState.tab === 'sell' ? ' on' : ''}" data-mkt-tab="sell">+ Đăng bán (${items.length})</button>
+    <div class="cx-tabs mk-tabs" role="tablist">
+      ${tabBtn('board', 'data-mkt-tab="board"', `Đang bán (${allListings.length})`)}
+      ${tabBtn('mine', 'data-mkt-mine', `Của tôi (${myListings.length})`)}
+      ${tabBtn('sell', 'data-mkt-tab="sell"', 'Đăng bán')}
     </div>
     ${marketState.tab === 'board' ? boardBody : sellBody}
     ${marketState.tab === 'sell' && items.length ? '' : msgHtml}
@@ -7265,8 +7058,8 @@ $('marketDialog')?.addEventListener('input', (e) => {
   const ok = price >= MARKET_MIN_PRICE;
   const netEl = $('mktNetRecv');
   if (netEl) {
-    netEl.textContent = ok ? `${fmtNum(price - MARKET_FEE_COINS)} xu` : `Giá tối thiểu ${MARKET_MIN_PRICE} xu`;
-    netEl.style.color = ok ? 'var(--ok-muted)' : 'var(--bad-muted)';
+    netEl.textContent = ok ? `${fmtNum(price - MARKET_FEE_COINS)} xu` : `giá từ ${MARKET_MIN_PRICE} xu`;
+    netEl.classList.toggle('is-low', !ok);
   }
 });
 
@@ -7465,19 +7258,18 @@ function marketHistWait(l) {
 
 function marketHistRowHtml(l) {
   const who = (tid, name) => `<button type="button" class="mkh-id" data-mkh-tid="${esc(tid)}" title="${esc(name)} · xem mọi giao dịch của @${esc(tid)}">@${esc(tid)}</button>`;
-  const mine = l.isMine || l.isBought;
   return `
-    <li class="mkh-row${l.isShiny || l.legendary ? ' is-rare' : ''}${mine ? ' is-mine' : ''}">
-      <img class="mkh-art" ${stallImgAttr(l)} alt="" loading="lazy">
+    <li class="mkh-row${l.isMine || l.isBought ? ' is-mine' : ''}">
+      <img ${stallImgAttr(l)} alt="" loading="lazy">
       <div class="mkh-main">
-        <div class="mkh-name"><b>${esc(l.name)}</b>${l.isShiny ? ' <em>✦ Shiny</em>' : (l.legendary ? ' <em>★ Huyền thoại</em>' : '')}</div>
-        ${l.sub ? `<div class="mkh-sub">${esc(l.sub)}</div>` : ''}
-        <div class="mkh-who">${who(l.seller, l.sellerName)} <span>bán cho</span> ${who(l.buyer, l.buyerName)}</div>
+        <b>${esc(l.name)}${l.isShiny ? ' <em class="tg is-shiny">Shiny</em>' : (l.legendary ? ' <em class="tg is-star">Huyền thoại</em>' : '')}</b>
+        ${l.sub ? `<small>${esc(l.sub)}</small>` : ''}
+        <small>${who(l.seller, l.sellerName)} bán cho ${who(l.buyer, l.buyerName)}</small>
       </div>
-      <div class="mkh-side">
-        <b class="tnum">${fmtNum(l.price)} xu</b>
-        <span class="tnum">${esc(marketHistTime(l.soldAt))}</span>
-        <span class="tnum">${esc(marketHistWait(l))}</span>
+      <div class="mkh-side tnum">
+        <b>${fmtNum(l.price)} xu</b>
+        <small>${esc(marketHistTime(l.soldAt))}</small>
+        <small>${esc(marketHistWait(l))}</small>
       </div>
     </li>`;
 }
@@ -7490,15 +7282,15 @@ function renderMarketHistory() {
   if (person) {
     person.hidden = !tid;
     person.innerHTML = tid
-      ? `<span>Giao dịch của <b>@${esc(tid)}</b></span><button type="button" class="ghost btn-sm" data-mkh-clear>Xem tất cả</button>`
+      ? `<span>Giao dịch của <b>@${esc(tid)}</b></span><button type="button" class="san-btn is-white" data-mkh-clear>Xem tất cả</button>`
       : '';
   }
   const empty = tid || marketHist.kind || marketHist.query ? 'Không có giao dịch nào khớp.' : 'Chưa có giao dịch nào.';
   const html = `
     ${rows.length ? `<ul class="mkh-list">${rows.map(marketHistRowHtml).join('')}</ul>` : ''}
-    ${!rows.length && !error ? `<p class="muted mkt-empty">${loaded ? empty : 'Đang tải lịch sử…'}</p>` : ''}
+    ${!rows.length && !error ? `<p class="san-empty">${loaded ? empty : 'Đang tải lịch sử…'}</p>` : ''}
     ${error ? `<p class="msg" role="alert">${esc(error)}</p>` : ''}
-    ${rows.length && more ? `<button type="button" class="ghost btn-block" data-mkh-more${loading === 'older' ? ' disabled' : ''}>${loading === 'older' ? 'Đang tải…' : 'Xem giao dịch cũ hơn'}</button>` : ''}`;
+    ${rows.length && more ? `<button type="button" class="san-btn mkh-more" data-mkh-more${loading === 'older' ? ' disabled' : ''}>${loading === 'older' ? 'Đang tải…' : 'Xem giao dịch cũ hơn'}</button>` : ''}`;
   if (host.dataset.sig === html) return; // tự làm mới mà không có gì mới → không vẽ lại
   host.dataset.sig = html;
   host.innerHTML = html;
@@ -7983,16 +7775,11 @@ function renderBagDialog() {
     const blockedCount = have > 0 ? allMons.filter((m) => Number(m.dexId) === rx.dexId && (m.formKey || m.isShiny)).length : 0;
     host.innerHTML = `
       <div class="sid tone-rocket">
-        <button type="button" class="sid-close" data-bag-close aria-label="Đóng">
-          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-        </button>
+        <button type="button" class="gd-x" data-bag-close aria-label="Đóng"></button>
         <div class="sid-hero">
-          <span class="shop-art sid-art" aria-hidden="true"><span class="shop-art-halo"></span><span class="shop-art-ring"></span>${shopArtHtml({ img: rx.machineIcon })}</span>
-          <div class="sid-hero-text">
-            <span class="shop-tag">${esc(rx.code)} · Project RX</span>
-            <h2 class="sid-name">${esc(rx.machineName)}</h2>
-            <span class="sid-owned">Đang có: <b class="tnum">${fmtNum(have)}</b> máy</span>
-          </div>
+          <span class="sid-art" aria-hidden="true">${shopArtHtml({ img: rx.machineIcon })}</span>
+          <h2 class="sid-name">${esc(rx.machineName)}</h2>
+          <span class="sid-owned">Đang có <b class="tnum">${fmtNum(have)}</b> máy</span>
         </div>
         <p class="sid-desc">Biến đổi vĩnh viễn 1 <b>${esc(rx.baseName)} thường</b> thành <b>${esc(rx.nameVi)}</b>. Giữ nguyên Level, EXP, Sao trùng sinh và Bí kíp. Không áp dụng cho Pokémon Shiny; sau khi hóa không thể Tiến hóa Mega.</p>
         ${rocketUi.msg ? `<p class="rx-bag-msg${rocketUi.ok ? ' is-ok' : ''}" role="status">${esc(rocketUi.msg)}</p>` : ''}
@@ -8018,16 +7805,11 @@ function renderBagDialog() {
   const top = host.querySelector('.bag-mons')?.scrollTop || 0;
   host.innerHTML = `
     <div class="sid tone-${it.tone}">
-      <button type="button" class="sid-close" data-bag-close aria-label="Đóng">
-        <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-      </button>
+      <button type="button" class="gd-x" data-bag-close aria-label="Đóng"></button>
       <div class="sid-hero">
-        <span class="shop-art sid-art" aria-hidden="true"><span class="shop-art-halo"></span><span class="shop-art-ring"></span>${shopArtHtml(it)}</span>
-        <div class="sid-hero-text">
-          <span class="shop-tag">${esc(it.tag)}</span>
-          <h2 class="sid-name">${esc(it.name)}</h2>
-          <span class="sid-owned">Đang có: <b class="tnum">${fmtNum(have)}</b></span>
-        </div>
+        <span class="sid-art" aria-hidden="true">${shopArtHtml(it)}</span>
+        <h2 class="sid-name">${esc(it.name)}</h2>
+        <span class="sid-owned">Đang có <b class="tnum">${fmtNum(have)}</b></span>
       </div>
       <p class="sid-desc">${esc(it.desc)}</p>
       ${use && itemUse.msg && itemUse.item === it.id ? `<p class="d-item-msg is-${esc(itemUse.tone || 'wait')}" role="status">${esc(itemUse.msg)}</p>${itemUseExpHtml()}` : ''}

@@ -585,42 +585,8 @@ main {
 /* ============================================================================
  * Compact Profile Hero — Trainer Passport
  * ========================================================================== */
-.profile-hero {
-  position: relative;
-  background: var(--surface-1);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--highlight), var(--shadow-sm);
-  overflow: hidden;
-}
-.profile-hero::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: radial-gradient(460px 180px at 92% 0%, var(--hero-tint, rgba(234, 182, 77, 0.08)), transparent 72%);
-}
-.profile-hero > * { position: relative; z-index: 1; }
-
-.hero-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px 14px;
-  flex-wrap: wrap;
-}
-
-.hero-id {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex: 1;
-  min-width: 220px;
-}
 
 /* Avatar rank frame — exact --rf-cx/--rf-cy/--rf-d geometry preserved */
-.pframe { flex: none; }
 .rank-avatar-wrap { position: relative; width: 76px; height: 76px; }
 .rank-avatar-core {
   position: absolute;
@@ -649,166 +615,9 @@ main {
   filter: drop-shadow(0 3px 8px rgba(0, 0, 0, .55));
 }
 
-.ph-main { flex: 1; min-width: 0; }
-.ph-title-row {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 5px 8px;
-}
-.ph-main h1 {
-  margin: 0;
-  font-size: 18px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  line-height: 1.2;
-}
-.handle { color: var(--muted); font-size: 12px; margin-top: 2px; }
-
-.live-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.035);
-  border: 1px solid var(--line);
-  color: var(--muted);
-  font-size: 10.5px;
-  white-space: nowrap;
-}
-
-.hero-balls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-  margin-top: 6px;
-}
-.hero-balls:empty { display: none; }
-.ball-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: var(--surface-2);
-  border: 1px solid var(--line);
-  font-size: 11px;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
-.ball-chip b { color: var(--text); font-weight: 600; }
-.ball-chip::before { content: ""; width: 6px; height: 6px; border-radius: 50%; flex: none; }
-.ball-chip.ball-premier::before { background: #e5e7eb; box-shadow: inset 0 0 0 1.5px #d9534f; }
-.ball-chip.ball-ultra::before { background: #eab64d; }
-.ball-chip.ball-master::before { background: #a87be6; }
-
 /* Weekly Rank Card inside Hero */
-.rank-now {
-  min-width: 240px;
-  max-width: 295px;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: 11px;
-  background: var(--surface-2);
-  box-shadow: var(--highlight);
-}
-.rn-top { display: flex; align-items: center; gap: 9px; }
-.rn-medal-box {
-  width: 36px;
-  height: 36px;
-  border-radius: 9px;
-  background: var(--surface-1);
-  border: 1px solid var(--line);
-  display: grid;
-  place-items: center;
-  flex: none;
-}
-.rn-medal { width: 28px; height: 28px; filter: drop-shadow(0 2px 5px rgba(0, 0, 0, .5)); }
-.rn-head-meta { flex: 1; min-width: 0; }
-.rn-tier-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-.rn-tier { font-weight: 700; font-size: 13.5px; color: var(--rk-c2); line-height: 1.2; }
-.rn-place {
-  font: 600 10.5px/1 var(--font-mono);
-  padding: 3px 7px;
-  border-radius: 999px;
-  background: var(--surface-1);
-  border: 1px solid var(--line-strong);
-  color: var(--text);
-}
-.rn-pts { color: var(--muted); font-size: 11.5px; margin-top: 2px; font-variant-numeric: tabular-nums; }
-.rn-pts b { color: var(--text); font-weight: 700; font-size: 13px; }
-
-.rn-wld-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  font-size: 11px;
-  color: var(--muted);
-  margin: 7px 0 4px;
-  font-variant-numeric: tabular-nums;
-}
-.rn-wld-row .w-ok { color: var(--ok-muted); }
-.rn-wld-row .w-bad { color: var(--bad-muted); }
-.rn-wr { font-weight: 600; color: var(--text-2); }
-
-.wld-bar {
-  display: flex;
-  height: 3px;
-  border-radius: 999px;
-  overflow: hidden;
-  gap: 2px;
-  margin-bottom: 6px;
-  background: rgba(255, 255, 255, 0.06);
-}
-.wld-bar span { height: 100%; border-radius: 999px; }
-.wld-bar .seg-w { background: var(--ok); opacity: .78; }
-.wld-bar .seg-d { background: #8f96a8; opacity: .55; }
-.wld-bar .seg-l { background: var(--bad); opacity: .72; }
-
-.rn-next { font-size: 10.5px; color: var(--muted); margin-top: 5px; line-height: 1.35; }
 
 /* 4-Metric KPI Strip */
-.kpi-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  border-top: 1px solid var(--line);
-  background: rgba(10, 12, 18, 0.55);
-}
-.kpi-grid:empty { display: none; }
-
-.kpi-tile {
-  padding: 8px 12px;
-  border-right: 1px solid var(--line);
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-.kpi-tile:last-child { border-right: 0; }
-.kpi-label {
-  font-size: 10px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--muted);
-}
-.kpi-val {
-  display: flex;
-  align-items: baseline;
-  gap: 5px;
-  font-size: 16px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums;
-  color: var(--text);
-}
-.kpi-val small { font-size: 11px; font-weight: 500; color: var(--muted); letter-spacing: 0; }
-.kpi-sub { font-size: 10.5px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.kpi-bar { margin-top: 3px; height: 2.5px; background: rgba(255, 255, 255, 0.07); border-radius: 999px; overflow: hidden; }
-.kpi-bar i { display: block; height: 100%; border-radius: 999px; background: var(--accent); }
-.kpi-bar.is-ok i { background: var(--ok); opacity: 0.85; }
 
 /* ============================================================================
  * Primary Tabs & Profile Sub-Tabs (Single-Frame Switcher)
@@ -1113,21 +922,6 @@ button.bk:hover { background: var(--surface-2); border-color: var(--line-strong)
 /* ============================================================================
  * Rank History & Insights
  * ========================================================================== */
-.rank-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(240px, 0.9fr);
-  gap: 10px;
-  align-items: start;
-}
-.rank-grid.single { grid-template-columns: 1fr; }
-
-.table-card {
-  background: var(--surface-1);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  overflow-x: auto;
-  box-shadow: var(--highlight);
-}
 .rank {
   width: 100%;
   border-collapse: collapse;
@@ -1156,41 +950,7 @@ button.bk:hover { background: var(--surface-2); border-color: var(--line-strong)
 .rank tbody tr:hover td { background: rgba(255, 255, 255, 0.02); }
 .rank td b { color: var(--text); font-weight: 600; }
 .rank th.num, .rank td.num { text-align: right; }
-.tier-cell { font-weight: 500; }
 .mini-medal { width: 16px; height: 16px; vertical-align: -3px; margin-right: 5px; }
-.wr-inline { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; }
-.wr-mini { width: 36px; height: 3.5px; border-radius: 999px; background: rgba(255, 255, 255, 0.07); overflow: hidden; }
-.wr-mini i { display: block; height: 100%; background: var(--ok); opacity: .78; border-radius: 999px; }
-
-.rank-insights {
-  background: var(--surface-1);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  padding: 12px 14px;
-  box-shadow: var(--highlight);
-}
-.ri-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
-.ri-title { font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
-.ri-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 10px; }
-.ri-box {
-  padding: 7px 8px;
-  border-radius: 8px;
-  background: var(--surface-2);
-  border: 1px solid var(--line-soft);
-}
-.ri-box small { display: block; font-size: 10px; color: var(--muted); }
-.ri-box b { display: block; margin-top: 1px; font-size: 13.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
-
-.spark-wrap { padding-top: 6px; border-top: 1px solid var(--line-soft); }
-.spark-svg { width: 100%; height: 76px; display: block; overflow: visible; }
-.spark-labels {
-  display: flex;
-  justify-content: space-between;
-  margin-top: 4px;
-  font-size: 10px;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
 
 /* ============================================================================
  * Progress Bars & Type Icons
@@ -2157,7 +1917,6 @@ button.champ-reward:hover { border-color: var(--accent-line); color: var(--text)
 /* ============================================================================
  * Empty Welcome State
  * ========================================================================== */
-.no-data #tabMe > :not(#emptyMsg),
 .no-data #pRankNow,
 .no-data #pKpis { display: none; }
 
@@ -2171,20 +1930,6 @@ button.champ-reward:hover { border-color: var(--accent-line); color: var(--text)
   align-items: flex-start;
   gap: 12px;
 }
-.welcome-icon {
-  width: 38px;
-  height: 38px;
-  border-radius: 10px;
-  background: var(--surface-2);
-  border: 1px solid var(--line);
-  display: grid;
-  place-items: center;
-  color: var(--text-2);
-  flex: none;
-}
-.welcome-body b { font-size: 14px; font-weight: 600; display: block; }
-.welcome-body p { margin: 4px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--text-2); }
-.welcome-actions { margin-top: 10px; }
 
 /* ============================================================================
  * Codex Encyclopedia
@@ -2590,9 +2335,7 @@ button.champ-reward:hover { border-color: var(--accent-line); color: var(--text)
   .auth-panel { order: -1; max-width: 420px; width: 100%; margin: 0 auto; }
   .auth-showcase { max-width: 540px; margin: 0 auto; }
   .tier-strip { grid-template-columns: repeat(3, 1fr); }
-  .rank-grid { grid-template-columns: 1fr; }
   .last-grid { grid-template-columns: 1fr; }
-  .rank-now { min-width: 0; max-width: none; width: 100%; }
 }
 
 @media (max-width: 640px) {
@@ -2623,30 +2366,10 @@ button.champ-reward:hover { border-color: var(--accent-line); color: var(--text)
   .who .btn-sm { padding: 4px 7px; font-size: 11px; }
 
   /* Compact Hero on Mobile */
-  .hero-top { padding: 9px 10px; gap: 8px; }
-  .hero-id { gap: 9px; min-width: 0; }
   .rank-avatar-wrap { width: 56px; height: 56px; }
   .rank-avatar-initial { font-size: 13px; }
-  .ph-main h1 { font-size: 14.5px; }
-  .handle { font-size: 10.5px; }
-  .live-pill { font-size: 9px; padding: 1px 6px; gap: 4px; }
-  .ball-chip { font-size: 9.5px; padding: 1px 6px; }
-  .rank-now { padding: 8px 9px; }
-  .rn-medal-box { width: 30px; height: 30px; }
-  .rn-medal { width: 23px; height: 23px; }
-  .rn-tier { font-size: 12px; }
-  .rn-pts { font-size: 10.5px; }
-  .rn-pts b { font-size: 11.5px; }
-  .rn-wld-row { font-size: 10px; margin: 5px 0 3px; }
-  .rn-next { font-size: 9.5px; }
 
   /* 4-Col KPI strip */
-  .kpi-tile { padding: 7px 4px; align-items: center; text-align: center; }
-  .kpi-label { font-size: 10px; }
-  .kpi-val { font-size: 12.5px; justify-content: center; flex-wrap: wrap; line-height: 1.15; }
-  .kpi-val small { font-size: 8.5px; }
-  .kpi-sub { font-size: 10px; max-width: 100%; }
-  .kpi-bar { width: 86%; }
 
   /* 3-Col primary tabs on 1 single row */
   .nav-row { margin: 8px 0 6px; }

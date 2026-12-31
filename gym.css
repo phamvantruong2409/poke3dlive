@@ -52,6 +52,7 @@ dialog.gym-dialog { width: min(1010px, calc(100vw - 14px)); height: min(790px, c
 .gy-tabs button:hover::before { background: rgba(255, 255, 255, 0.26); }
 .gy-tabs button[aria-selected="true"], .gy-tabs button[aria-selected="true"]:hover:not(:disabled) { color: var(--deep); }
 .gy-tabs button[aria-selected="true"]::before { background: #fff; }
+.is-toi .gy-tabs button[aria-selected="true"]::before { background: var(--tint); }
 .gy-tabs i { min-width: 18px; padding: 2px 5px; border-radius: 9px; background: #dc2231; color: #fff; font: 700 11px/1.25 var(--font-sans); text-align: center; }
 
 .gy-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 14px; overflow-y: auto; overscroll-behavior: contain; }
@@ -78,16 +79,17 @@ dialog.gym-dialog { width: min(1010px, calc(100vw - 14px)); height: min(790px, c
 .gy-band p .ticon { width: 16px; height: 16px; margin: 0 1px; vertical-align: -3.5px; }
 
 /* Thẻ chủ Gym */
-.gy-lead { position: relative; z-index: 2; isolation: isolate; display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; align-items: center; gap: 11px; margin: -17px 14px 0; padding: 8px 18px 8px 16px; color: #0b1a33; }
-.gy-lead::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 8px; background: linear-gradient(90deg, var(--tint) 0 34px, #fff 34px); box-shadow: 0 4px 0 var(--deep), 0 8px 14px rgba(0, 0, 0, 0.35); transform: skewX(-7deg); }
-.gy-lead.is-mine::before { background: linear-gradient(90deg, #facc15 0 34px, #fffbe6 34px); }
+.gy-lead { position: relative; z-index: 2; isolation: isolate; display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; align-items: center; gap: 11px; margin: -17px 14px 0; padding: 8px 18px 8px 16px; color: var(--chu); }
+.gy-lead::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 8px; background: linear-gradient(90deg, var(--tint) 0 34px, var(--tam) 34px); box-shadow: 0 4px 0 var(--deep), 0 8px 14px rgba(0, 0, 0, 0.35); transform: skewX(-7deg); }
+.gy-lead.is-mine::before { background: linear-gradient(90deg, #facc15 0 34px, var(--tam-toi) 34px); }
 .gy-lead .av { width: 52px; height: 52px; border: 3px solid #fff; border-radius: 50%; background: #0b1a33; box-shadow: 0 0 0 2px #0b1a33; color: #fff; font-size: 20px; }
 .gy-lead div { display: grid; min-width: 0; }
-.gy-lead small { color: #45556f; font-size: 11.5px; font-weight: 600; line-height: 1.3; }
-.gy-lead div > b { overflow: hidden; color: #0b1a33; font: 800 17.5px/1.3 var(--font-display); text-overflow: ellipsis; white-space: nowrap; }
-.gy-lead span:not(.av) { color: #3b4a63; font-size: 12px; line-height: 1.3; }
-.gy-lead p { display: grid; justify-items: end; padding-left: 10px; border-left: 2px solid #d5dce8; text-align: right; }
+.gy-lead small { color: var(--chu3); font-size: 11.5px; font-weight: 600; line-height: 1.3; }
+.gy-lead div > b { overflow: hidden; color: var(--chu); font: 800 17.5px/1.3 var(--font-display); text-overflow: ellipsis; white-space: nowrap; }
+.gy-lead span:not(.av) { color: var(--chu3); font-size: 12px; line-height: 1.3; }
+.gy-lead p { display: grid; justify-items: end; padding-left: 10px; border-left: 2px solid var(--vach); text-align: right; }
 .gy-lead p b { color: var(--deep); font: 800 17px/1.2 var(--font-display); white-space: nowrap; }
+.is-toi .gy-lead p b { color: var(--tint); }
 
 /* Sân của Gym: 6 Pokémon đứng trên bệ, biển tên cùng kiểu với thẻ trên bản đồ */
 .gy-stage { position: relative; isolation: isolate; display: flex; flex-direction: column; margin-top: -56px; padding: 70px 12px 14px; background: linear-gradient(rgba(6, 14, 30, 0.5), rgba(6, 14, 30, 0.05) 38%, rgba(6, 14, 30, 0.62)), var(--scene) 78% 50% / cover, var(--deep); }

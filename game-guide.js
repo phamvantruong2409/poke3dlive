@@ -266,15 +266,16 @@
     // ---- Dùng trang web
     {
       id: 'team-box', cat: 'web', type: 'normal', mon: 133, title: 'Đội hình và Box',
-      short: 'Xếp chỗ, bỏ bớt, mở thêm Box và đổi con ở trang chủ.',
-      tags: ['đội hình', 'box', 'hộp chứa', 'kho', 'xếp pkm', 'bỏ pkm', 'mở rộng', '150 xu', 'trang chủ'],
+      short: 'Xếp chỗ, bỏ bớt, mở thêm Box, đổi con ở trang chủ, giao diện tối.',
+      tags: ['đội hình', 'box', 'hộp chứa', 'kho', 'xếp pkm', 'bỏ pkm', 'mở rộng', '150 xu', 'trang chủ', 'giao diện tối', 'nền tối', 'cài đặt'],
       sections: [
         { nums: [['6', 'con trong Đội hình'], ['16', 'ô mỗi Box'], ['8', 'Box là tối đa']] },
         { h: 'Làm gì ở đây?', list: [
-          '**Xếp PKM:** bấm một con, rồi bấm ô muốn đặt. Qua lại giữa Đội hình và Box được.',
+          '**Xếp PKM:** bấm một con, rồi bấm ô muốn đặt. Đội hình và Box nằm chung một trang nên đổi qua lại được ngay.',
           '**Bỏ PKM:** bỏ hẳn một con. Đã bỏ thì không lấy lại được, và Đội hình phải còn ít nhất 2 con.',
           'Bấm vào một con để xem chỉ số, đổi chiêu, gắn bí kíp, trùng sinh hoặc dung hợp.',
           'Trang chủ: bấm **Chọn Pokémon** để đổi con đứng ở sân nhà. Màu cả trang đổi theo hệ của nó.',
+          'Muốn nền tối: ở trang chủ bấm **Thêm**, vào **Cài đặt**, chọn **Tối**.',
         ] },
         { h: 'Khi kho đầy', list: [
           'Bạn không ném được bóng, nhưng không mất bóng và không mất lượt.',
