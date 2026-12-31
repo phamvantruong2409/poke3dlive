@@ -1,6 +1,6 @@
 // Cổng người chơi Poke3D Live — đăng ký bằng ID TikTok + mật khẩu, xác minh bằng mã bình luận, xem hồ sơ realtime.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261231r13';
+import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20261231r14';
 
 const CFG = window.PKM_PORTAL_CONFIG || {};
 const $ = (id) => document.getElementById(id);
@@ -656,25 +656,33 @@ function computeBoxUnlocked(d) {
   return Math.max(1, Math.min(BOX_COUNT, Math.max(fromServer || BOX_DEFAULT_UNLOCKED, used, bonus)));
 }
 const BOX_START = 7;
-// Pokémon của tôi đang rao trên chợ. Tải chợ thì lấy luôn từ đó; chưa mở chợ thì chỉ hỏi máy chủ khi kho gần đầy (~1 KB, 60 giây/lần).
+const boxInView = () => activeProfileTab === 'team' && activeMeTab === 'box';
+// Pokémon của tôi đang rao trên chợ. Tải chợ thì lấy luôn từ đó; chưa mở chợ thì chỉ hỏi máy chủ khi đang xem Hộp chứa
+// hoặc kho gần đầy (~2 KB, 60 giây/lần).
 const STALL_MAX = 12; // số gian hàng tối đa mỗi người (market_list)
 const STALL_RECHECK_MS = 60000;
-const myStalls = { id: '', at: 0, busy: false, rows: [] }; // rows: [{ id, expiresAt }]
-function setMyStalls(rows) {
+const myStalls = { id: '', at: 0, busy: false, rows: [] }; // rows: [{ id, expiresAt, dexId, formKey, isShiny, name }]
+const myStallsNow = () => (myId && lastProfileId === myId && myStalls.id === myId ? myStalls.rows : []);
+function setMyStalls(list) {
+  const rows = list.map((l) => ({ id: l.id, expiresAt: l.expiresAt, dexId: l.dexId, formKey: l.formKey || null, isShiny: Boolean(l.isShiny), name: l.name || 'Pokémon' }))
+    .sort((a, b) => a.expiresAt - b.expiresAt || String(a.id).localeCompare(String(b.id))); // thứ tự cố định để dấu trong Box không nhảy ô
+  const same = JSON.stringify(myStallsNow()) === JSON.stringify(rows);
   Object.assign(myStalls, { id: myId, at: Date.now(), rows });
-  if (!lastProfile || lastProfileId !== myId) return;
+  if (same || !lastProfile || lastProfileId !== myId) return;
   renderHome(lastProfile);
-  renderStorageWarn(lastProfile);
+  if ($('tabTeam')?.hidden === false) renderTeamTab(lastProfile);
+  else profileDirty.team = true;
 }
 async function loadMyStalls(d) {
   if (!sb || !myId || lastProfileId !== myId || myStalls.busy) return;
   if (myStalls.id === myId && Date.now() - myStalls.at < STALL_RECHECK_MS) return;
-  if (storageOf(d).free > STALL_MAX + STORAGE_LOW_SLOTS) return; // còn rộng chỗ: có đăng đủ 12 gian hàng cũng chưa gần đầy
+  if (!boxInView() && storageOf(d).free > STALL_MAX + STORAGE_LOW_SLOTS) return; // còn rộng chỗ: có đăng đủ 12 gian hàng cũng chưa gần đầy
   const id = myId;
   myStalls.busy = true;
   try {
-    const { data, error } = await sb.from('market_listings').select('id,expires_at').eq('seller_tid', id).eq('kind', 'pokemon').eq('status', 'active');
-    if (!error && id === myId) setMyStalls((data || []).map((r) => ({ id: r.id, expiresAt: Date.parse(r.expires_at || '') || 0 })));
+    const { data, error } = await sb.from('market_listings').select('id,expires_at,snapshot->dexId,snapshot->formKey,snapshot->isShiny,snapshot->name')
+      .eq('seller_tid', id).eq('kind', 'pokemon').eq('status', 'active');
+    if (!error && id === myId) setMyStalls((data || []).map((r) => ({ ...r, expiresAt: Date.parse(r.expires_at || '') || 0 })));
   } catch { /* mất mạng: lần vẽ hồ sơ sau hỏi lại */ } finally { myStalls.busy = false; }
 }
 // Sức chứa = Túi 6 ô + các Box đang mở. Pokémon ở giải, trên chợ, đi khảo sát hoặc giữ Gym vẫn giữ ô, để lúc trở về luôn có chỗ
@@ -686,7 +694,7 @@ function storageOf(d) {
   const here = (d?.team || []).filter(Boolean).length + (d?.box || []).filter(Boolean).length;
   const size = (list) => (list || []).filter(Boolean).length;
   const [cup, research, gym, gymBack] = [d?.cup?.mons, d?.research?.mons, d?.gym?.mons, d?.gym?.back].map(size);
-  const stalls = myId && lastProfileId === myId && myStalls.id === myId ? myStalls.rows : [];
+  const stalls = myStallsNow();
   const used = here + cup + research + gym + gymBack + stalls.length;
   const free = Math.max(0, max - used);
   return {
@@ -694,6 +702,29 @@ function storageOf(d) {
     expired: stalls.filter((l) => l.expiresAt <= Date.now()).length,
     full: free === 0, low: free > 0 && free <= STORAGE_LOW_SLOTS,
   };
+}
+// Pokémon ở nơi khác mà vẫn giữ ô, hiện mờ trong các ô trống đầu tiên của Box (lúc về chúng cũng vào ô trống đầu tiên).
+const AWAY_TAGS = {
+  cup: ['Champions', 'đang ở giải Champions'],
+  market: ['Trên chợ', 'đang bán trên chợ'],
+  research: ['Khảo sát', 'đang đi khảo sát'],
+  gym: ['Giữ Gym', 'đang giữ Gym'],
+  back: ['Chờ về', 'đang chờ trở về'],
+};
+function awaySlots(d) {
+  const tag = (list, kind) => (list || []).filter(Boolean).map((m) => ({ m, kind }));
+  const away = [
+    ...tag(d?.cup?.mons, d?.cup?.out ? 'back' : 'cup'),
+    ...myStallsNow().map((m) => ({ m, kind: m.expiresAt <= Date.now() ? 'back' : 'market' })),
+    ...tag(d?.research?.mons, 'research'),
+    ...tag(d?.gym?.mons, 'gym'),
+    ...tag(d?.gym?.back, 'back'),
+  ];
+  const taken = new Set((d?.box || []).filter(Boolean).map((m) => Number(m.slot)));
+  const end = BOX_START + computeBoxUnlocked(d) * BOX_SIZE;
+  const slots = new Map(); // ô → { m, kind }
+  for (let s = BOX_START; s < end && slots.size < away.length; s += 1) if (!taken.has(s)) slots.set(s, away[slots.size]);
+  return slots;
 }
 // Dòng giải thích dưới cảnh báo kho: con nào đang giữ ô ở nơi khác, con nào đang chờ ô trống để về.
 function storageAwayText(d, st) {
@@ -1441,6 +1472,7 @@ function switchMeTab(name, { save = true } = {}) {
     panel.hidden = panel.dataset.mePanel !== activeMeTab;
   });
   if (save) saveNavState();
+  if (lastProfile && boxInView()) void loadMyStalls(lastProfile);
 }
 
 function resetFilters() {
@@ -1820,13 +1852,13 @@ function updateSwapUi(msgText = undefined, msgTone = '') {
   if (clearBtn) clearBtn.hidden = !swapMode || !swapSource || swapBusy;
 }
 
-function renderBoxTabs(box) {
+function renderBoxTabs(box, away) {
   const tabsEl = $('boxTabs');
   if (!tabsEl) return;
   tabsEl.hidden = false;
   const counts = Array(BOX_COUNT).fill(0);
-  for (const m of box) {
-    const idx = Number(m?.slot) - BOX_START;
+  for (const slot of [...box.map((m) => Number(m?.slot)), ...away.keys()]) {
+    const idx = slot - BOX_START;
     if (idx >= 0 && idx < BOX_COUNT * BOX_SIZE) {
       counts[Math.floor(idx / BOX_SIZE)] += 1;
     }
@@ -1841,12 +1873,13 @@ function renderBoxTabs(box) {
       : `<button type="button" class="box-tab${on ? ' on' : ''}" data-box-tab="${b}" role="tab" aria-selected="${on}"><span>${tag}</span><b>${counts[b - 1]}/${BOX_SIZE}</b></button>`);
   }
   const allOn = activeBoxTab === 'all';
-  btns.push(`<button type="button" class="box-tab${allOn ? ' on' : ''}" data-box-tab="all" role="tab" aria-selected="${allOn}"><span>Tất cả</span><b>${box.length}/${boxUnlockedNow * BOX_SIZE}</b></button>`);
+  btns.push(`<button type="button" class="box-tab${allOn ? ' on' : ''}" data-box-tab="all" role="tab" aria-selected="${allOn}"><span>Tất cả</span><b>${box.length + away.size}/${boxUnlockedNow * BOX_SIZE}</b></button>`);
   tabsEl.innerHTML = btns.join('');
 }
 
 function renderBoxList(box, prev = new Map()) {
-  renderBoxTabs(box);
+  const away = awaySlots(lastProfile);
+  renderBoxTabs(box, away);
   const showTools = box.length >= 4 || activeBoxTab === 'all';
   if ($('boxTools')) $('boxTools').hidden = !showTools;
   const q = normSearch(boxQuery);
@@ -1877,6 +1910,8 @@ function renderBoxList(box, prev = new Map()) {
       if (mon) {
         uids.push(mon.uid);
         html.push(boxCard(mon, prev, false));
+      } else if (away.has(globalSlot)) {
+        html.push(awayBoxCard(globalSlot, away.get(globalSlot), `#${i + 1}`));
       } else {
         html.push(emptyBoxSlotCard(bNum, i + 1, globalSlot));
       }
@@ -1886,7 +1921,7 @@ function renderBoxList(box, prev = new Map()) {
     return;
   }
 
-  if (!box.length) {
+  if (!box.length && !away.size) {
     renderedBoxUids = [];
     $('pBox').innerHTML = '<p class="hint">Hộp trống.</p>';
     return;
@@ -1906,8 +1941,12 @@ function renderBoxList(box, prev = new Map()) {
     filtered = filtered.slice().sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'vi'));
   }
   renderedBoxUids = filtered.map((m) => m.uid);
-  $('pBox').innerHTML = filtered.length
-    ? filtered.map((m) => boxCard(m, prev, true)).join('')
+  const awayHtml = hasFilter ? '' : [...away].map(([slot, x]) => {
+    const idx = slot - BOX_START;
+    return awayBoxCard(slot, x, `B${Math.floor(idx / BOX_SIZE) + 1}·${(idx % BOX_SIZE) + 1}`);
+  }).join('');
+  $('pBox').innerHTML = filtered.length || awayHtml
+    ? filtered.map((m) => boxCard(m, prev, true)).join('') + awayHtml
     : '<div class="empty-filter">Không có Pokémon nào khớp bộ lọc hiện tại.</div>';
 }
 
@@ -2129,7 +2168,9 @@ function renderTeamTab(d, prev = new Map()) {
   const box = d.box || [];
   if ($('teamManageBar')) $('teamManageBar').hidden = false;
   if ($('meBadgeTeam')) $('meBadgeTeam').textContent = `${team.length}/6`;
-  if ($('meBadgeBox')) $('meBadgeBox').textContent = `${box.length}`;
+  boxUnlockedNow = computeBoxUnlocked(d);
+  const boxUsed = box.length + awaySlots(d).size;
+  if ($('meBadgeBox')) $('meBadgeBox').textContent = `${boxUsed}`;
 
   const pvpLocked = Boolean(d.pvpLocked);
   $('teamCount').textContent = team.length ? `${team.length}/6` : '';
@@ -2156,8 +2197,7 @@ function renderTeamTab(d, prev = new Map()) {
       : '<p class="hint">Chưa có Pokémon trong đội hình.</p>';
   }
 
-  boxUnlockedNow = computeBoxUnlocked(d);
-  $('boxCount').textContent = `${box.length}/${boxUnlockedNow * BOX_SIZE}`;
+  $('boxCount').textContent = `${boxUsed}/${boxUnlockedNow * BOX_SIZE}`;
   if ($('boxSummary')) {
     const bShiny = box.filter((m) => m.isShiny).length;
     const bReborn = box.filter((m) => m.stars > 0).length;
@@ -2165,6 +2205,9 @@ function renderTeamTab(d, prev = new Map()) {
     if (bShiny) parts.push(`${bShiny} Shiny`);
     if (bReborn) parts.push(`${bReborn} Trùng sinh`);
     if (d.cup?.mons?.length) parts.push(d.cup.out ? `${d.cup.mons.length} con từ giải đang chờ về` : `${d.cup.mons.length} con đang ở giải Champions`);
+    const st = storageOf(d);
+    if (st.market > st.expired) parts.push(`${st.market - st.expired} con trên chợ`);
+    if (st.research) parts.push(`${st.research} con đi khảo sát`);
     if (d.gym?.mons?.length) parts.push(`${d.gym.mons.length} con đang giữ Gym`);
     $('boxSummary').textContent = parts.join(' · ');
   }
@@ -2529,6 +2572,19 @@ function emptyBoxSlotCard(boxNum, localIdx, globalSlot) {
     <span class="mon-slot-badge">#${localIdx}</span>
     <div class="mon-stage"><span class="empty-slot-dot"></span></div>
     <span class="mon-name muted">Trống</span>
+  </button>`;
+}
+
+// Ô đang giữ cho một con ở nơi khác. Với chế độ Xếp PKM đây vẫn là ô trống: xếp con khác vào được, dấu tự dời sang ô trống kế tiếp.
+function awayBoxCard(globalSlot, { m, kind }, slotBadge) {
+  const [tag, text] = AWAY_TAGS[kind];
+  const name = m.name || 'Pokémon';
+  return `
+  <button type="button" class="mon is-empty-slot is-away is-away-${kind}" data-slot="${globalSlot}" data-empty="1" data-group="box" title="${esc(slotPlaceLabel(globalSlot))}: giữ chỗ cho ${esc(name)} ${text}">
+    <span class="mon-slot-badge">${slotBadge}</span>
+    <div class="mon-stage"><img class="mon-img" decoding="async" loading="lazy" alt="" ${monArt(m)}></div>
+    <span class="mon-name">${esc(name)}</span>
+    <span class="away-tag">${tag}</span>
   </button>`;
 }
 
@@ -4135,6 +4191,7 @@ function switchProfileTab(name, { restoreScrollY = null } = {}) {
   document.body.classList.toggle('is-hub-home', target === 'home' && !$('viewProfile').hidden);
   document.body.classList.toggle('is-rs-wide', target === 'research');
   flushDirtyTab(target);
+  if (lastProfile && boxInView()) void loadMyStalls(lastProfile);
   if (target === 'board') { renderBoard(lastBoard); pollBoard(); }
   if (target === 'codex') renderCodex();
   if (target === 'shop') renderShop();
@@ -4924,7 +4981,7 @@ function getOwnedFormCounts() {
 
 function loadPokedex() {
   if (cxDexEntries || cxDexLoading) return cxDexLoading;
-  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261231r13').trim());
+  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20261231r14').trim());
   cxDexLoading = fetch(`assets/pokedex.json?v=${dexVer}`)
     .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
     .then((rows) => {
@@ -6815,7 +6872,7 @@ async function loadMarketRemote() {
     marketRemote.loaded = true;
     marketRemote.error = '';
     const stalls = new Map([...active, ...mine].filter((l) => l.isMine && l.type === 'pokemon' && l.status === 'active').map((l) => [l.id, l]));
-    setMyStalls([...stalls.values()].map((l) => ({ id: l.id, expiresAt: l.expiresAt })));
+    setMyStalls([...stalls.values()]);
   } catch (err) {
     if (seq !== marketLoadSeq) return;
     marketRemote.error = /market_listings|PGRST205|42P01/.test(`${err?.message || ''} ${err?.code || ''}`)

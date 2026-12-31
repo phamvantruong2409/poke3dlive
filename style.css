@@ -1311,6 +1311,26 @@ main {
 
 .mon.is-empty-slot { opacity: 0.48; border-style: dashed; }
 .mon.is-empty-slot:hover { opacity: 0.82; }
+/* Ô giữ chỗ cho con đang ở giải Champions, trên chợ, đi khảo sát, giữ Gym hoặc chờ về */
+.mon.is-away, .mon.is-away:hover { opacity: 1; }
+.mon.is-away { --away: #fbbf24; border-color: color-mix(in srgb, var(--away) 55%, transparent); }
+.mon.is-away-market { --away: #34d399; }
+.mon.is-away-research { --away: #60a5fa; }
+.mon.is-away-gym { --away: #f87171; }
+.mon.is-away-back { --away: #cbd5e1; }
+.mon.is-away .mon-img { opacity: 0.42; filter: grayscale(0.55); }
+.mon.is-away .mon-name { color: #a8b5c9; }
+.away-tag {
+  max-width: 100%;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: var(--away);
+  color: #0b1220;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+}
 .empty-slot-dot {
   width: 22px;
   height: 22px;
@@ -3094,6 +3114,7 @@ button.champ-reward:hover { border-color: var(--accent-line); color: var(--text)
   .mon-img { width: 38px; height: 38px; }
   .mon-name { font-size: 9.5px; }
   .mon-sub { font-size: 8.5px; }
+  .away-tag { padding: 2px 5px; font-size: 9px; }
   .mon-types, .mon-bst { display: none; }
 
   /* Bí kíp: 4 cols */
