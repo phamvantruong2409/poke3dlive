@@ -18,16 +18,17 @@
   <script>
     // Phiên bản cổng web & tự động tải lại khi có bản mới (tránh người chơi giữ tab/cache cũ).
     (function () {
-      const CUR = '20261231r10';
+      const CUR = '20261231r11';
       window.PKM_PORTAL_VERSION = CUR;
       if (location.protocol !== 'http:' && location.protocol !== 'https:') return;
       const RELOAD_KEY = 'pkm_portal_reloaded_v';
-      const CHECK_INTERVAL_MS = 60000;
-      const MIN_GAP_MS = 15000;
+      const CHECK_INTERVAL_MS = 15000;
+      const MIN_GAP_MS = 5000;
       let lastCheck = 0;
       let inFlight = false;
       let reloading = false;
       let pendingVer = '';
+      let maintenanceUpdate = false;
       let deferTimer = null;
       let noticeTimer = null;
       let noticeEl = null;
@@ -44,6 +45,7 @@
       } catch {}
 
       function shouldDefer(nextVer) {
+        if (maintenanceUpdate) return false;
         try {
           return typeof window.PKM_DEFER_RELOAD === 'function' && Boolean(window.PKM_DEFER_RELOAD(nextVer));
         } catch {
@@ -76,9 +78,10 @@
           }
         } catch {}
         const u = new URL(location.href);
+        // Load the actual page directly, bypassing any cached index redirect.
+        u.pathname = u.pathname.replace(/[^/]*$/, 'poke3dlive.html');
         u.searchParams.set('_v', nextVer);
-        if (manual && curParam === nextVer) u.searchParams.set('_r', String(Date.now()));
-        else u.searchParams.delete('_r');
+        u.searchParams.set('_r', String(Date.now()));
         location.replace(u.toString());
       }
 
@@ -125,10 +128,7 @@
       async function checkUpdate(force) {
         if (reloading || inFlight) return;
         if (navigator.onLine === false) return;
-        if (pendingVer) {
-          triggerUpdate(pendingVer);
-          return;
-        }
+        // Keep fetching even when an ordinary update is deferred: maintenance may supersede it.
         const now = Date.now();
         if (!force && now - lastCheck < MIN_GAP_MS) return;
         lastCheck = now;
@@ -141,6 +141,7 @@
           const data = await res.json();
           const nextVer = String(data && data.version || '').trim();
           if (!nextVer) return;
+          maintenanceUpdate = data.maintenance === true;
           if (nextVer === CUR) {
             try { if (sessionStorage.getItem(RELOAD_KEY) === CUR) sessionStorage.removeItem(RELOAD_KEY); } catch {}
             return;
@@ -156,8 +157,9 @@
       window.PKM_CHECK_UPDATE = checkUpdate;
       void checkUpdate(true);
       window.addEventListener('pageshow', (e) => { if (e && e.persisted) void checkUpdate(true); });
-      window.addEventListener('online', () => { void checkUpdate(false); });
-      document.addEventListener('visibilitychange', () => { if (!document.hidden) void checkUpdate(false); });
+      window.addEventListener('online', () => { void checkUpdate(true); });
+      window.addEventListener('focus', () => { void checkUpdate(true); });
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) void checkUpdate(true); });
       setInterval(() => { if (!document.hidden) void checkUpdate(false); }, CHECK_INTERVAL_MS);
     })();
     // Sự kiện điểm danh (giờ Việt Nam): đổi nền + mở điểm danh; hết hạn tự trở về giao diện thường.
@@ -184,14 +186,14 @@
       };
     }
   </script>
-  <link rel="stylesheet" href="style.css?v=20261231r10">
-  <link rel="stylesheet" href="lobby-v2.css?v=20261231r10">
-  <link rel="stylesheet" href="christmas-event.css?v=20261231r10">
-  <link rel="stylesheet" href="rocket-event.css?v=20261231r10">
-  <link rel="stylesheet" href="cup-bracket.css?v=20261231r10">
-  <link rel="stylesheet" href="research.css?v=20261231r10">
-  <link rel="stylesheet" href="notices.css?v=20261231r10">
-  <link rel="stylesheet" href="home.css?v=20261231r10">
+  <link rel="stylesheet" href="style.css?v=20261231r11">
+  <link rel="stylesheet" href="lobby-v2.css?v=20261231r11">
+  <link rel="stylesheet" href="christmas-event.css?v=20261231r11">
+  <link rel="stylesheet" href="rocket-event.css?v=20261231r11">
+  <link rel="stylesheet" href="cup-bracket.css?v=20261231r11">
+  <link rel="stylesheet" href="research.css?v=20261231r11">
+  <link rel="stylesheet" href="notices.css?v=20261231r11">
+  <link rel="stylesheet" href="home.css?v=20261231r11">
 </head>
 <body>
   <div class="bg-grid" aria-hidden="true"></div>
@@ -1031,22 +1033,22 @@
   </main>
   </div>
 
-  <script src="config.js?v=20261231r10"></script>
-  <link rel="stylesheet" href="maintenance.css?v=20261231r10">
-  <script src="maintenance.js?v=20261231r10"></script>
-  <script src="thumbs-3d/index.js?v=20261231r10"></script>
-  <script src="rank-medals.js?v=20261231r10"></script>
-  <script src="pvp-abilities.js?v=20261231r10"></script>
-  <script src="move-effects-catalog.js?v=20261231r10"></script>
-  <script src="bikip-catalog.js?v=20261231r10"></script>
-  <script src="mega-forms-catalog.js?v=20261231r10"></script>
-  <script src="type-chart.js?v=20261231r10"></script>
-  <script src="exp-rules.js?v=20261231r10"></script>
-  <script src="cup-bracket.js?v=20261231r10"></script>
-  <script src="rocket-shadow-catalog.js?v=20261231r10"></script>
-  <script src="christmas-catalog.js?v=20261231r10"></script>
-  <script src="game-guide.js?v=20261231r10"></script>
-  <script src="tips.js?v=20261231r10"></script>
-  <script type="module" src="app.js?v=20261231r10"></script>
+  <script src="config.js?v=20261231r11"></script>
+  <link rel="stylesheet" href="maintenance.css?v=20261231r11">
+  <script src="maintenance.js?v=20261231r11"></script>
+  <script src="thumbs-3d/index.js?v=20261231r11"></script>
+  <script src="rank-medals.js?v=20261231r11"></script>
+  <script src="pvp-abilities.js?v=20261231r11"></script>
+  <script src="move-effects-catalog.js?v=20261231r11"></script>
+  <script src="bikip-catalog.js?v=20261231r11"></script>
+  <script src="mega-forms-catalog.js?v=20261231r11"></script>
+  <script src="type-chart.js?v=20261231r11"></script>
+  <script src="exp-rules.js?v=20261231r11"></script>
+  <script src="cup-bracket.js?v=20261231r11"></script>
+  <script src="rocket-shadow-catalog.js?v=20261231r11"></script>
+  <script src="christmas-catalog.js?v=20261231r11"></script>
+  <script src="game-guide.js?v=20261231r11"></script>
+  <script src="tips.js?v=20261231r11"></script>
+  <script type="module" src="app.js?v=20261231r11"></script>
 </body>
 </html>
