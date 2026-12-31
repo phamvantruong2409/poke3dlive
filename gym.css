@@ -142,6 +142,8 @@ dialog.gym-dialog { width: min(1010px, calc(100vw - 14px)); height: min(790px, c
 .gy-mine > b { flex: none; min-width: 38px; height: 38px; border-radius: 6px; background: #fff; color: #0d5a3c; font: 800 21px/38px var(--font-display); text-align: center; transform: skewX(-8deg); }
 .gy-mine p { flex: 1; min-width: 0; }
 .gy-mine strong { font-size: 14.5px; }
+.gy-mine.is-short { background: #a3182a; }
+.gy-mine.is-short > b { color: #a3182a; }
 .gy-side p.gy-mine.is-live { padding: 13px 60px 13px 16px; background: #a3182a; font-size: 14px; font-weight: 700; }
 .gy-mine + .gy-tabs { min-height: 50px; padding-right: 16px; }
 

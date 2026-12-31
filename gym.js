@@ -31,6 +31,7 @@ export function createGym(ctx) {
   const blank = () => ({ data: null, at: 0, sel: 0, tab: 'gym', pick: null, busy: false, msg: '', ok: false });
   const st = { id: '', ...blank() };
   let timer = 0;
+  let gone = ''; // con đang thiếu trong đội đã đăng ký, theo lần vẽ gần nhất
   let behind = []; // hoạt cảnh lặp mãi của trang phía sau, dừng lại trong lúc xem Gym
 
   const gymOf = (id) => st.data?.gyms.find((g) => g.id === id) || null;
@@ -128,11 +129,22 @@ export function createGym(ctx) {
     <div class="gy-tag"><i class="tnum">${i + 1}</i><div><b>${esc(m.name)}</b><span><small class="tnum">Lv.${n0(m.level)}</small>${(m.types || []).map(typeIcon).join('')}</span></div></div></li>`;
   const msg = () => (st.msg ? `<p class="ck-msg${st.ok ? ' is-ok' : ''}" role="status">${esc(st.msg)}</p>` : '');
 
+  // Con đã đăng ký mà không còn trong Túi / Box: lên live chat vao sẽ không được nhận. Chưa có hồ sơ thì chưa kết luận.
+  function goneText() {
+    const m = st.data?.mine;
+    const p = ctx.profile();
+    if (!p || m?.status !== 'waiting') return '';
+    const has = (list, uid) => (list || []).some((x) => x?.uid === uid);
+    return (m.uids || []).flatMap((uid, i) => (has(pool(), uid) ? [] : [`${m.squad?.[i]?.name || 'Pokémon'} (${
+      has(p.research?.mons, uid) ? 'đang khảo sát' : has(p.cup?.mons, uid) ? 'ở giải Champions' : 'đã bán, thả hoặc trên chợ'})`])).join(', ');
+  }
   function mineStrip() {
     const m = st.data?.mine;
     if (!m) return '';
     if (m.status === 'live') return `<p class="gy-mine is-live">Trận ${esc(title(m.gym))} của bạn đang diễn ra trên live!</p>`;
-    return `<div class="gy-mine"><b class="tnum">${n0(m.place)}</b><p>Lượt của bạn trong hàng chờ<br><strong>Thách đấu ${esc(title(m.gym))}</strong></p>
+    return `<div class="gy-mine${gone ? ' is-short' : ''}"><b class="tnum">${n0(m.place)}</b><p>${gone
+      ? `<strong>Đội thiếu ${esc(gone)}</strong><br>Lên live chat "vao" sẽ không được nhận. Gọi về Túi / Box, hoặc Rút rồi đăng ký đội khác.`
+      : `Lượt của bạn trong hàng chờ<br><strong>Thách đấu ${esc(title(m.gym))}</strong>`}</p>
       <button type="button" class="ghost btn-sm" data-gy-leave="${n0(m.id)}"${st.busy ? ' disabled' : ''}>Rút</button></div>`;
   }
 
@@ -262,6 +274,7 @@ export function createGym(ctx) {
     side.innerHTML = html;
   }
   function render() {
+    gone = goneText();
     renderMap();
     root.classList.toggle('is-pick', Boolean(st.pick));
     if (!st.data) { show('', `<div class="gy-body"><p class="cp-empty${st.msg ? '' : ' gy-wait'}">${esc(st.msg || 'Đang tải…')}</p></div>`); return; }
@@ -299,7 +312,7 @@ export function createGym(ctx) {
       if (st.data) return; // mất mạng một nhịp: giữ nguyên màn hình đang xem
       st.msg = error.code === 'PGRST202' || /gym_status/.test(error.message || '') ? 'Gym chưa mở trên máy chủ.' : errText(error);
       render();
-    } else if (apply(data) || !side.dataset.key) render();
+    } else if (apply(data) || !side.dataset.key || goneText() !== gone) render();
   }
 
   async function call(fn, args, { confirm, done, after }) {
