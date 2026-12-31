@@ -18,7 +18,7 @@
   <script>
     // Phiên bản cổng web & tự động tải lại khi có bản mới (tránh người chơi giữ tab/cache cũ).
     (function () {
-      const CUR = '20261231r8';
+      const CUR = '20261231r9';
       window.PKM_PORTAL_VERSION = CUR;
       if (location.protocol !== 'http:' && location.protocol !== 'https:') return;
       const RELOAD_KEY = 'pkm_portal_reloaded_v';
@@ -170,7 +170,7 @@
     // Trung tâm nghiên cứu: Thám hiểm, Tinh thể & Thức tỉnh Mega / Biến hình đặc biệt.
     window.PKM_RESEARCH_ON = true;
     // Gym: 8 Gym trên bản đồ Việt Nam. Để false tới khi SQL Gym đã lên Supabase và máy live đánh được trận Gym (web bản thử tự bật).
-    window.PKM_GYM_ON = false;
+    window.PKM_GYM_ON = true;
   </script>
   <script>
     // Trình duyệt chỉ có crypto.randomUUID trên HTTPS. Lúc tên miền riêng chưa được cấp HTTPS, thiếu hàm này là app.js dừng ngay khi mở.
@@ -184,14 +184,14 @@
       };
     }
   </script>
-  <link rel="stylesheet" href="style.css?v=20261231r8">
-  <link rel="stylesheet" href="lobby-v2.css?v=20261231r8">
-  <link rel="stylesheet" href="christmas-event.css?v=20261231r8">
-  <link rel="stylesheet" href="rocket-event.css?v=20261231r8">
-  <link rel="stylesheet" href="cup-bracket.css?v=20261231r8">
-  <link rel="stylesheet" href="research.css?v=20261231r8">
-  <link rel="stylesheet" href="notices.css?v=20261231r8">
-  <link rel="stylesheet" href="home.css?v=20261231r8">
+  <link rel="stylesheet" href="style.css?v=20261231r9">
+  <link rel="stylesheet" href="lobby-v2.css?v=20261231r9">
+  <link rel="stylesheet" href="christmas-event.css?v=20261231r9">
+  <link rel="stylesheet" href="rocket-event.css?v=20261231r9">
+  <link rel="stylesheet" href="cup-bracket.css?v=20261231r9">
+  <link rel="stylesheet" href="research.css?v=20261231r9">
+  <link rel="stylesheet" href="notices.css?v=20261231r9">
+  <link rel="stylesheet" href="home.css?v=20261231r9">
 </head>
 <body>
   <div class="bg-grid" aria-hidden="true"></div>
@@ -1029,20 +1029,20 @@
   </main>
   </div>
 
-  <script src="config.js?v=20261231r8"></script>
-  <script src="thumbs-3d/index.js?v=20261231r8"></script>
-  <script src="rank-medals.js?v=20261231r8"></script>
-  <script src="pvp-abilities.js?v=20261231r8"></script>
-  <script src="move-effects-catalog.js?v=20261231r8"></script>
-  <script src="bikip-catalog.js?v=20261231r8"></script>
-  <script src="mega-forms-catalog.js?v=20261231r8"></script>
-  <script src="type-chart.js?v=20261231r8"></script>
-  <script src="exp-rules.js?v=20261231r8"></script>
-  <script src="cup-bracket.js?v=20261231r8"></script>
-  <script src="rocket-shadow-catalog.js?v=20261231r8"></script>
-  <script src="christmas-catalog.js?v=20261231r8"></script>
-  <script src="game-guide.js?v=20261231r8"></script>
-  <script src="tips.js?v=20261231r8"></script>
-  <script type="module" src="app.js?v=20261231r8"></script>
+  <script src="config.js?v=20261231r9"></script>
+  <script src="thumbs-3d/index.js?v=20261231r9"></script>
+  <script src="rank-medals.js?v=20261231r9"></script>
+  <script src="pvp-abilities.js?v=20261231r9"></script>
+  <script src="move-effects-catalog.js?v=20261231r9"></script>
+  <script src="bikip-catalog.js?v=20261231r9"></script>
+  <script src="mega-forms-catalog.js?v=20261231r9"></script>
+  <script src="type-chart.js?v=20261231r9"></script>
+  <script src="exp-rules.js?v=20261231r9"></script>
+  <script src="cup-bracket.js?v=20261231r9"></script>
+  <script src="rocket-shadow-catalog.js?v=20261231r9"></script>
+  <script src="christmas-catalog.js?v=20261231r9"></script>
+  <script src="game-guide.js?v=20261231r9"></script>
+  <script src="tips.js?v=20261231r9"></script>
+  <script type="module" src="app.js?v=20261231r9"></script>
 </body>
 </html>

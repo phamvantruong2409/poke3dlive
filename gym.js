@@ -206,6 +206,7 @@ export function createGym(ctx) {
       [typeIcon('fighting'), 'Trận đấu', [
         'Đấu <b>6 đấu 6</b> bằng <b>cấp hiện tại</b>, không giới hạn cấp.',
         'Con nào có dạng Mega thì được <b>tiến hóa Mega</b>. Tặng quà để tiến hóa không có tác dụng ở trận Gym.',
+        'Trên live, khi khán giả chọn mục <b>Thách đấu Hội Quán</b>, bạn chat <b>vao</b> trong 60 giây thì mới được đánh. Vắng mặt vẫn giữ nguyên chỗ cho lần sau.',
         '<b>Ai đăng ký trước đánh trước</b>, mỗi người chờ 1 lượt. Rút rồi đăng ký lại thì xuống cuối hàng.',
         'Hòa hoặc hết giờ chưa phân thắng bại thì chủ Gym giữ Gym.']],
       [badgeImg(st.sel), 'Làm chủ Gym', [
@@ -350,7 +351,7 @@ export function createGym(ctx) {
       void call('gym_join', { p_gym: g.id, p_uids: [...st.pick] }, {
         confirm: { title: `Đăng ký thách đấu ${title(g.id)}?`, rows: [['Chủ Gym', leaderName(g)], ['Đang chờ trước bạn', `${n0(st.data.queueTotal)} trận`]],
           note: `Nếu thắng, 6 Pokémon này rời Túi và Box vào giữ Gym, bị đánh bại thì trở về.${held ? ` Bạn cũng thôi giữ ${title(held.id)}, 6 con ở đó trở về với bạn.` : ''}`, ok: 'Đăng ký' },
-        done: 'Đã đăng ký! Trận sẽ được đánh trên live khi tới lượt bạn.', after: () => { st.pick = null; st.tab = 'gym'; },
+        done: 'Đã đăng ký! Lên live, khi mở Thách đấu Hội Quán thì chat vao để vào đánh.', after: () => { st.pick = null; st.tab = 'gym'; },
       });
       return;
     }
