@@ -1,6 +1,6 @@
 // Cổng người chơi Poke3D Live — đăng ký bằng ID TikTok + mật khẩu, xác minh bằng mã bình luận, xem hồ sơ realtime.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20270101r5';
+import { applyWeeklyRewardOverrides } from './weekly-reward-overrides.js?v=20270102r1';
 
 const CFG = window.PKM_PORTAL_CONFIG || {};
 const $ = (id) => document.getElementById(id);
@@ -784,6 +784,27 @@ function paintLogin() {
   el.src = `thumbs-3d/lon/${loginMon[0]}.avif`;
 }
 let homeSeq = 0;
+// Huyền thoại, huyền ảo ở trang chủ là model 3D: đứng thở, kéo ngang để xoay (mon-3d/, làm bằng tools/portal-3d).
+// Ảnh đứng yên luôn hiện trước, 3D tải ngầm xong mới thay vào nên không ai phải chờ; không tải được thì vẫn còn ảnh.
+const MON_3D = new Set(THUMBS3D?.d || []);
+let monView = null;
+async function playHome3d(art, seq) {
+  const net = navigator.connection;
+  if (!MON_3D.has(art) || net?.saveData || /2g|3g/.test(net?.effectiveType)) return;
+  const pin = await navigator.getBattery?.().catch(() => null);
+  const dong = !(navigator.deviceMemory < 3 || navigator.hardwareConcurrency < 4 || (pin && !pin.charging && pin.level <= 0.2)
+    || matchMedia('(prefers-reduced-motion: reduce)').matches); // máy yếu, pin yếu: đứng yên, vẫn xoay được
+  monView ||= import(`./mon-3d/xem-3d.js?v=${THUMBS3D.x}`).then(({ MonView }) => {
+    const view = new MonView($('homeMon').parentElement, $('homeMon'));
+    view.onKeo = () => storeSet('pkm_da_xoay', '1');
+    view.onHong = () => $('homeMon').classList.remove('is-3d');
+    return view;
+  }).catch(() => null);
+  const view = await monView;
+  if (!view || seq !== homeSeq) return;
+  const xong = await view.load(`mon-3d/${art}.glb`, { dong, goiY: dong && !storeGet('pkm_da_xoay') }).catch(() => false);
+  if (xong && seq === homeSeq) $('homeMon').classList.add('is-3d');
+}
 function renderHome(d) {
   const st = storageOf(d);
   $('homeGoText').textContent = st.full ? `Kho đầy ${st.used}/${st.max}` : 'Đội hình';
@@ -796,6 +817,8 @@ function renderHome(d) {
   home.dataset.mon = key;
   home.classList.remove('is-in');
   const seq = ++homeSeq;
+  $('homeMon').classList.remove('is-3d');
+  void monView?.then((view) => { if (seq === homeSeq) view?.clear(); });
   setHomeTone(toneType(mon?.types) || 'water');
   $('homeMon').classList.toggle('is-none', !mon);
   $('homeMon').disabled = $('homePickOpen').hidden = !mon;
@@ -810,10 +833,12 @@ function renderHome(d) {
   if (!mon) { show('assets/shop/poke-ball.svg'); return; }
   // Ảnh lớn cắt sát nên đứng đúng trên bệ. Chưa có ảnh lớn, mạng chậm hoặc máy cũ không đọc được AVIF thì dùng ảnh nhỏ.
   const small = monArtUrl(mon).src;
-  const big = thumb3dUrl(mon.dexId, mon.formKey, Boolean(mon.isShiny)).replace(/^thumbs-3d\/(.*)\.webp/, 'thumbs-3d/lon/$1.avif') || small;
-  if (homeArt.has(big)) { show(big); return; }
+  const art = thumb3dUrl(mon.dexId, mon.formKey, Boolean(mon.isShiny)).match(/^thumbs-3d\/(.*)\.webp/)?.[1];
+  const big = art ? `thumbs-3d/lon/${art}.avif` : small;
+  const showBig = () => { show(big); if (seq === homeSeq) void playHome3d(art, seq); };
+  if (homeArt.has(big)) { showBig(); return; }
   const img = new Image();
-  img.onload = () => { homeArt.add(big); show(big); };
+  img.onload = () => { homeArt.add(big); showBig(); };
   img.onerror = () => show(small);
   img.src = big;
   setTimeout(() => { if (!homeArt.has(big)) show(small); }, 1500);
@@ -4486,7 +4511,7 @@ function getOwnedFormCounts() {
 
 function loadPokedex() {
   if (cxDexEntries || cxDexLoading) return cxDexLoading;
-  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20270101r5').trim());
+  const dexVer = encodeURIComponent(String(window.PKM_PORTAL_VERSION || '20270102r1').trim());
   cxDexLoading = fetch(`assets/pokedex.json?v=${dexVer}`)
     .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
     .then((rows) => {

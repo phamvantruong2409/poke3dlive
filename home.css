@@ -61,6 +61,12 @@ body.is-hub-home #pkmUpdateNotice { top: 84px; bottom: auto !important; }
 .home-mon:disabled { opacity: 1; cursor: default; }
 .home-mon::before { content: ''; position: absolute; left: 50%; bottom: calc(var(--be) * -0.42); width: min(100%, var(--be) * 4.7); height: var(--be); border: 2px solid rgba(255, 255, 255, 0.92); border-radius: 50%; background: radial-gradient(closest-side, #fff 0 18%, var(--h-sang) 19% 56%, var(--h-vua) 57%); box-shadow: 0 7px 0 -1px var(--h-dam), 0 14px 16px rgba(0, 0, 0, 0.45); transform: translateX(-50%); }
 .home-mon img { position: relative; display: block; width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; }
+/* Model 3D của huyền thoại (mon-3d/xem-3d.js): khung vẽ phủ cả sân để cánh và đuôi không bị cắt; thao tác kéo nằm ở .home-mon */
+.home-3d { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; opacity: 0; pointer-events: none; }
+.home-3d.is-on { opacity: 1; transition: opacity 160ms; }
+.home-mon.is-3d, .home-mon.is-3d:hover:not(:disabled) { touch-action: none; cursor: grab; }
+.home-mon.is-3d:active:not(:disabled) { cursor: grabbing; touch-action: none; }
+.home-mon.is-3d img { visibility: hidden; transition: visibility 0s 160ms; }
 .home-mon:active:not(:disabled) img { transform: scale(0.97); transform-origin: 50% 100%; }
 .home-mon.is-none img { position: absolute; left: calc(50% - var(--bong) / 2); bottom: 0; width: var(--bong); height: var(--bong); }
 .home:not(.is-in) .home-mon img { visibility: hidden; }
